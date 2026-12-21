@@ -46,7 +46,7 @@ include __DIR__ . '/includes/header.php';
     </form>
 
     <?php if ($show_result): ?>
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
+      <div class="tracking-result bg-white rounded-2xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
           <div>
             <div class="text-xs text-slate-500">Demo Reference</div>

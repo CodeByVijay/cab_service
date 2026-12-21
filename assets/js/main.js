@@ -95,22 +95,6 @@
       this.setAttribute('aria-expanded', String(this.getAttribute('aria-expanded') !== 'true'));
     });
 
-    var quickHome = document.querySelector('.mobile-quick-nav [data-quick-home][aria-current]');
-    var quickBook = document.querySelector('.mobile-quick-nav .quick-book');
-    function updateQuickActions() {
-      if (window.location.hash === '#booking-widget') {
-        quickHome.removeAttribute('aria-current');
-        quickBook.setAttribute('aria-current', 'location');
-      } else {
-        quickHome.setAttribute('aria-current', 'page');
-        quickBook.removeAttribute('aria-current');
-      }
-    }
-    if (quickHome) {
-      updateQuickActions();
-      window.addEventListener('hashchange', updateQuickActions);
-    }
-
     // Keep fixed actions out of the way of the on-screen keyboard.
     var viewport = window.visualViewport;
     function updateKeyboard() {
@@ -209,9 +193,8 @@
       }
       tab.focus({ preventScroll: true });
       widget.scrollIntoView({ block: 'start' });
-      if (quickHome && window.location.hash !== '#booking-widget' && !desktop.matches) {
+      if (widget.closest('.hero-booking') && window.location.hash !== '#booking-widget' && !desktop.matches) {
         window.history.replaceState(null, '', '#booking-widget');
-        updateQuickActions();
       }
     });
   });

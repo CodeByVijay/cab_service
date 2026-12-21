@@ -106,3 +106,20 @@ Static breakpoint checks covered 320, 360, 375, 390, 414, 430, 480, 768, and 102
 PHP 7.3 lint, JavaScript syntax, and CSS parsing passed. No approved integrated or managed browser was available. Actual rendering, footer height, scroll-position overlap and tap targets, native picker fit, touch gestures, and animation smoothness remain pending.
 
 Phase 1.4.3 changed `assets/css/responsive.css`, `assets/js/main.js`, `includes/footer.php`, and this report.
+
+## Final responsive and bottom navigation correction
+
+The previous bottom bar combined a 46px minimum on its links with separate padding and a 59px clearance estimate. Its height could grow if a label wrapped. Book Cab also received a current state on the homepage booking anchor and in checkout even though the action is a shortcut. The mobile bar now has one explicit 66px base height, plus the device safe-area inset. Four equal columns center 21px icons over 11–12px labels. Book Cab has an orange button surface and tap feedback. Home, Track Booking, and Support indicate their matching pages. The booking anchor remains available without taking over Home's current-page state.
+
+The bar is available through 1024px. The same height token positions WhatsApp and provides bottom clearance for scrolling and the footer. The fixed 48px WhatsApp button sits 19px above the bar. The approved ring and breathing scales can extend it about 16.3px from its resting bounds, leaving clearance above the navigation. No scroll-based positioning or horizontal WhatsApp clearance is used.
+
+The review covered the shared header, drawer, hero, booking form, service and route cards, fleet, animated journey, highlights, FAQ, final CTA, footer, and all public page templates. The drawer retains an outside-tap area on narrow screens. Native date and time fields share a row once the booking container has enough width. Fleet pagination has 44px tap areas. Mid-width travel highlights use their horizontal image layout, and the narrow final CTA separates booking from the two support actions. Search filters fit in two rows on phones, and mid-width results align the vehicle image and details. The checkout form uses spacing between visible fields, and tracking references can wrap. The vehicle and road animation code and assets were preserved.
+
+### Verification
+
+- Static checks covered 320, 360, 375, 390, 414, 430, 480, 600, 768, and 1024px. They checked gutter calculations, the 66px base height, four equal columns, label fit estimates from local font metrics, and the ring-to-bar clearance calculation. The existing desktop rules and keyframes were compared with the previous version at 1366, 1440, and 1920px.
+- HTTP and DOM checks passed across all 22 public pages, including the expected 404 status. All pages exposed the four intended navigation links and only the matching current-page state. The homepage booking hash, drawer focus return, and unchanged WhatsApp offsets after simulated scroll and resize events passed.
+- All five demo booking modes completed results, Modify Search, checkout, confirmation, and tracking. All six homepage route prefills passed. PHP 7.3 lint, JavaScript syntax, stylesheet parsing, and diff whitespace checks also passed.
+- An approved browser was unavailable. Rendered alignment, overflow, control overlap, native picker fit, actual device safe-area behavior, footer clearance, swipe behavior, and animation smoothness remain pending.
+
+Modified files: `assets/css/responsive.css`, `assets/js/main.js`, `includes/footer.php`, `search-results.php`, `track-booking.php`, and this report.

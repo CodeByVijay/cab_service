@@ -122,7 +122,7 @@ include __DIR__ . '/includes/header.php';
       <div class="text-sm font-semibold text-slate-800" aria-live="polite">
         Showing <span id="results-count-num" class="text-amber-700 font-bold"><?php echo $visible_count; ?></span> sample cab options
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 w-full sm:w-auto">
+      <div class="results-filter-fields grid grid-cols-1 sm:grid-cols-3 gap-2.5 w-full sm:w-auto">
         <select id="filter-category" class="form-input h-10 text-xs" aria-label="Filter by vehicle category">
           <option value="all" <?php echo $preset_category === 'all' ? 'selected' : ''; ?>>All Categories</option>
           <?php foreach ($vehicles as $v): ?>
