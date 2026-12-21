@@ -133,7 +133,7 @@ include __DIR__ . '/includes/header.php';
           </div>
 
           <a href="<?php echo e(page_url('search-results.php?service=one_way&category=' . urlencode($vehicle['id']))); ?>"
-             class="w-full inline-flex items-center justify-center gap-2 btn-accent px-5 py-3.5 rounded-xl text-sm font-bold shadow-sm">
+             class="card-book-action w-full inline-flex items-center justify-center gap-2 btn-accent px-5 py-3.5 rounded-xl text-sm font-bold shadow-sm">
             <span>Select <?php echo e($vehicle['name']); ?> &amp; Check Fare</span>
             <i data-lucide="arrow-right" class="w-4 h-4"></i>
           </a>

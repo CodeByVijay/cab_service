@@ -47,7 +47,7 @@ $srv = $services['one_way'];
                 <div class="text-xs text-slate-500"><?php echo e((string) $r['distance_km']); ?> km · <?php echo e($r['duration']); ?></div>
               </div>
               <a href="<?php echo e(page_url('search-results.php?service=one_way&from=' . urlencode($r['from']) . '&to=' . urlencode($r['to']) . '&pickup_date=' . urlencode(date('Y-m-d', strtotime('+1 day'))))); ?>"
-                 class="text-xs font-bold text-amber-700 hover:text-amber-800 whitespace-nowrap">
+                 class="card-book-action text-xs font-bold text-amber-700 hover:text-amber-800 whitespace-nowrap">
                 From <?php echo e(format_price($r['starting'])); ?>
               </a>
             </div>

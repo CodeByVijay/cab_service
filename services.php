@@ -42,7 +42,7 @@ include __DIR__ . '/includes/header.php';
               </li>
             <?php endforeach; ?>
           </ul>
-          <div class="flex flex-wrap gap-3">
+          <div class="service-list-actions flex flex-wrap gap-3">
             <a href="<?php echo e(page_url($srv['url'])); ?>" class="inline-flex items-center gap-2 btn-accent px-5 py-2.5 rounded-xl text-sm font-bold">
               View Service &amp; Book <i data-lucide="arrow-right" class="w-4 h-4"></i>
             </a>

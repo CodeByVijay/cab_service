@@ -42,7 +42,7 @@ $srv = $services['hourly_rental'];
               </div>
             </div>
             <a href="<?php echo e(page_url('search-results.php?service=hourly_rental&package=' . urlencode($pkg['id']) . '&city=' . urlencode($site['default_city']) . '&pickup_date=' . urlencode(date('Y-m-d', strtotime('+1 day'))))); ?>"
-               class="mt-5 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl btn-primary text-xs font-semibold">
+               class="card-book-action mt-5 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl btn-primary text-xs font-semibold">
               Check Package Fares <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
             </a>
           </div>
