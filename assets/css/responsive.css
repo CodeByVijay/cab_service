@@ -151,8 +151,6 @@
     border-radius: var(--mobile-radius);
   }
   .hero-bg-image { display: block; position: absolute; inset: 0; object-position: 90% 66%; }
-  .hero-motion-ready .hero-bg-image { visibility: visible; }
-  .hero-motion-ready .hero-motion { display: none; }
   .hero-overlay { background: linear-gradient(0deg, rgb(4 12 24 / 22%), transparent 35%); }
   .hero-booking { grid-column: 1 / -1; }
   .booking-widget { max-width: none; border-radius: var(--mobile-radius); container: mobile-booking / inline-size; }
@@ -482,8 +480,9 @@
   .booking-journey {
     --road-thickness: 39px;
     --marker-size: 29px;
-    --journey-car-length: 49px;
-    --journey-car-width: 21px;
+    --journey-car-length: 56px;
+    --journey-car-width: 24px;
+    --journey-duration: 14s;
     --journey-drive: journey-drive-vertical;
     --journey-stripes: journey-stripes-vertical;
   }
@@ -498,15 +497,17 @@
   }
   .journey-car {
     left: calc(50% - var(--journey-car-width) / 2);
-    top: 12px;
+    top: 0;
     width: var(--journey-car-width);
     height: var(--journey-car-length);
   }
   .journey-car img {
+    position: absolute;
+    top: 50%;
+    left: 50%;
     max-width: none;
     width: var(--journey-car-length);
-    transform: translateX(calc((var(--journey-car-width) - var(--journey-car-length)) / 2))
-      translateY(calc((var(--journey-car-length) - var(--journey-car-width)) / 2)) rotate(90deg);
+    transform: translate(-50%, -50%) rotate(90deg);
   }
   .journey-steps {
     grid-template-columns: 1fr;
@@ -521,10 +522,66 @@
   }
   .journey-marker svg { width: 16px; height: 16px; }
   @keyframes journey-drive-vertical {
-    from { transform: translateY(calc(-100% - 12px)); }
+    from { transform: translateY(-100%); }
     to { transform: translateY(100cqh); }
   }
   @keyframes journey-stripes-vertical { to { transform: translateY(-80px); } }
+}
+@media (max-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .hero-mobile-ready .hero-bg-image { visibility: hidden; }
+  .hero-mobile-ready .hero-mobile-motion { display: block; --wheel-turn: 1.7s; }
+  .hero-mobile-motion .hero-scenery { display: none; }
+  .hero-mobile-motion .hero-backdrop {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: hero-scenery-drift 24s ease-in-out infinite alternate;
+  }
+  .hero-mobile-motion .hero-body { animation: hero-suspension 2.2s ease-in-out infinite alternate; }
+  .hero-mobile-motion .hero-wheel {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: hero-wheel-turn var(--wheel-turn) linear infinite;
+  }
+  .hero-mobile-motion .hero-asphalt { animation: hero-asphalt-travel var(--wheel-turn) linear infinite; }
+  .hero-mobile-motion .hero-lane-near { animation: hero-near-lane-travel var(--wheel-turn) linear infinite; }
+  .hero-mobile-motion .hero-lane-far { animation: hero-far-lane-travel var(--wheel-turn) linear infinite; }
+  .hero-scene:not(.motion-visible) .hero-mobile-motion :is(.hero-backdrop, .hero-body, .hero-wheel, .hero-asphalt, .hero-lane-near, .hero-lane-far) {
+    animation-play-state: paused;
+  }
+  @keyframes hero-suspension { to { transform: translateY(-3px); } }
+
+  @supports (width: 1cqh) {
+    .journey-started.journey-pulses-ready .journey-marker::after {
+      content: '';
+      position: absolute;
+      inset: -3px;
+      border: 2px solid var(--brand-accent);
+      border-radius: 50%;
+      box-shadow: 0 0 7px var(--brand-wash);
+      opacity: 0;
+      pointer-events: none;
+      animation: journey-marker-glow var(--journey-duration) linear infinite;
+      animation-delay: calc(var(--journey-duration) * (var(--journey-pass) - .05));
+    }
+    .booking-journey:not(.motion-visible) .journey-marker::after { animation-play-state: paused; }
+    @keyframes journey-marker-glow {
+      0% { opacity: 0; transform: scale(.9); }
+      5% { opacity: .65; transform: scale(1.1); }
+      12%, 100% { opacity: 0; transform: scale(1.24); }
+    }
+  }
+
+  .fleet-swiper.swiper-initialized .vehicle-photo img {
+    transform: scale(.975);
+    transition: transform .4s var(--ease-out);
+  }
+  .fleet-swiper.swiper-initialized .swiper-slide-active .vehicle-photo img { transform: scale(1); }
+  .fleet-swiper .swiper-pagination-bullet::before { transition: transform .22s var(--ease-out), background-color .22s ease; }
+  .fleet-swiper .swiper-pagination-bullet-active::before { transform: scale(1.25); }
+}
+@media (max-width: 1024px) and (orientation: landscape) and (max-height: 460px) {
+  .hero-mobile-ready .hero-bg-image { visibility: visible; }
+  .hero-mobile-ready .hero-mobile-motion { display: none; }
 }
 @media (max-width: 639px) {
   .service-grid { grid-template-columns: minmax(0, 1fr); }
@@ -569,8 +626,9 @@
     scroll-behavior: auto !important;
   }
 }
-html.tab-hidden .hero-motion :is(.hero-scenery, .hero-wheel, .hero-asphalt, .hero-lane-near, .hero-lane-far),
+html.tab-hidden .hero-motion :is(.hero-scenery, .hero-backdrop, .hero-body, .hero-wheel, .hero-asphalt, .hero-lane-near, .hero-lane-far),
 html.tab-hidden .closing-cta::before, html.tab-hidden .journey-car,
-html.tab-hidden .journey-lanes::after, html.tab-hidden .btn-spinner {
+html.tab-hidden .journey-lanes::after, html.tab-hidden .journey-started .journey-marker::after,
+html.tab-hidden .btn-spinner {
   animation-play-state: paused;
 }

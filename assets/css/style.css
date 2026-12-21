@@ -243,7 +243,7 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--brand-accent-h
   height: 100%;
 }
 
-@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+@media (min-width: 1025px) and (prefers-reduced-motion: no-preference) {
   .hero-motion-ready .hero-bg-image { visibility: hidden; }
   .hero-motion-ready .hero-motion { display: block; }
 
@@ -753,7 +753,7 @@ textarea.form-input { height: auto; padding-block: .65rem; }
 .journey-step h3 { font-size: clamp(1.08rem, 1.6vw, 1.48rem); font-weight: 800; margin-block: .15rem; }
 .journey-step h3 + p { font-size: .9rem; color: var(--muted-ink); max-width: 34ch; }
 @supports (width: 1cqw) {
-  .journey-started .journey-car { animation: var(--journey-drive) 22s linear infinite; }
+  .journey-started .journey-car { animation: var(--journey-drive) var(--journey-duration, 22s) linear infinite; }
   .journey-started .journey-lanes::after { animation: var(--journey-stripes) 3.2s linear infinite; }
   .booking-journey:not(.motion-visible) .journey-car,
   .booking-journey:not(.motion-visible) .journey-lanes::after {

@@ -52,7 +52,7 @@ include __DIR__ . '/includes/header.php';
             <path d="M45 1H174L168 4H38Z" fill="#d3d1cc" opacity=".46"/>
           </pattern>
         </defs>
-        <use href="#hero-bridge-plate"/>
+        <use class="hero-backdrop" href="#hero-bridge-plate"/>
         <g mask="url(#hero-scenery-mask)">
           <use class="hero-scenery" href="#hero-bridge-plate"/>
         </g>
@@ -85,7 +85,7 @@ include __DIR__ . '/includes/header.php';
           <g transform="matrix(.62 .05 -.075 1.61 900 603)">
             <image class="hero-wheel" href="<?php echo e(asset_url('assets/images/banners/hero-front-rim.webp')); ?>" x="-96" y="-96" width="192" height="192"/>
           </g>
-          <image href="<?php echo e(asset_url('assets/images/banners/hero-suv-body.webp')); ?>" x="23" y="11" width="1310" height="728"/>
+          <image class="hero-body" href="<?php echo e(asset_url('assets/images/banners/hero-suv-body.webp')); ?>" x="23" y="11" width="1310" height="728"/>
         </g>
       </svg>
     </template>
