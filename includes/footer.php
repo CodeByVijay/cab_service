@@ -3,14 +3,14 @@
   <!-- Site Footer (Phase 1.1 Enhanced Readability) -->
   <footer class="site-footer text-slate-300">
     <div class="site-shell pt-14 pb-10">
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 pb-12 border-b border-white/10">
+      <div class="footer-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 pb-12 border-b border-white/10">
         <!-- Brand Intro -->
-        <div class="lg:col-span-4 space-y-4">
+        <div class="footer-brand lg:col-span-4 space-y-4">
           <a href="<?php echo e(page_url('index.php')); ?>" class="inline-block">
             <img src="<?php echo e(asset_url($site['logo_light'])); ?>" alt="<?php echo e($site['business_name']); ?>" class="h-10 sm:h-11 w-auto">
           </a>
           <p class="text-sm text-slate-300/90 leading-relaxed max-w-sm">
-            <?php echo e($site['tagline']); ?>. Explore local, airport, hourly rental, and outstation travel options with clear illustrative fares and simple booking steps.
+            <?php echo e($site['tagline']); ?>.<span class="desktop-copy"> Explore local, airport, hourly rental, and outstation travel options with clear illustrative fares and simple booking steps.</span>
           </p>
           <div class="flex items-center gap-2.5 pt-1">
             <?php foreach ($site['social'] as $platform => $link): ?>
@@ -24,9 +24,10 @@
         </div>
 
         <!-- Services -->
-        <div class="lg:col-span-2">
+        <div class="footer-group lg:col-span-2">
           <h3 class="text-sm font-bold text-white tracking-wide uppercase mb-4">Services</h3>
-          <ul class="space-y-2.5 text-sm">
+          <button type="button" class="footer-toggle" hidden aria-controls="footer-services">Services <i data-lucide="chevron-down" aria-hidden="true"></i></button>
+          <ul id="footer-services" class="space-y-2.5 text-sm">
             <?php foreach ($services as $srv): ?>
               <?php if (in_array($srv['key'], $site['enabled_services'], true)): ?>
               <li>
@@ -40,9 +41,10 @@
         </div>
 
         <!-- Quick Links -->
-        <div class="lg:col-span-2">
+        <div class="footer-group lg:col-span-2">
           <h3 class="text-sm font-bold text-white tracking-wide uppercase mb-4">Quick Links</h3>
-          <ul class="space-y-2.5 text-sm">
+          <button type="button" class="footer-toggle" hidden aria-controls="footer-quick-links">Quick Links <i data-lucide="chevron-down" aria-hidden="true"></i></button>
+          <ul id="footer-quick-links" class="space-y-2.5 text-sm">
             <li><a href="<?php echo e(page_url('fleet.php')); ?>" class="text-slate-300 hover:text-amber-400 transition-colors">Our Fleet</a></li>
             <li><a href="<?php echo e(page_url('routes.php')); ?>" class="text-slate-300 hover:text-amber-400 transition-colors">Popular Routes</a></li>
             <li><a href="<?php echo e(page_url('track-booking.php')); ?>" class="text-slate-300 hover:text-amber-400 transition-colors">Track Booking</a></li>
@@ -53,7 +55,7 @@
         </div>
 
         <!-- Contact Details -->
-        <div class="lg:col-span-4">
+        <div class="footer-contact lg:col-span-4">
           <h3 class="text-sm font-bold text-white tracking-wide uppercase mb-4">Contact Support</h3>
           <ul class="space-y-3.5 text-sm text-slate-300">
             <li class="flex items-start gap-3">
@@ -77,7 +79,7 @@
       </div>
 
       <!-- Bottom Legal Bar -->
-      <div class="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs sm:text-sm text-slate-400">
+      <div class="footer-legal pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs sm:text-sm text-slate-400">
         <p>&copy; <?php echo date('Y'); ?> <?php echo e($site['copyright_owner']); ?>. Phase 1 frontend demonstration build.</p>
         <div class="flex flex-wrap items-center justify-center gap-5">
           <a href="<?php echo e(page_url('privacy-policy.php')); ?>" class="hover:text-amber-400 transition-colors">Privacy Policy</a>
@@ -89,23 +91,24 @@
   </footer>
 
   <!-- Mobile quick actions -->
+  <?php $in_booking_flow = in_array($current_script, ['search-results.php', 'booking.php', 'booking-confirmation.php'], true); ?>
   <nav class="mobile-quick-nav lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-slate-200" aria-label="Mobile quick actions">
-    <div class="grid grid-cols-4 gap-1 max-w-md mx-auto">
-      <a href="<?php echo e(page_url('index.php')); ?>" class="flex flex-col items-center justify-center py-1 rounded-lg text-[11px] font-semibold <?php echo $active_nav === 'home' ? 'text-amber-600' : 'text-slate-600'; ?>">
-        <i data-lucide="home" class="w-4 h-4 mb-0.5"></i>
+    <div class="grid grid-cols-4 gap-1 mx-auto">
+      <a href="<?php echo e(page_url('index.php')); ?>" data-quick-home <?php if ($is_homepage): ?>aria-current="page"<?php endif; ?>>
+        <i data-lucide="home" aria-hidden="true"></i>
         Home
       </a>
-      <a href="<?php echo e(page_url('index.php#booking-widget')); ?>" class="flex flex-col items-center justify-center py-1 rounded-lg text-[11px] font-bold text-slate-900 bg-amber-400">
-        <i data-lucide="car" class="w-4 h-4 mb-0.5"></i>
+      <a href="<?php echo $is_homepage ? '#booking-widget' : e(page_url('index.php#booking-widget')); ?>" class="quick-book" <?php if ($in_booking_flow): ?>aria-current="step"<?php endif; ?>>
+        <i data-lucide="car" aria-hidden="true"></i>
         Book Cab
       </a>
-      <a href="<?php echo e(page_url('track-booking.php')); ?>" class="flex flex-col items-center justify-center py-1 rounded-lg text-[11px] font-semibold <?php echo $active_nav === 'track' ? 'text-amber-600' : 'text-slate-600'; ?>">
-        <i data-lucide="route" class="w-4 h-4 mb-0.5"></i>
-        Track
+      <a href="<?php echo e(page_url('track-booking.php')); ?>" <?php if ($active_nav === 'track'): ?>aria-current="page"<?php endif; ?>>
+        <i data-lucide="route" aria-hidden="true"></i>
+        Track Booking
       </a>
-      <a href="<?php echo e(whatsapp_url()); ?>" target="_blank" rel="noopener" class="flex flex-col items-center justify-center py-1 rounded-lg text-[11px] font-semibold text-slate-600">
-        <img src="<?php echo e(asset_url('assets/images/icons/whatsapp.svg')); ?>" width="17" height="17" alt="">
-        WhatsApp
+      <a href="<?php echo e(page_url('contact.php')); ?>" <?php if ($active_nav === 'contact'): ?>aria-current="page"<?php endif; ?>>
+        <i data-lucide="headphones" aria-hidden="true"></i>
+        Support
       </a>
     </div>
   </nav>

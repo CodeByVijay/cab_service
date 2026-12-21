@@ -8,11 +8,12 @@ include __DIR__ . '/includes/header.php';
 ?>
 
 <section class="hero-section text-white" aria-labelledby="hero-title">
+  <div class="site-shell hero-grid">
   <div class="hero-scene" data-motion-zone aria-hidden="true">
     <img src="<?php echo e(asset_url($site['hero_image'])); ?>"
          <?php if (!empty($site['hero_image_small'])): ?>
          srcset="<?php echo e(asset_url($site['hero_image_small'])); ?> 720w, <?php echo e(asset_url($site['hero_image'])); ?> 1344w"
-         sizes="(min-width: 1024px) 65vw, 100vw"
+         sizes="(max-width: 767px) 50vw, (max-width: 1024px) 36vw, 65vw"
          <?php endif; ?>
          width="1344" height="756" alt="" class="hero-bg-image" fetchpriority="high">
     <?php if ($site['hero_image'] === 'assets/images/banners/hero-bg.webp'): ?>
@@ -92,11 +93,10 @@ include __DIR__ . '/includes/header.php';
     <div class="hero-overlay"></div>
   </div>
 
-  <div class="site-shell hero-grid">
     <div class="hero-copy">
       <p class="section-kicker hero-animate">Local rides · Airport transfers · Outstation cabs</p>
       <h1 id="hero-title" class="hero-animate">A better ride.<br><span class="hero-highlight">For every trip.</span></h1>
-      <p class="hero-intro hero-animate">Plan a cab for your next trip. Compare vehicles, see sample fares, and book in three simple steps.</p>
+      <p class="hero-intro hero-animate"><span class="desktop-copy">Plan a cab for your next trip. Compare vehicles, see sample fares, and book in three simple steps.</span><span class="mobile-copy">Compare cabs and check fares for your next ride.</span></p>
       <a href="tel:<?php echo e($site['phone_raw']); ?>" class="hero-support">
         <i data-lucide="phone" class="w-4 h-4" aria-hidden="true"></i>
         <span>Need help? <?php echo e($site['phone_display']); ?></span>
@@ -119,12 +119,21 @@ include __DIR__ . '/includes/header.php';
       <a class="text-action" href="<?php echo e(page_url('services.php')); ?>">All services <i data-lucide="arrow-up-right"></i></a>
     </div>
     <div class="service-grid scroll-stagger-group">
-      <?php foreach ($services as $srv): ?>
+      <?php
+      $service_summaries = [
+          'one_way' => 'Travel to another city without booking a return.',
+          'round_trip' => 'Keep the same cab for your outward and return journeys.',
+          'local_cab' => 'Get picked up and dropped off anywhere in the city.',
+          'hourly_rental' => 'Keep a cab on hand for errands and multiple stops.',
+          'airport' => 'Book a pickup or drop-off at your terminal.',
+      ];
+      foreach ($services as $srv):
+      ?>
         <?php if (!in_array($srv['key'], $site['enabled_services'], true)) continue; ?>
         <article class="service-card scroll-stagger-item" data-service="<?php echo e($srv['key']); ?>">
           <div class="service-icon-wrap"><i data-lucide="<?php echo e($srv['icon']); ?>" aria-hidden="true"></i></div>
           <h3><?php echo e($srv['title']); ?></h3>
-          <p><?php echo e($srv['short_desc']); ?></p>
+          <p><span class="desktop-copy"><?php echo e($srv['short_desc']); ?></span><span class="mobile-copy"><?php echo e($service_summaries[$srv['key']] ?? $srv['short_desc']); ?></span></p>
           <div class="service-actions">
             <a class="text-action" href="<?php echo e(page_url('index.php?service=' . urlencode($srv['key']) . '#booking-widget')); ?>" data-select-service="<?php echo e($srv['key']); ?>">Book <i data-lucide="arrow-right"></i></a>
             <a href="<?php echo e(page_url($srv['url'])); ?>">Details</a>
@@ -218,9 +227,9 @@ include __DIR__ . '/includes/header.php';
       <ol class="journey-steps">
         <?php
         $steps = [
-            ['icon' => 'map-pin', 'title' => 'Enter trip details', 'desc' => 'Choose your service, pickup, destination or package, and when you want to leave.'],
-            ['icon' => 'car-front', 'title' => 'Select your cab', 'desc' => 'Compare seats, luggage room, and illustrative fares to pick the right vehicle.'],
-            ['icon' => 'clipboard-check', 'title' => 'Submit booking details', 'desc' => 'Add your pickup address and contact details to receive a demo booking reference.'],
+            ['icon' => 'map-pin', 'title' => 'Enter trip details', 'desc' => 'Choose your service, pickup, destination or package, and when you want to leave.', 'mobile_desc' => 'Choose a service, location and pickup time.'],
+            ['icon' => 'car-front', 'title' => 'Select your cab', 'desc' => 'Compare seats, luggage room, and illustrative fares to pick the right vehicle.', 'mobile_desc' => 'Compare seats, bags and sample fares.'],
+            ['icon' => 'clipboard-check', 'title' => 'Submit booking details', 'desc' => 'Add your pickup address and contact details to receive a demo booking reference.', 'mobile_desc' => 'Enter your details to get a demo reference.'],
         ];
         foreach ($steps as $index => $step):
         ?>
@@ -229,7 +238,7 @@ include __DIR__ . '/includes/header.php';
             <div>
               <p class="section-kicker">Step <?php echo $index + 1; ?></p>
               <h3><?php echo e($step['title']); ?></h3>
-              <p><?php echo e($step['desc']); ?></p>
+              <p><span class="desktop-copy"><?php echo e($step['desc']); ?></span><span class="mobile-copy"><?php echo e($step['mobile_desc']); ?></span></p>
             </div>
           </li>
         <?php endforeach; ?>
@@ -260,11 +269,11 @@ include __DIR__ . '/includes/header.php';
         <?php foreach (['airport', 'local_cab', 'hourly_rental'] as $service_key): ?>
           <?php if (!in_array($service_key, $site['enabled_services'], true)) continue; ?>
           <?php $srv = $services[$service_key]; ?>
-          <article class="travel-story scroll-reveal">
+          <article class="travel-story scroll-reveal" data-service="<?php echo e($srv['key']); ?>">
             <img src="<?php echo e(asset_url($srv['image'])); ?>" alt="" width="1000" height="563" loading="lazy" decoding="async">
             <div>
               <h3><?php echo e($srv['title']); ?></h3>
-              <p><?php echo e($srv['short_desc']); ?></p>
+              <p><span class="desktop-copy"><?php echo e($srv['short_desc']); ?></span><span class="mobile-copy"><?php echo e($service_summaries[$srv['key']] ?? $srv['short_desc']); ?></span></p>
               <a class="text-action" href="<?php echo e(page_url($srv['url'])); ?>">Explore <i data-lucide="arrow-up-right"></i></a>
             </div>
           </article>

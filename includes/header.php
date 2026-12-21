@@ -13,9 +13,9 @@ $page_keywords    = $page_keywords ?? $site['meta_keywords'];
 $is_homepage      = $is_homepage ?? false;
 $active_nav       = $active_nav ?? '';
 $body_class       = $body_class ?? 'antialiased';
+$current_script   = basename($_SERVER['SCRIPT_NAME'] ?? 'index.php');
 $canonical_url    = '';
 if (!empty($site['canonical_base'])) {
-    $current_script = basename($_SERVER['SCRIPT_NAME'] ?? 'index.php');
     $canonical_url  = rtrim($site['canonical_base'], '/') . '/' . ($current_script === 'index.php' ? '' : $current_script);
 }
 ?>
@@ -23,7 +23,7 @@ if (!empty($site['canonical_base'])) {
 <html lang="en">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title><?php echo e($page_title); ?></title>
   <meta name="description" content="<?php echo e($page_description); ?>">
   <?php if (!empty($page_keywords)): ?>
@@ -168,24 +168,24 @@ if (!empty($site['canonical_base'])) {
   <div id="mobile-drawer" class="fixed inset-0 z-50 hidden lg:hidden" role="dialog" aria-modal="true" aria-label="Mobile Navigation" inert>
     <div id="mobile-drawer-backdrop" class="absolute inset-0 bg-slate-950/60"></div>
     <div class="drawer-panel relative ml-auto w-[85%] max-w-xs h-full bg-white shadow-2xl flex flex-col">
-      <div class="px-5 h-[72px] border-b border-slate-200 flex items-center justify-between">
+      <div class="drawer-header px-5 h-[72px] border-b border-slate-200 flex items-center justify-between">
         <img src="<?php echo e(asset_url($site['logo_dark'])); ?>" alt="<?php echo e($site['business_name']); ?>" class="h-9 w-auto">
         <button type="button" id="mobile-menu-close" class="w-9 h-9 rounded-lg border border-slate-200 flex items-center justify-center text-slate-700 hover:bg-slate-100" aria-label="Close menu">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
       </div>
-      <div class="flex-1 overflow-y-auto px-4 py-4 space-y-1">
+      <div class="drawer-links flex-1 overflow-y-auto px-4 py-4 space-y-1">
         <a href="<?php echo e(page_url('index.php')); ?>" class="block px-3.5 py-2.5 rounded-xl text-[15px] font-semibold <?php echo $active_nav === 'home' ? 'bg-amber-50 text-amber-700' : 'text-slate-800 hover:bg-slate-100'; ?>">Home</a>
         <div class="py-1">
-          <button type="button" class="mobile-services-toggle w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[15px] font-semibold text-slate-800 hover:bg-slate-100" aria-expanded="false" aria-controls="mobile-services-list">
-            <span>Services</span>
+          <button type="button" class="mobile-services-toggle w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[15px] font-semibold <?php echo $active_nav === 'services' ? 'bg-amber-50 text-amber-700' : 'text-slate-800 hover:bg-slate-100'; ?>" aria-expanded="<?php echo $active_nav === 'services' ? 'true' : 'false'; ?>" aria-controls="mobile-services-list">
+            <span class="inline-flex items-center gap-2"><i data-lucide="layers" class="w-4 h-4" aria-hidden="true"></i> Services</span>
             <i data-lucide="chevron-down" class="w-4 h-4 transition-transform duration-200"></i>
           </button>
-          <div id="mobile-services-list" class="mobile-services-list hidden pl-3 mt-1 space-y-0.5">
-            <a href="<?php echo e(page_url('services.php')); ?>" class="block px-3 py-2 rounded-lg text-sm text-amber-700 font-semibold hover:bg-amber-50">All Services</a>
+          <div id="mobile-services-list" class="mobile-services-list <?php echo $active_nav === 'services' ? '' : 'hidden'; ?> pl-3 mt-1 space-y-0.5">
+            <a href="<?php echo e(page_url('services.php')); ?>" <?php if ($current_script === 'services.php'): ?>aria-current="page"<?php endif; ?> class="block px-3 py-2 rounded-lg text-sm text-amber-700 font-semibold hover:bg-amber-50">All Services</a>
             <?php foreach ($services as $srv): ?>
               <?php if (in_array($srv['key'], $site['enabled_services'], true)): ?>
-              <a href="<?php echo e(page_url($srv['url'])); ?>" class="block px-3 py-2 rounded-lg text-sm text-slate-600 hover:bg-slate-100"><?php echo e($srv['title']); ?></a>
+              <a href="<?php echo e(page_url($srv['url'])); ?>" <?php if ($current_script === $srv['url']): ?>aria-current="page"<?php endif; ?> class="block px-3 py-2 rounded-lg text-sm text-slate-600 hover:bg-slate-100"><?php echo e($srv['title']); ?></a>
               <?php endif; ?>
             <?php endforeach; ?>
           </div>
@@ -197,7 +197,7 @@ if (!empty($site['canonical_base'])) {
         <a href="<?php echo e(page_url('faq.php')); ?>" class="block px-3.5 py-2.5 rounded-xl text-[15px] font-semibold <?php echo $active_nav === 'faq' ? 'bg-amber-50 text-amber-700' : 'text-slate-800 hover:bg-slate-100'; ?>">FAQ</a>
         <a href="<?php echo e(page_url('contact.php')); ?>" class="block px-3.5 py-2.5 rounded-xl text-[15px] font-semibold <?php echo $active_nav === 'contact' ? 'bg-amber-50 text-amber-700' : 'text-slate-800 hover:bg-slate-100'; ?>">Contact Us</a>
       </div>
-      <div class="p-4 border-t border-slate-200 space-y-2.5 bg-slate-50">
+      <div class="drawer-actions p-4 border-t border-slate-200 space-y-2.5 bg-slate-50">
         <a href="<?php echo e(page_url('index.php#booking-widget')); ?>" class="w-full inline-flex items-center justify-center gap-2 btn-accent px-4 py-3 rounded-xl text-sm font-bold">
           <span>Book a Cab</span>
           <i data-lucide="arrow-right" class="w-4 h-4"></i>
@@ -216,4 +216,4 @@ if (!empty($site['canonical_base'])) {
     </div>
   </div>
 
-  <main id="main-content" tabindex="-1" class="min-h-[60vh]">
+  <main id="main-content" tabindex="-1" class="min-h-[60vh]" data-page="<?php echo e($current_script); ?>">

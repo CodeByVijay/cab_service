@@ -21,8 +21,9 @@
     var drawer = document.getElementById('mobile-drawer');
     var menuToggle = document.getElementById('mobile-menu-toggle');
     var menuClose = document.getElementById('mobile-menu-close');
-    var desktop = window.matchMedia('(min-width: 1024px)');
+    var desktop = window.matchMedia('(min-width: 1025px)');
     var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    var drawerScroll = 0;
 
     function updateHeader() {
       header.classList.toggle('is-scrolled', window.scrollY > 16);
@@ -31,29 +32,33 @@
     window.addEventListener('scroll', updateHeader, { passive: true });
 
     function openDrawer() {
+      drawerScroll = window.scrollY;
       drawer.classList.remove('hidden');
       drawer.removeAttribute('inert');
       // Resolve the starting position once so the opening transition plays.
       drawer.getBoundingClientRect();
       drawer.classList.add('is-open');
-      document.body.classList.add('overflow-hidden');
+      document.body.style.top = -drawerScroll + 'px';
+      document.body.classList.add('mobile-drawer-open');
       menuToggle.setAttribute('aria-expanded', 'true');
-      menuClose.focus();
+      menuClose.focus({ preventScroll: true });
     }
 
     function closeDrawer(restoreFocus) {
       if (!drawer.classList.contains('is-open')) return;
-      if (restoreFocus) menuToggle.focus();
       drawer.classList.remove('is-open');
       drawer.setAttribute('inert', '');
-      document.body.classList.remove('overflow-hidden');
+      document.body.classList.remove('mobile-drawer-open');
+      document.body.style.removeProperty('top');
+      window.scrollTo({ top: drawerScroll, behavior: 'instant' });
       menuToggle.setAttribute('aria-expanded', 'false');
+      if (restoreFocus) menuToggle.focus({ preventScroll: true });
     }
 
     menuToggle.addEventListener('click', openDrawer);
     $('#mobile-menu-close, #mobile-drawer-backdrop').on('click', function () { closeDrawer(true); });
     drawer.addEventListener('click', function (event) {
-      if (event.target.closest('a')) closeDrawer(true);
+      if (event.target.closest('a') && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) closeDrawer(true);
     });
     window.addEventListener('resize', function () {
       if (desktop.matches) closeDrawer(false);
@@ -83,15 +88,46 @@
       var list = button.next('.mobile-services-list');
       var expanded = button.attr('aria-expanded') === 'true';
       button.attr('aria-expanded', expanded ? 'false' : 'true');
-      button.find('svg').toggleClass('rotate-180', !expanded);
       list.stop(true, true).slideToggle(reducedMotion.matches ? 0 : 180);
     });
+
+    $('.footer-toggle').removeAttr('hidden').attr('aria-expanded', 'false').on('click', function () {
+      this.setAttribute('aria-expanded', String(this.getAttribute('aria-expanded') !== 'true'));
+    });
+
+    var quickHome = document.querySelector('.mobile-quick-nav [data-quick-home][aria-current]');
+    var quickBook = document.querySelector('.mobile-quick-nav .quick-book');
+    function updateQuickActions() {
+      if (window.location.hash === '#booking-widget') {
+        quickHome.removeAttribute('aria-current');
+        quickBook.setAttribute('aria-current', 'location');
+      } else {
+        quickHome.setAttribute('aria-current', 'page');
+        quickBook.removeAttribute('aria-current');
+      }
+    }
+    if (quickHome) {
+      updateQuickActions();
+      window.addEventListener('hashchange', updateQuickActions);
+    }
+
+    // Keep fixed actions out of the way of the on-screen keyboard.
+    var viewport = window.visualViewport;
+    function updateKeyboard() {
+      var editing = document.activeElement.matches('input:not([type="checkbox"], [type="radio"]), textarea, [contenteditable="true"]');
+      var keyboardOpen = editing && viewport && window.innerHeight - viewport.height * (viewport.scale || 1) > 100;
+      document.body.classList.toggle('mobile-keyboard', !desktop.matches && keyboardOpen);
+    }
+    if (viewport) viewport.addEventListener('resize', updateKeyboard);
+    document.addEventListener('focusin', updateKeyboard);
+    document.addEventListener('focusout', function () { requestAnimationFrame(updateKeyboard); });
+    window.addEventListener('resize', updateKeyboard);
 
     // Swiper enhances the static fleet grid only where it is present.
     var fleet = document.querySelector('.fleet-swiper');
     if (fleet && typeof window.Swiper === 'function') {
       var fleetSlider = new window.Swiper(fleet, {
-        slidesPerView: 1.08,
+        slidesPerView: 1,
         spaceBetween: 12,
         speed: reducedMotion.matches ? 0 : 350,
         grabCursor: true,
@@ -99,8 +135,8 @@
         pagination: { el: fleet.querySelector('.swiper-pagination'), clickable: true },
         navigation: { nextEl: '.fleet-next', prevEl: '.fleet-prev' },
         breakpoints: {
-          640: { slidesPerView: 2, spaceBetween: 17 },
-          1024: { slidesPerView: 3, spaceBetween: 19 },
+          720: { slidesPerView: 2, spaceBetween: 14 },
+          1025: { slidesPerView: 3, spaceBetween: 19 },
           1450: { slidesPerView: 4, spaceBetween: 20 },
         },
       });
@@ -173,6 +209,10 @@
       }
       tab.focus({ preventScroll: true });
       widget.scrollIntoView({ block: 'start' });
+      if (quickHome && window.location.hash !== '#booking-widget' && !desktop.matches) {
+        window.history.replaceState(null, '', '#booking-widget');
+        updateQuickActions();
+      }
     });
   });
 })(jQuery);

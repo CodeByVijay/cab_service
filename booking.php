@@ -50,6 +50,10 @@ include __DIR__ . '/includes/header.php';
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
       <!-- Customer Form -->
       <div class="lg:col-span-7">
+        <div class="mobile-fare-preview">
+          <div><span>Estimated total</span><strong><?php echo e(format_price($estimated_total)); ?></strong></div>
+          <a class="text-action" href="#checkout-fare-details">Fare breakdown</a>
+        </div>
         <form id="checkout-booking-form" action="<?php echo e(page_url('booking-confirmation.php')); ?>" method="POST" novalidate class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-7 space-y-5">
           <input type="hidden" name="service" value="<?php echo e($current_srv['key']); ?>">
           <input type="hidden" name="vehicle_id" value="<?php echo e($vehicle['id']); ?>">
@@ -108,7 +112,7 @@ include __DIR__ . '/includes/header.php';
       </div>
 
       <!-- Fare Summary -->
-      <aside class="checkout-summary lg:col-span-5 lg:sticky lg:top-24 space-y-4">
+      <aside id="checkout-fare-details" class="checkout-summary lg:col-span-5 lg:sticky lg:top-24 space-y-4">
         <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
           <div class="p-5 bg-slate-900 text-white">
             <div class="text-xs text-amber-300 font-semibold uppercase tracking-wider mb-1"><?php echo e($current_srv['title']); ?></div>

@@ -42,7 +42,7 @@ include __DIR__ . '/includes/header.php';
     <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
       <div class="p-5 sm:p-6 border-b border-slate-200">
         <h2 class="text-xl font-extrabold text-slate-900">Quick Fleet Comparison</h2>
-        <p class="text-xs text-slate-500 mt-1">All fares shown are illustrative demonstration rates.</p>
+        <p class="text-xs text-slate-500 mt-1">All fares shown are illustrative demonstration rates.<span class="mobile-copy"> Scroll the table to compare more details.</span></p>
       </div>
       <div class="overflow-x-auto" tabindex="0" role="region" aria-label="Fleet comparison table">
         <table class="w-full text-left text-sm min-w-[640px]">

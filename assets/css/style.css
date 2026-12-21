@@ -883,13 +883,19 @@ textarea.form-input { height: auto; padding-block: .65rem; }
 .site-footer a { text-underline-offset: 3px; }
 .site-footer a:hover { text-decoration: underline; }
 .wa-float-wrap { display: none; bottom: 1.25rem; pointer-events: none; }
-.wa-float-btn { position: relative; pointer-events: auto; width: 54px; height: 54px; border-radius: 50%; background: #25D366; box-shadow: 0 7px 22px -12px #071c10; animation: wa-breathe 2s ease-in-out infinite; transition: transform .2s var(--ease-out); }
+.wa-float-btn { position: relative; isolation: isolate; pointer-events: auto; width: 54px; height: 54px; border-radius: 50%; background: #25D366; box-shadow: 0 7px 22px -12px #071c10; animation: wa-breathe 2.5s ease-in-out infinite; transition: transform .2s var(--ease-out); }
+.wa-float-btn::before, .wa-float-btn::after { content: ''; position: absolute; inset: 0; z-index: 0; border: 2px solid #25D366; border-radius: 50%; pointer-events: none; transform-origin: center; animation: wa-ring 2.5s ease-out infinite; }
+.wa-float-btn::after { animation-delay: .3s; }
+.wa-float-btn img { position: relative; z-index: 1; }
 .wa-float-btn:hover, .wa-float-btn:focus-visible { animation-play-state: paused; transform: translateY(-3px) scale(1.06); }
+.wa-float-btn:hover::before, .wa-float-btn:hover::after, .wa-float-btn:focus-visible::before, .wa-float-btn:focus-visible::after { animation-play-state: paused; }
 .wa-tooltip { opacity: 0; transform: translateX(4px); transition: opacity .2s ease, transform .2s ease; }
 .wa-float-wrap:is(:hover, :focus-within) .wa-tooltip { opacity: 1; transform: translateX(0); }
 @keyframes wa-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+@keyframes wa-ring { 0% { opacity: .7; transform: scale(1); } 70%, 100% { opacity: 0; transform: scale(1.5); } }
 html.tab-hidden .wa-float-btn { animation-play-state: paused; }
-@media (prefers-reduced-motion: reduce) { .location-dropdown { transition: none; } .wa-float-btn { animation: none; } }
+html.tab-hidden .wa-float-btn::before, html.tab-hidden .wa-float-btn::after { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .location-dropdown { transition: none; } .wa-float-btn, .wa-float-btn::before, .wa-float-btn::after { animation: none; } }
 
 /* Service pages keep the booking action ahead of the supporting content. */
 .service-booking-layout {

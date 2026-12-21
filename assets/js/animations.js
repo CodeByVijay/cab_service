@@ -6,7 +6,7 @@
   'use strict';
 
   var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-  var smallDevice = window.matchMedia('(max-width: 639px)');
+  var smallDevice = window.matchMedia('(max-width: 1024px)');
   var lowPower = (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 2) ||
     (navigator.deviceMemory && navigator.deviceMemory <= 2);
   if (!('IntersectionObserver' in window) || lowPower) return;
@@ -26,7 +26,7 @@
 
   var heroTemplate = document.getElementById('hero-motion-template');
   if (heroTemplate) {
-    var heroMotionPreference = window.matchMedia('(min-width: 1024px) and (prefers-reduced-motion: no-preference)');
+    var heroMotionPreference = window.matchMedia('(min-width: 1025px) and (prefers-reduced-motion: no-preference)');
 
     function loadHeroMotion() {
       if (!heroMotionPreference.matches || !heroTemplate.parentNode) return;

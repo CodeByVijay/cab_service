@@ -118,7 +118,7 @@ include __DIR__ . '/includes/header.php';
 <section class="py-8 lg:py-12">
   <div class="site-shell conversion-shell">
     <!-- Filter & Sort Bar -->
-    <div class="bg-white rounded-2xl border border-slate-200 p-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
+    <div class="results-filters bg-white rounded-2xl border border-slate-200 p-4 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xs">
       <div class="text-sm font-semibold text-slate-800" aria-live="polite">
         Showing <span id="results-count-num" class="text-amber-700 font-bold"><?php echo $visible_count; ?></span> sample cab options
       </div>

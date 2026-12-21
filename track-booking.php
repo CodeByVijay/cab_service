@@ -26,7 +26,7 @@ include __DIR__ . '/includes/header.php';
 
 <section class="py-10 lg:py-14">
   <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-    <form action="<?php echo e(page_url('track-booking.php')); ?>" method="GET" class="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-4">
+    <form id="track-booking-form" action="<?php echo e(page_url('track-booking.php')); ?>" method="GET" class="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-4">
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label for="tr-ref" class="block text-xs font-semibold text-slate-700 mb-1.5">Booking Reference</label>
@@ -66,7 +66,7 @@ include __DIR__ . '/includes/header.php';
             ['step' => 4, 'label' => 'Trip Completed', 'desc' => 'Journey completed and final receipt generated.'],
         ];
         ?>
-        <div class="grid grid-cols-1 sm:grid-cols-4 gap-4">
+        <div class="tracking-timeline grid grid-cols-1 sm:grid-cols-4 gap-4">
           <?php foreach ($timeline as $t): $done = $t['step'] <= $demo_tracking_sample['step']; ?>
             <div class="p-4 rounded-xl border <?php echo $done ? 'bg-emerald-50/70 border-emerald-200' : 'bg-slate-50 border-slate-200'; ?>">
               <div class="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold mb-2 <?php echo $done ? 'bg-emerald-600 text-white' : 'bg-slate-200 text-slate-600'; ?>">

@@ -17,6 +17,7 @@
       var tabList = $widget.find('.booking-tabs')[0];
       var tabs = Array.from(tabList.querySelectorAll('.booking-tab'));
       var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      var mobileLayout = window.matchMedia('(max-width: 1024px)');
       var formMotion;
       var swapMotion;
       tabList.style.setProperty('--tab-count', Math.max(1, tabs.length));
@@ -24,8 +25,9 @@
       function setActiveService(serviceKey, animate) {
         var activeIndex = tabs.findIndex(function (tab) { return tab.dataset.serviceTab === serviceKey; });
         if (activeIndex === -1) return;
+        closeCityDropdown();
 
-        var canAnimate = animate && form.animate && !reducedMotion.matches;
+        var canAnimate = animate && form.animate && !reducedMotion.matches && !mobileLayout.matches;
         var previousHeight = canAnimate ? form.getBoundingClientRect().height : 0;
         if (formMotion) formMotion.cancel();
 
@@ -95,7 +97,7 @@
         }
         event.preventDefault();
         tabs[next].click();
-        tabs[next].focus();
+        tabs[next].focus({ preventScroll: true });
       });
 
       // Lightweight, data-driven city comboboxes. The city list is supplied by PHP
@@ -110,7 +112,10 @@
       function closeCityDropdown() {
         if (!openCityInput) return;
         var list = document.getElementById(openCityInput.getAttribute('aria-controls'));
-        if (list) list.classList.remove('is-open');
+        if (list) {
+          list.classList.remove('is-open');
+          list.setAttribute('aria-hidden', 'true');
+        }
         openCityInput.setAttribute('aria-expanded', 'false');
         openCityInput.removeAttribute('aria-activedescendant');
         openCityInput = null;
@@ -118,17 +123,37 @@
       }
       function positionCityDropdown(input, list) {
         var rect = input.getBoundingClientRect();
+        var visual = window.visualViewport;
+        var viewportTop = visual ? visual.offsetTop : 0;
+        var header = document.getElementById('site-header');
+        if (header) viewportTop = Math.max(viewportTop, header.getBoundingClientRect().bottom);
+        var viewportBottom = visual ? visual.offsetTop + visual.height : window.innerHeight;
+        var viewportLeft = visual ? visual.offsetLeft : 0;
+        var viewportWidth = visual ? visual.width : document.documentElement.clientWidth;
+        var quickNav = document.querySelector('.mobile-quick-nav');
+        if (quickNav && getComputedStyle(quickNav).visibility !== 'hidden') {
+          var navRect = quickNav.getBoundingClientRect();
+          if (navRect.height) viewportBottom = Math.min(viewportBottom, navRect.top);
+        }
         var gap = 5;
-        var maxHeight = 260;
-        var below = window.innerHeight - rect.bottom - gap;
-        var above = rect.top - gap;
-        var openAbove = below < 180 && above > below;
-        var height = Math.min(maxHeight, Math.max(120, openAbove ? above : below));
-        list.style.left = rect.left + 'px';
-        list.style.width = rect.width + 'px';
+        var below = viewportBottom - rect.bottom - 2 * gap;
+        var above = rect.top - viewportTop - 2 * gap;
+        var preferredHeight = Math.min(260, list.scrollHeight + 2);
+        var openAbove = below < preferredHeight && above > below;
+        var height = Math.max(0, Math.min(260, openAbove ? above : below));
+        var width = Math.min(rect.width, viewportWidth);
+        var left = Math.max(viewportLeft, Math.min(rect.left, viewportLeft + viewportWidth - width));
+        var visible = height >= 44 && width > 0 && rect.bottom > viewportTop && rect.top < viewportBottom;
+        list.style.left = left + 'px';
+        list.style.width = width + 'px';
         list.style.maxHeight = height + 'px';
-        list.style.top = (openAbove ? rect.top - height - gap : rect.bottom + gap) + 'px';
+        list.style.top = openAbove ? 'auto' : (rect.bottom + gap) + 'px';
+        list.style.bottom = openAbove ? (window.innerHeight - rect.top + gap) + 'px' : 'auto';
         list.classList.toggle('is-above', openAbove);
+        list.classList.toggle('is-open', visible);
+        list.setAttribute('aria-hidden', String(!visible));
+        input.setAttribute('aria-expanded', String(visible));
+        if (!visible) input.removeAttribute('aria-activedescendant');
       }
       function renderCityOptions(input, query) {
         var list = document.getElementById(input.getAttribute('aria-controls'));
@@ -137,6 +162,7 @@
           list.id = input.getAttribute('aria-controls');
           list.className = 'location-dropdown';
           list.setAttribute('role', 'listbox');
+          list.setAttribute('aria-label', input.labels[0].textContent.trim());
           document.body.appendChild(list);
         }
         var needle = $.trim(query || '').toLowerCase();
@@ -145,6 +171,7 @@
         if (!matches.length) {
           var empty = document.createElement('div');
           empty.className = 'location-empty';
+          empty.setAttribute('role', 'status');
           empty.textContent = 'No cities found';
           list.appendChild(empty);
         } else {
@@ -152,7 +179,9 @@
             var option = document.createElement('button');
             option.type = 'button';
             option.className = 'location-option';
+            option.tabIndex = -1;
             option.setAttribute('role', 'option');
+            option.setAttribute('aria-selected', String(input.value.toLowerCase() === city.toLowerCase()));
             option.dataset.value = city;
             option.id = input.id + '-option-' + index;
             option.innerHTML = '<span class="location-option-icon" aria-hidden="true">⌖</span><span></span>';
@@ -161,17 +190,17 @@
           });
         }
         cityHighlight = -1;
+        list.scrollTop = 0;
+        input.removeAttribute('aria-activedescendant');
         positionCityDropdown(input, list);
-        list.classList.add('is-open');
-        input.setAttribute('aria-expanded', 'true');
       }
-      function openCityDropdown(input) {
+      function openCityDropdown(input, query) {
         if (openCityInput && openCityInput !== input) closeCityDropdown();
         openCityInput = input;
-        renderCityOptions(input, input.value);
+        renderCityOptions(input, query);
       }
       function chooseCity(input, option) {
-        if (!option || !option.dataset.value) return;
+        if (!option || !option.dataset.value || !option.parentNode.classList.contains('is-open')) return;
         input.value = option.dataset.value;
         input.dispatchEvent(new Event('change', { bubbles: true }));
         closeCityDropdown();
@@ -179,38 +208,56 @@
       $cityInputs.each(function () {
         var input = this;
         input.addEventListener('focus', function () { openCityDropdown(input); });
-        input.addEventListener('input', function () { openCityDropdown(input); });
+        input.addEventListener('click', function () {
+          if (openCityInput !== input) openCityDropdown(input);
+        });
+        input.addEventListener('input', function () { openCityDropdown(input, input.value); });
         input.addEventListener('keydown', function (event) {
-          var list = document.getElementById(input.getAttribute('aria-controls'));
-          var options = list ? Array.from(list.querySelectorAll('.location-option')) : [];
           if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-            event.preventDefault();
             if (openCityInput !== input) openCityDropdown(input);
-            if (!options.length) return;
-            cityHighlight = (cityHighlight + (event.key === 'ArrowDown' ? 1 : options.length - 1)) % options.length;
-            options.forEach(function (option, index) { option.classList.toggle('is-highlighted', index === cityHighlight); });
-            input.setAttribute('aria-activedescendant', options[cityHighlight].id);
-            if (options[cityHighlight].scrollIntoView) options[cityHighlight].scrollIntoView({ block: 'nearest' });
-          } else if (event.key === 'Enter' && openCityInput === input && cityHighlight >= 0) {
+            var list = document.getElementById(input.getAttribute('aria-controls'));
+            if (!list.classList.contains('is-open')) return;
             event.preventDefault();
-            chooseCity(input, options[cityHighlight]);
-          } else if (event.key === 'Escape') {
+            var options = Array.from(list.querySelectorAll('.location-option'));
+            if (!options.length) return;
+            var step = event.key === 'ArrowDown' ? 1 : -1;
+            cityHighlight = cityHighlight === -1 ? (step === 1 ? 0 : options.length - 1) :
+              (cityHighlight + step + options.length) % options.length;
+            options.forEach(function (option, index) { option.classList.toggle('is-highlighted', index === cityHighlight); });
+            var activeOption = options[cityHighlight];
+            input.setAttribute('aria-activedescendant', activeOption.id);
+            if (activeOption.offsetTop < list.scrollTop) list.scrollTop = activeOption.offsetTop;
+            var optionBottom = activeOption.offsetTop + activeOption.offsetHeight;
+            if (optionBottom > list.scrollTop + list.clientHeight) list.scrollTop = optionBottom - list.clientHeight;
+          } else if (event.key === 'Enter' && input.getAttribute('aria-expanded') === 'true' && cityHighlight >= 0) {
+            event.preventDefault();
+            chooseCity(input, document.getElementById(input.getAttribute('aria-activedescendant')));
+          } else if ((event.key === 'Escape' || event.key === 'Tab') && openCityInput === input) {
+            if (event.key === 'Escape') event.preventDefault();
             closeCityDropdown();
           }
         });
       });
-      $(document).on('mousedown', '.location-option', function () {
-        if (openCityInput) chooseCity(openCityInput, this);
+      $(document).on('mousedown', '.location-option', function (event) { event.preventDefault(); });
+      $(document).on('click', '.location-option', function () {
+        if (openCityInput && this.parentNode.id === openCityInput.getAttribute('aria-controls')) chooseCity(openCityInput, this);
       });
-      $(document).on('mousedown', function (event) {
+      $(document).on('pointerdown focusin', function (event) {
         if (!event.target.closest('.location-combobox') && !event.target.closest('.location-dropdown')) closeCityDropdown();
       });
-      $(window).on('resize scroll', function () {
-        if (openCityInput) {
-          var list = document.getElementById(openCityInput.getAttribute('aria-controls'));
-          if (list) positionCityDropdown(openCityInput, list);
-        }
-      });
+      var positionFrame;
+      function updateCityPosition() {
+        if (!openCityInput || positionFrame) return;
+        positionFrame = window.requestAnimationFrame(function () {
+          positionFrame = null;
+          if (openCityInput) positionCityDropdown(openCityInput, document.getElementById(openCityInput.getAttribute('aria-controls')));
+        });
+      }
+      $(window).on('resize scroll', updateCityPosition);
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', updateCityPosition);
+        window.visualViewport.addEventListener('scroll', updateCityPosition);
+      }
 
       $('#swap-cities-btn').on('click', function () {
         var $from = $('#bf-from');
