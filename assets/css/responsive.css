@@ -1,0 +1,163 @@
+@media (min-width: 1024px) {
+  #mobile-drawer { display: none; }
+  #site-header .nav-link { padding-inline: clamp(.55rem, 1vw, 1rem); }
+}
+@media (min-width: 1280px) {
+  .wa-float-wrap { display: flex; right: 8px; }
+}
+@media (max-width: 1279px) {
+  .wa-float-wrap { display: flex; right: 1rem; bottom: 4.75rem; }
+  .wa-float-btn { width: 54px; height: 54px; }
+}
+@media (min-width: 1600px) {
+  .site-shell { width: min(calc(100% - 6rem), clamp(1370px, 83.33vw, 1800px)); }
+  .hero-grid { min-height: 552px; }
+  .wa-float-wrap { right: 1.2rem; }
+}
+@media (max-width: 1100px) {
+  .service-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr)); }
+}
+@media (max-width: 1023px) {
+  .site-shell { width: calc(100% - 2rem); }
+  .hero-grid { grid-template-columns: minmax(0, 1fr); gap: 1rem; min-height: 0; padding-block: 1.25rem; }
+  .hero-copy { margin-top: 0; min-height: 200px; }
+  .hero-copy h1 { font-size: clamp(2.2rem, 6.8vw, 3.9rem); }
+  .hero-scene { inset: 0 0 auto 0; height: 315px; }
+  .hero-bg-image { object-position: 67% 58%; }
+  .hero-overlay {
+    background: linear-gradient(0deg, var(--brand-primary), transparent 53%),
+      linear-gradient(90deg, var(--brand-primary), transparent 88%),
+      linear-gradient(180deg, var(--brand-primary), transparent 45%);
+  }
+  .hero-animate { animation: none; }
+  .hero-booking { width: min(100%, 700px); }
+  .booking-widget { max-width: none; }
+  .mobile-quick-nav { padding: .25rem .5rem max(.3rem, env(safe-area-inset-bottom)); box-shadow: 0 -8px 22px -18px rgb(12 26 44 / 47%); }
+  .mobile-quick-nav a { min-height: 44px; }
+  .site-footer { padding-bottom: calc(52px + env(safe-area-inset-bottom)); }
+  html { scroll-padding-bottom: calc(58px + env(safe-area-inset-bottom)); }
+  body:has(#checkout-booking-form) .mobile-quick-nav,
+  body:has(#cab-booking-form:focus-within) .mobile-quick-nav,
+  body:has(#mobile-drawer.is-open) .mobile-quick-nav { display: none; }
+  .closing-layout { align-items: flex-start; flex-direction: column; }
+  .travel-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 767px) {
+  .section-heading { flex-wrap: wrap; align-items: start; gap: .25rem .75rem; }
+  .route-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .benefits-grid, .faq-layout, .travel-grid { grid-template-columns: minmax(0, 1fr); gap: 1.1rem; }
+  .benefits-intro h2 { max-width: 19ch; }
+  .home-faq .section-heading { margin-bottom: .35rem; }
+  .faq-links { grid-auto-flow: column; justify-content: start; gap: .8rem; }
+  .travel-feature { min-height: 280px; }
+  .travel-story { min-height: 106px; }
+  .swiper:not(.swiper-initialized) .swiper-wrapper { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .booking-journey {
+    --road-thickness: 48px;
+    --marker-size: 33px;
+    --journey-car-length: 58px;
+    --journey-car-width: 25px;
+    --journey-drive: journey-drive-vertical;
+    --journey-stripes: journey-stripes-vertical;
+  }
+  .journey-road { inset: 0 auto 0 0; width: var(--road-thickness); height: auto; }
+  .journey-lanes { inset: .4rem 0; width: auto; height: auto; border-block: 0; border-inline: 2px solid rgb(255 255 255 / 24%); }
+  .journey-lanes::after {
+    top: 0;
+    left: calc(50% - 1px);
+    width: 2px;
+    height: calc(100% + 80px);
+    background: repeating-linear-gradient(0deg, var(--dark-accent) 0 20px, transparent 20px 40px);
+  }
+  .journey-car {
+    left: calc(50% - var(--journey-car-width) / 2);
+    top: 12px;
+    width: var(--journey-car-width);
+    height: var(--journey-car-length);
+  }
+  .journey-car img {
+    max-width: none;
+    width: var(--journey-car-length);
+    transform: translateX(calc((var(--journey-car-width) - var(--journey-car-length)) / 2))
+      translateY(calc((var(--journey-car-length) - var(--journey-car-width)) / 2)) rotate(90deg);
+  }
+  .journey-steps {
+    grid-template-columns: 1fr;
+    padding: 1.25rem 0 1.25rem calc(var(--road-thickness) + var(--marker-size) + 22px);
+    gap: 1.3rem;
+  }
+  .journey-step { padding-top: 0; }
+  .journey-marker {
+    top: 0;
+    left: calc(-12px - var(--marker-size));
+  }
+  .journey-marker svg { width: 16px; height: 16px; }
+  @keyframes journey-drive-vertical {
+    from { transform: translateY(calc(-100% - 12px)); }
+    to { transform: translateY(100cqh); }
+  }
+  @keyframes journey-stripes-vertical { to { transform: translateY(-80px); } }
+}
+@media (max-width: 639px) {
+  .form-input { font-size: 16px; }
+  .hero-copy { min-height: 214px; }
+  .hero-scene { height: 270px; }
+  .hero-copy .section-kicker { font-size: .64rem; }
+  .hero-intro { max-width: 29ch; font-size: .86rem; }
+  .hero-overlay {
+    background: linear-gradient(0deg, var(--brand-primary), transparent 72%),
+      linear-gradient(90deg, var(--brand-primary), rgb(0 0 0 / 12%)),
+      linear-gradient(180deg, var(--brand-primary), transparent 74%);
+  }
+  .service-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .service-card { border-radius: 13px; }
+  .service-card p { font-size: .82rem; }
+  .route-grid { grid-template-columns: minmax(0, 1fr); }
+  .route-visual { height: 130px; }
+  .fleet-actions, .fleet-controls { gap: .45rem; }
+  .result-cta .btn-accent { min-height: 44px; }
+}
+@media (max-width: 480px) {
+  .booking-heading { padding-inline: .8rem; }
+  .booking-tabs { margin-inline: .8rem; }
+  #cab-booking-form { padding-inline: .8rem; }
+  .booking-tab { font-size: .67rem; }
+  .booking-cities {
+    grid-template-columns: minmax(0, 1fr) 42px;
+    gap: .57rem .4rem;
+  }
+  .booking-cities > div:first-child { grid-area: 1 / 1 / 2 / 2; }
+  .booking-cities > div:last-child { grid-area: 2 / 1 / 3 / 2; }
+  .swap-cities {
+    grid-area: 1 / 2 / 3 / 3;
+    align-self: center;
+    margin-top: 1.4rem;
+  }
+  .swap-cities svg { transform: rotate(90deg); }
+  .booking-pair:not(.booking-schedule) { grid-template-columns: 1fr; }
+  .topbar a span { font-size: .72rem; }
+  .topbar .site-shell { gap: .4rem; }
+  .topbar .site-shell > div { gap: .45rem; }
+  .swiper:not(.swiper-initialized) .swiper-wrapper { grid-template-columns: 1fr; }
+  .faq-links { grid-auto-flow: row; gap: 0; }
+}
+@media (min-width: 768px) and (max-height: 740px) and (min-width: 1024px) {
+  .hero-grid { min-height: 0; padding-block: 1.15rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+html.tab-hidden .hero-motion :is(.hero-scenery, .hero-wheel, .hero-asphalt, .hero-lane-near, .hero-lane-far),
+html.tab-hidden .closing-cta::before, html.tab-hidden .journey-car,
+html.tab-hidden .journey-lanes::after, html.tab-hidden .btn-spinner {
+  animation-play-state: paused;
+}
+
+@media (max-width: 1023px) {
+  .service-booking-layout { grid-template-columns: minmax(0, 1fr); }
+  .service-booking-image { aspect-ratio: 16 / 7; }
+}

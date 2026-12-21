@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 210 44" fill="none" role="img" aria-label="VeloCab Logo">
+  <rect x="2" y="4" width="36" height="36" rx="10" fill="#0B132B"/>
+  <path d="M11 26L14.5 16.5C15.1 14.9 16.6 13.8 18.3 13.8H21.7C23.4 13.8 24.9 14.9 25.5 16.5L29 26" stroke="#F59E0B" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M10 26H30C30.8 26 31.5 26.7 31.5 27.5V29C31.5 29.8 30.8 30.5 30 30.5H10C9.2 30.5 8.5 29.8 8.5 29V27.5C8.5 26.7 9.2 26 10 26Z" fill="#FFFFFF"/>
+  <circle cx="14.5" cy="28.3" r="1.4" fill="#0B132B"/>
+  <circle cx="25.5" cy="28.3" r="1.4" fill="#0B132B"/>
+  <text x="48" y="29" font-family="Plus Jakarta Sans, Inter, sans-serif" font-size="23" font-weight="800" fill="#0B132B" letter-spacing="-0.6">Velo<tspan fill="#D97706">Cab</tspan></text>
+</svg>

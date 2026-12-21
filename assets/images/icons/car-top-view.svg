@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 80" role="img" aria-label="Cab travelling along the road">
+  <defs><linearGradient id="body" x1="0" x2="1"><stop offset="0" stop-color="#f7b928"/><stop offset="1" stop-color="#ffd96b"/></linearGradient></defs>
+  <path d="M17 18c7-7 18-11 31-11h45c13 0 24 4 31 11l10 13v18l-10 13c-7 7-18 11-31 11H48c-13 0-24-4-31-11L7 49V31z" fill="url(#body)" stroke="#14233c" stroke-width="4"/>
+  <path d="M48 15h45c7 0 13 2 18 6l9 11H36l9-11c1-2 2-3 3-6z" fill="#b8d2df" stroke="#14233c" stroke-width="3"/>
+  <path d="M36 48h84l-9 11c-5 4-11 6-18 6H48c-7 0-13-2-18-6z" fill="#d6e5eb" stroke="#14233c" stroke-width="3"/>
+  <path d="M50 15v17M91 15v17M50 48v17M91 48v17" stroke="#14233c" stroke-width="2" opacity=".55"/>
+  <path d="M8 26h10v12H8zM122 26h10v12h-10zM8 42h10v12H8zM122 42h10v12h-10z" fill="#14233c"/>
+  <circle cx="17" cy="20" r="4" fill="#fff3b0"/><circle cx="123" cy="20" r="4" fill="#fff3b0"/>
+</svg>
