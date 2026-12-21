@@ -107,6 +107,64 @@
     document.addEventListener('focusout', function () { requestAnimationFrame(updateKeyboard); });
     window.addEventListener('resize', updateKeyboard);
 
+    // On pages with a booking widget, follow its section and the user's actions.
+    var bookingWidget = document.getElementById('booking-widget');
+    var quickNav = document.querySelector('.mobile-quick-nav');
+    if (bookingWidget && quickNav) {
+      var homeLink = quickNav.querySelector('.quick-home');
+      var bookLink = quickNav.querySelector('.quick-book');
+      var heroCopy = bookingWidget.closest('.hero-booking') ? document.querySelector('.hero-copy') : null;
+      var bookingInView = false;
+      var heroInView = true;
+      var bookingRequested = window.location.hash === '#booking-widget';
+
+      function updateQuickNav() {
+        if (desktop.matches) return;
+        var bookingActive = bookingRequested || (heroCopy && bookingInView && !heroInView);
+        var next = bookingActive ? bookLink : (heroCopy ? homeLink : null);
+        var current = quickNav.querySelector('[aria-current]');
+        if (next === current) return;
+        if (current) current.removeAttribute('aria-current');
+        if (next) next.setAttribute('aria-current', bookingActive ? 'location' : 'page');
+      }
+
+      function activateBooking() {
+        if (desktop.matches) return;
+        bookingRequested = true;
+        updateQuickNav();
+      }
+
+      $(bookingWidget).on('focusin click', activateBooking);
+      $(document).on('click', 'a[href$="#booking-widget"]', function (event) {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (this.pathname === window.location.pathname && this.search === window.location.search) activateBooking();
+      });
+      window.addEventListener('hashchange', function () {
+        bookingRequested = window.location.hash === '#booking-widget';
+        updateQuickNav();
+      });
+
+      if ('IntersectionObserver' in window) {
+        var bookingObserver = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.target === bookingWidget) {
+              if (bookingInView && !entry.isIntersecting) bookingRequested = false;
+              bookingInView = entry.isIntersecting;
+            } else {
+              var introVisible = entry.intersectionRatio >= .5;
+              if (introVisible && !heroInView) bookingRequested = false;
+              heroInView = introVisible;
+            }
+          });
+          updateQuickNav();
+        }, { threshold: [0, .5] });
+        bookingObserver.observe(bookingWidget);
+        if (heroCopy) bookingObserver.observe(heroCopy);
+      }
+      if (desktop.addEventListener) desktop.addEventListener('change', updateQuickNav);
+      updateQuickNav();
+    }
+
     // Swiper enhances the static fleet grid only where it is present.
     var fleet = document.querySelector('.fleet-swiper');
     if (fleet && typeof window.Swiper === 'function') {

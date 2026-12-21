@@ -94,8 +94,33 @@ function base_path(): string
 function asset_url(string $path): string
 {
     $base = base_path();
-    $clean = ltrim($path, '/');
-    return ($base !== '' ? $base . '/' : '') . $clean;
+    $fragment = '';
+    $query = '';
+    $path_without_fragment = $path;
+    $fragment_position = strpos($path_without_fragment, '#');
+    if ($fragment_position !== false) {
+        $fragment = substr($path_without_fragment, $fragment_position);
+        $path_without_fragment = substr($path_without_fragment, 0, $fragment_position);
+    }
+    $query_position = strpos($path_without_fragment, '?');
+    if ($query_position !== false) {
+        $query = substr($path_without_fragment, $query_position + 1);
+        $path_without_fragment = substr($path_without_fragment, 0, $query_position);
+    }
+    $clean = ltrim($path_without_fragment, '/');
+    $url = ($base !== '' ? $base . '/' : '') . $clean;
+
+    // Version local assets by their modification time so browsers can cache
+    // them safely while still receiving changes without a hard refresh.
+    $asset_path = __DIR__ . '/../' . $clean;
+    if (strpos($clean, 'assets/') === 0 && is_file($asset_path)) {
+        $modified = @filemtime($asset_path);
+        if ($modified !== false) {
+            $query .= ($query === '' ? '' : '&') . 'v=' . (int) $modified;
+        }
+    }
+
+    return $url . ($query === '' ? '' : '?' . $query) . $fragment;
 }
 
 /**

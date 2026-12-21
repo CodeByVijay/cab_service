@@ -102,18 +102,16 @@
     line-height: 1.15;
     letter-spacing: -.015em;
     text-wrap: balance;
-    transition: background-color .18s ease, transform .14s ease;
+    transition: background-color .18s ease, color .18s ease, transform .14s ease;
   }
   .mobile-quick-nav :is(i, svg) { width: 21px; height: 21px; flex: none; }
-  .mobile-quick-nav [aria-current="page"] { color: var(--brand-primary); background: var(--brand-wash); font-weight: 750; }
-  .mobile-quick-nav .quick-book {
-    margin-inline: .2rem;
+  .mobile-quick-nav [aria-current] { color: var(--brand-primary); background: var(--brand-wash); font-weight: 750; }
+  .mobile-quick-nav .quick-book[aria-current] {
     background: var(--brand-accent);
     color: #0d1724;
-    font-weight: 800;
   }
   .mobile-quick-nav a:active { transform: scale(.97); background: var(--quiet); }
-  .mobile-quick-nav .quick-book:active { background: var(--brand-accent-hover); }
+  .mobile-quick-nav .quick-book[aria-current]:active { background: var(--brand-accent-hover); }
   .mobile-quick-nav a:focus-visible { outline-offset: 1px; }
   .wa-float-wrap {
     display: flex;
@@ -187,6 +185,7 @@
   .booking-fields { gap: .6rem; }
   .booking-fields > *, .booking-pair > *, .booking-cities > * { min-width: 0; }
   .booking-cities {
+    position: relative;
     grid-template-columns: minmax(0, 1fr);
     gap: 0;
     border: 1px solid var(--line);
@@ -194,6 +193,8 @@
     background: var(--paper);
   }
   .booking-cities > div { padding: .4rem .55rem; }
+  /* Keep the swap button and pickup field in separate touch areas. */
+  .booking-cities > div:first-child { padding-inline-end: calc(.65rem + 44px + .4rem); }
   .booking-cities > div:last-child { grid-area: 2 / 1; border-top: 1px solid var(--line); }
   .booking-cities label[for] { margin: 0 .15rem .15rem; }
   .booking-cities label[for="bf-to"] {
@@ -206,15 +207,20 @@
   .booking-cities .form-input:not(:focus, .is-invalid) { background: var(--quiet); border-color: transparent; }
   .booking-cities .location-combobox :is(svg, i) { color: var(--brand-ink); }
   .swap-cities {
+    /* Anchor to the start of the destination row, even when errors wrap. */
+    position: absolute;
     grid-area: 2 / 1;
-    justify-self: end;
+    inset-block-start: .5px;
+    inset-inline-end: .65rem;
     z-index: 1;
-    margin: -4px .65rem 0 0;
+    margin: 0;
+    width: 44px;
+    height: 44px;
     min-height: 44px;
-    min-width: 44px;
     padding: 0;
     border-radius: 50%;
     background: var(--brand-wash);
+    transform: translateY(-50%);
   }
   .swap-cities svg { transform: rotate(90deg); }
   .form-input { font-size: 16px; min-height: 46px; }
@@ -329,8 +335,9 @@
   }
   .route-content > a { align-self: end; }
   .route-content > a:only-of-type { grid-column: 1 / -1; }
-  .route-cities { grid-template-columns: minmax(0, 1fr) minmax(10px, .18fr) minmax(0, 1fr); }
+  .route-cities { display: flex; }
   .route-city { min-width: 0; overflow-wrap: anywhere; }
+  .route-connector { flex: 1 0 18px; }
   .route-destination { justify-content: end; text-align: end; }
   .route-meta { font-size: .85rem; padding-block: 0 .45rem; border-bottom: 1px solid var(--line); }
   .benefits-grid { gap: .65rem; }

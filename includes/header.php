@@ -7,6 +7,12 @@
 require_once __DIR__ . '/../config/site.php';
 require_once __DIR__ . '/../config/demo-data.php';
 
+// Revalidate HTML so browsers receive current filemtime-based asset URLs.
+if (!headers_sent()) {
+    header('Cache-Control: no-cache, must-revalidate');
+    header('Pragma: no-cache');
+}
+
 $page_title       = $page_title ?? ($site['business_name'] . ' — ' . $site['tagline']);
 $page_description = $page_description ?? $site['meta_description'];
 $page_keywords    = $page_keywords ?? $site['meta_keywords'];

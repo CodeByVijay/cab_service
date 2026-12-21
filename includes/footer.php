@@ -91,13 +91,14 @@
   </footer>
 
   <!-- Mobile quick actions -->
+  <?php $is_booking_flow = in_array($current_script, ['search-results.php', 'booking.php', 'booking-confirmation.php'], true); ?>
   <nav class="mobile-quick-nav" aria-label="Mobile quick actions">
     <div class="grid mx-auto">
-      <a href="<?php echo e(page_url('index.php')); ?>" <?php if ($is_homepage): ?>aria-current="page"<?php endif; ?>>
+      <a href="<?php echo e(page_url('index.php')); ?>" class="quick-home" <?php if ($is_homepage): ?>aria-current="page"<?php endif; ?>>
         <i data-lucide="home" aria-hidden="true"></i>
         Home
       </a>
-      <a href="<?php echo $is_homepage ? '#booking-widget' : e(page_url('index.php#booking-widget')); ?>" class="quick-book">
+      <a href="<?php echo $is_homepage ? '#booking-widget' : e(page_url('index.php#booking-widget')); ?>" class="quick-book" <?php if ($is_booking_flow): ?>aria-current="step"<?php endif; ?>>
         <i data-lucide="car" aria-hidden="true"></i>
         Book Cab
       </a>

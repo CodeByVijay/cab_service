@@ -103,6 +103,7 @@
       // Lightweight, data-driven city comboboxes. The city list is supplied by PHP
       // so it can later be replaced by an API or admin-managed source without JS changes.
       var $cityInputs = $form.find('input[data-city-options]');
+      var swapButton = document.getElementById('swap-cities-btn');
       var openCityInput = null;
       var cityHighlight = -1;
 
@@ -143,6 +144,10 @@
         var height = Math.max(0, Math.min(260, openAbove ? above : below));
         var width = Math.min(rect.width, viewportWidth);
         var left = Math.max(viewportLeft, Math.min(rect.left, viewportLeft + viewportWidth - width));
+        // A menu opening toward the divider must leave the swap control accessible.
+        if (mobileLayout.matches && swapButton && (openAbove ? input.id === 'bf-to' : input.id === 'bf-from')) {
+          width = Math.min(width, swapButton.getBoundingClientRect().left - left - gap);
+        }
         var visible = height >= 44 && width > 0 && rect.bottom > viewportTop && rect.top < viewportBottom;
         list.style.left = left + 'px';
         list.style.width = width + 'px';
