@@ -593,7 +593,7 @@
   .hero-booking {
     grid-row: 2;
     grid-column: 1;
-    margin-top: -22px;
+    margin-top: 14px;
     position: relative;
     z-index: 2;
   }
@@ -1336,7 +1336,7 @@
 @media (min-width: 768px) and (max-width: 1024px) {
   .hero-scene { height: clamp(240px, 32vw, 300px); }
   .hero-copy { max-width: 62%; padding-top: 1.4rem; }
-  .hero-booking { margin-top: -28px; }
+  .hero-booking { margin-top: 14px; }
   .footer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1.25rem; }
   .footer-brand, .footer-contact { grid-column: 1 / -1; }
   .footer-contact ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 1rem; }

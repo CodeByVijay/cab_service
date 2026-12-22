@@ -42,7 +42,7 @@
     if (!heroScene || lowPower) return;
     var mobileHero = smallDevice.matches && !shortLandscape.matches && !reducedMotion.matches;
     if (heroMotion) {
-      var view = mobileHero ? '520 215 790 450' : desktopView;
+      var view = mobileHero ? '160 155 1170 595' : desktopView;
       if (heroMotion.getAttribute('viewBox') !== view) heroMotion.setAttribute('viewBox', view);
       heroMotion.classList.toggle('hero-mobile-motion', mobileHero);
       heroScene.classList.toggle('hero-mobile-ready', mobileHero);

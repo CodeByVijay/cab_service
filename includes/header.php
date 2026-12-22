@@ -76,7 +76,7 @@ if (!empty($site['canonical_base'])) {
   <link rel="stylesheet" href="<?php echo e(asset_url('assets/css/responsive.css')); ?>">
   <link rel="stylesheet" href="<?php echo e(asset_url('assets/css/immersive.css')); ?>">
 </head>
-<body class="<?php echo e($body_class . (!empty($is_homepage) ? ' home-page' : '')); ?>">
+<body class="<?php echo e($body_class); ?>">
 
   <a href="#main-content" class="skip-link">Skip to content</a>
 
@@ -161,11 +161,6 @@ if (!empty($site['canonical_base'])) {
 
       <!-- Desktop booking action and mobile actions -->
       <div class="flex items-center gap-2 shrink-0">
-        <?php if (!empty($is_homepage)): ?>
-        <a href="<?php echo e(whatsapp_url()); ?>" target="_blank" rel="noopener" class="mobile-header-wa lg:hidden" aria-label="Chat with us on WhatsApp">
-          <img src="<?php echo e(asset_url('assets/images/icons/whatsapp.svg')); ?>" alt="WhatsApp" width="26" height="26">
-        </a>
-        <?php endif; ?>
         <a href="tel:<?php echo e($site['phone_raw']); ?>" class="mobile-header-call lg:hidden inline-flex items-center justify-center w-11 h-11 rounded-xl border border-slate-200 text-slate-800 hover:bg-slate-100 transition-colors" aria-label="Call customer support">
           <i data-lucide="phone" class="w-5 h-5 text-amber-600" aria-hidden="true"></i>
         </a>
