@@ -122,9 +122,9 @@
         if (desktop.matches) return;
         var bookingActive = bookingRequested || (heroCopy && bookingInView && !heroInView);
         var next = bookingActive ? bookLink : (heroCopy ? homeLink : null);
-        var current = quickNav.querySelector('[aria-current]');
-        if (next === current) return;
-        if (current) current.removeAttribute('aria-current');
+        var currentItems = quickNav.querySelectorAll('[aria-current]');
+        if (currentItems.length === 1 && currentItems[0] === next) return;
+        currentItems.forEach(function (item) { item.removeAttribute('aria-current'); });
         if (next) next.setAttribute('aria-current', bookingActive ? 'location' : 'page');
       }
 

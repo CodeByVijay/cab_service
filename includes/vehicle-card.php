@@ -24,8 +24,8 @@
     </div>
     <p class="vehicle-trips"><?php echo e(implode(' · ', array_slice($vehicle['trip_types'], 0, 3))); ?></p>
     <div class="vehicle-actions">
-      <a class="text-action" href="<?php echo e(page_url('vehicle-details.php?id=' . urlencode($vehicle['id']))); ?>">Details <i data-lucide="arrow-up-right"></i></a>
       <a class="btn-primary" href="<?php echo e(page_url('search-results.php?service=one_way&category=' . urlencode($vehicle['id']))); ?>">Book now <i data-lucide="arrow-right"></i></a>
+      <a class="text-action" href="<?php echo e(page_url('vehicle-details.php?id=' . urlencode($vehicle['id']))); ?>">Details <i data-lucide="arrow-up-right"></i></a>
     </div>
   </div>
 </article>

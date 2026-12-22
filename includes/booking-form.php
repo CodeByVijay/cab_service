@@ -27,8 +27,8 @@ $cities_json           = e(json_encode(array_values($sample_cities), JSON_HEX_TA
 <div id="booking-widget" class="booking-widget" data-active-service="<?php echo e($default_service); ?>">
   <div class="booking-heading">
     <div>
-      <h2>Plan your ride</h2>
-      <p>Select a service to check fares.</p>
+      <h2>Book Your Ride</h2>
+      <p>Choose a service to check illustrative fares.</p>
     </div>
     <span class="booking-heading-icon"><i data-lucide="route" aria-hidden="true"></i></span>
   </div>

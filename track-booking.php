@@ -30,11 +30,11 @@ include __DIR__ . '/includes/header.php';
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
           <label for="tr-ref" class="block text-xs font-semibold text-slate-700 mb-1.5">Booking Reference</label>
-          <input type="text" id="tr-ref" name="ref" value="<?php echo e($ref_input ?: $demo_tracking_sample['reference']); ?>" placeholder="e.g. DEMO-VC-2026-1042" required class="form-input">
+          <input type="text" id="tr-ref" name="ref" autocomplete="off" value="<?php echo e($ref_input ?: $demo_tracking_sample['reference']); ?>" placeholder="e.g. DEMO-VC-2026-1042" required class="form-input">
         </div>
         <div>
           <label for="tr-phone" class="block text-xs font-semibold text-slate-700 mb-1.5">Mobile Number</label>
-          <input type="tel" id="tr-phone" name="phone" value="<?php echo e($phone_input); ?>" placeholder="+91 98000 00000" class="form-input">
+          <input type="tel" id="tr-phone" name="phone" autocomplete="tel" value="<?php echo e($phone_input); ?>" placeholder="+91 98000 00000" class="form-input">
         </div>
       </div>
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

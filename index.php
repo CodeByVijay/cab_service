@@ -13,7 +13,7 @@ include __DIR__ . '/includes/header.php';
     <img src="<?php echo e(asset_url($site['hero_image'])); ?>"
          <?php if (!empty($site['hero_image_small'])): ?>
          srcset="<?php echo e(asset_url($site['hero_image_small'])); ?> 720w, <?php echo e(asset_url($site['hero_image'])); ?> 1344w"
-         sizes="(max-width: 767px) 50vw, (max-width: 1024px) 36vw, 65vw"
+         sizes="(max-width: 1024px) 100vw, 65vw"
          <?php endif; ?>
          width="1344" height="756" alt="" class="hero-bg-image" fetchpriority="high">
     <?php if ($site['hero_image'] === 'assets/images/banners/hero-bg.webp'): ?>
@@ -106,6 +106,29 @@ include __DIR__ . '/includes/header.php';
     <div class="hero-booking">
       <?php include __DIR__ . '/includes/booking-form.php'; ?>
     </div>
+  </div>
+</section>
+
+<section class="mobile-reassurance" aria-label="Booking assurances">
+  <div class="site-shell">
+    <ul class="reassurance-grid">
+      <li class="reassurance-item">
+        <span class="reassurance-icon"><i data-lucide="receipt" aria-hidden="true"></i></span>
+        <span><strong>Clear Fares</strong><small>Upfront estimates</small></span>
+      </li>
+      <li class="reassurance-item">
+        <span class="reassurance-icon"><i data-lucide="snowflake" aria-hidden="true"></i></span>
+        <span><strong>AC Vehicles</strong><small>City &amp; highway ready</small></span>
+      </li>
+      <li class="reassurance-item">
+        <span class="reassurance-icon"><i data-lucide="headphones" aria-hidden="true"></i></span>
+        <span><strong>Direct Support</strong><small>Call or WhatsApp</small></span>
+      </li>
+      <li class="reassurance-item">
+        <span class="reassurance-icon"><i data-lucide="zap" aria-hidden="true"></i></span>
+        <span><strong>No Sign-Up</strong><small>Fast 3-step flow</small></span>
+      </li>
+    </ul>
   </div>
 </section>
 

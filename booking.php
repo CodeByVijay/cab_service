@@ -99,8 +99,8 @@ include __DIR__ . '/includes/header.php';
             <textarea id="cb-notes" name="special_notes" rows="2" placeholder="Flight number, extra luggage note, or pickup preference" class="form-input"></textarea>
           </div>
 
-          <label class="flex items-start gap-2.5 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 cursor-pointer">
-            <input type="checkbox" name="accept_terms" value="1" class="mt-0.5 rounded border-slate-300 text-amber-600 focus:ring-amber-500">
+          <label class="flex items-start gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 cursor-pointer leading-relaxed">
+            <input type="checkbox" name="accept_terms" value="1" class="mt-0.5 w-5 h-5 shrink-0 rounded border-slate-300 text-amber-600 focus:ring-amber-500">
             <span>I understand this is a <strong>Phase 1 frontend demonstration</strong> and agree to the <a href="<?php echo e(page_url('terms.php')); ?>" class="text-amber-700 underline" target="_blank">Terms</a> and <a href="<?php echo e(page_url('cancellation-policy.php')); ?>" class="text-amber-700 underline" target="_blank">Cancellation Policy</a>.</span>
           </label>
 
