@@ -18,7 +18,6 @@ $page_description = $page_description ?? $site['meta_description'];
 $page_keywords    = $page_keywords ?? $site['meta_keywords'];
 $is_homepage      = $is_homepage ?? false;
 $load_swiper      = !empty($is_homepage) || !empty($load_swiper);
-$load_phase18     = !empty($is_homepage) || !empty($load_phase18);
 $active_nav       = $active_nav ?? '';
 $body_class       = $body_class ?? 'antialiased';
 $current_script   = basename($_SERVER['SCRIPT_NAME'] ?? 'index.php');
@@ -75,9 +74,7 @@ if (!empty($site['canonical_base'])) {
   <!-- Custom Styles -->
   <link rel="stylesheet" href="<?php echo e(asset_url('assets/css/style.css')); ?>">
   <link rel="stylesheet" href="<?php echo e(asset_url('assets/css/responsive.css')); ?>">
-  <?php if ($load_phase18): ?>
-  <link rel="stylesheet" href="<?php echo e(asset_url('assets/css/phase18-25d.css')); ?>">
-  <?php endif; ?>
+  <link rel="stylesheet" href="<?php echo e(asset_url('assets/css/immersive.css')); ?>">
 </head>
 <body class="<?php echo e($body_class); ?>">
 
@@ -178,8 +175,8 @@ if (!empty($site['canonical_base'])) {
     </div>
   </header>
 
-  <!-- Mobile Slide-Over Drawer -->
-  <div id="mobile-drawer" class="fixed inset-0 z-50 hidden lg:hidden" role="dialog" aria-modal="true" aria-label="Mobile Navigation" inert>
+  <!-- Mobile Slide-Over Drawer (kept mounted off-screen without display:none to prevent compositor flash) -->
+  <div id="mobile-drawer" class="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Mobile Navigation" inert>
     <div id="mobile-drawer-backdrop" class="absolute inset-0 bg-slate-950/60"></div>
     <div class="drawer-panel relative ml-auto w-[85%] max-w-xs h-full bg-white shadow-2xl flex flex-col">
       <div class="drawer-header px-5 h-[72px] border-b border-slate-200 flex items-center justify-between">

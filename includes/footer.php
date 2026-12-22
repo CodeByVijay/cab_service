@@ -138,8 +138,6 @@
   <?php if (!empty($is_homepage)): ?>
   <script defer src="<?php echo e(asset_url('assets/js/animations.js')); ?>"></script>
   <?php endif; ?>
-  <?php if (!empty($load_phase18)): ?>
-  <script defer src="<?php echo e(asset_url('assets/js/phase18-25d.js')); ?>"></script>
-  <?php endif; ?>
+  <script defer src="<?php echo e(asset_url('assets/js/immersive.js')); ?>"></script>
 </body>
 </html>

@@ -9,58 +9,52 @@ $page_title       = $vehicle['name'] . ' — Fleet Details — ' . $site['busine
 $page_description = $vehicle['description'];
 $active_nav       = 'fleet';
 $load_swiper      = true;
-$load_phase18     = true;
 
 // Build gallery array compatible with future admin-uploaded multiple images.
-// Supports single-image fallback (?gallery=single) and missing-image fallback (?gallery=missing) for checkpoint verification.
-$gallery_mode = $_GET['gallery'] ?? 'default';
-if ($gallery_mode === 'missing') {
-    $gallery_images = [
-        [
-            'src'     => 'assets/images/vehicles/missing-demo-photo.webp',
-            'alt'     => 'Missing photo demonstration for ' . $vehicle['name'],
-            'caption' => $vehicle['name'] . ' — Missing Image Fallback',
-        ],
-    ];
-} elseif ($gallery_mode === 'single') {
-    $gallery_images = [
-        [
-            'src'     => $vehicle['image'],
-            'alt'     => 'Illustrative ' . $vehicle['name'],
-            'caption' => $vehicle['name'] . ' — Primary Studio Photo',
-        ],
-    ];
-} elseif (!empty($vehicle['gallery']) && is_array($vehicle['gallery'])) {
+// Falls back cleanly to single primary image when no gallery array is provided.
+if (!empty($vehicle['gallery']) && is_array($vehicle['gallery'])) {
     $gallery_images = $vehicle['gallery'];
 } else {
-    $jpg_variant = preg_replace('/\.webp$/i', '.jpg', $vehicle['image']);
     $gallery_images = [
         [
             'src'     => $vehicle['image'],
             'alt'     => 'Illustrative ' . $vehicle['name'] . ' — Primary view',
-            'caption' => $vehicle['name'] . ' — Studio WebP Photo (16:10)',
+            'caption' => $vehicle['name'] . ' — Studio Photo',
         ],
     ];
+    $jpg_variant = preg_replace('/\.webp$/i', '.jpg', $vehicle['image']);
     if ($jpg_variant !== $vehicle['image'] && is_file(__DIR__ . '/' . $jpg_variant)) {
         $gallery_images[] = [
             'src'     => $jpg_variant,
-            'alt'     => 'Illustrative ' . $vehicle['name'] . ' — JPG upload compatibility sample',
-            'caption' => $vehicle['name'] . ' — Standard JPG Photo Compatibility',
+            'alt'     => 'Illustrative ' . $vehicle['name'] . ' — Alternate format sample',
+            'caption' => $vehicle['name'] . ' — Standard JPG Photo',
         ];
     }
     $gallery_images[] = [
         'src'     => 'assets/images/destinations/highway-outstation.webp',
         'alt'     => 'Outstation highway travel context',
-        'caption' => 'Outstation Highway Context (Sample)',
+        'caption' => 'Outstation Highway Context',
     ];
     $gallery_images[] = [
         'src'     => 'assets/images/destinations/city-drive.webp',
         'alt'     => 'In-city commute travel context',
-        'caption' => 'In-City Commute Context (Sample)',
+        'caption' => 'In-City Commute Context',
     ];
 }
 $gallery_count  = count($gallery_images);
 $gallery_single = ($gallery_count <= 1);
+
+// Resolve actual image dimensions for each gallery image (PHP 7.3 compatible).
+foreach ($gallery_images as $gi => $gitem) {
+    $abs_path = __DIR__ . '/' . ltrim($gitem['src'], '/');
+    if (is_file($abs_path)) {
+        $size = @getimagesize($abs_path);
+        if (is_array($size) && !empty($size[0]) && !empty($size[1])) {
+            $gallery_images[$gi]['width']  = (int) $size[0];
+            $gallery_images[$gi]['height'] = (int) $size[1];
+        }
+    }
+}
 
 include __DIR__ . '/includes/header.php';
 ?>
@@ -98,8 +92,9 @@ include __DIR__ . '/includes/header.php';
                   <div class="swiper-slide" data-caption="<?php echo e($gimg['caption'] ?? $vehicle['name']); ?>">
                     <img src="<?php echo e(asset_url($gimg['src'])); ?>"
                          alt="<?php echo e($gimg['alt'] ?? ('Illustrative ' . $vehicle['name'])); ?>"
+                         <?php if (!empty($gimg['width']) && !empty($gimg['height'])): ?>width="<?php echo (int) $gimg['width']; ?>" height="<?php echo (int) $gimg['height']; ?>"<?php endif; ?>
                          data-vd-image
-                         loading="<?php echo $idx === 0 ? 'eager' : 'lazy'; ?>"
+                         loading="eager"
                          decoding="async">
                     <?php if (!empty($gimg['caption'])): ?>
                       <span class="vd-slide-caption"><?php echo e($gimg['caption']); ?></span>
@@ -123,9 +118,14 @@ include __DIR__ . '/includes/header.php';
             <div class="vd-gallery-thumbs-wrap">
               <div class="swiper vd-thumbs-swiper" aria-label="Gallery thumbnails">
                 <div class="swiper-wrapper">
-                  <?php foreach ($gallery_images as $timg): ?>
-                    <div class="swiper-slide">
-                      <img src="<?php echo e(asset_url($timg['src'])); ?>" alt="" data-vd-image loading="lazy" decoding="async">
+                  <?php foreach ($gallery_images as $tidx => $timg): ?>
+                    <div class="swiper-slide" role="button" tabindex="0" aria-label="<?php echo e('View photo ' . ($tidx + 1) . ' of ' . $gallery_count); ?>" data-thumb-index="<?php echo (int) $tidx; ?>">
+                      <img src="<?php echo e(asset_url($timg['src'])); ?>"
+                           alt=""
+                           <?php if (!empty($timg['width']) && !empty($timg['height'])): ?>width="<?php echo (int) $timg['width']; ?>" height="<?php echo (int) $timg['height']; ?>"<?php endif; ?>
+                           data-vd-image
+                           loading="eager"
+                           decoding="async">
                     </div>
                   <?php endforeach; ?>
                 </div>
@@ -254,7 +254,7 @@ include __DIR__ . '/includes/header.php';
       <span class="vd-lightbox-title" data-lb-title><?php echo e($gallery_images[0]['caption'] ?? $vehicle['name']); ?></span>
     </div>
     <div class="vd-lightbox-actions">
-      <button type="button" class="vd-lightbox-btn" data-lb-zoom aria-label="Toggle zoom">
+      <button type="button" class="vd-lightbox-btn" data-lb-zoom aria-label="Toggle zoom" aria-pressed="false">
         <i data-lucide="zoom-in" aria-hidden="true"></i>
       </button>
       <button type="button" class="vd-lightbox-btn" data-lb-close aria-label="Close preview">

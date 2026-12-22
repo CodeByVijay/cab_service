@@ -32,14 +32,12 @@
     window.addEventListener('scroll', updateHeader, { passive: true });
 
     function openDrawer() {
+      if (drawer.classList.contains('is-open')) return;
       drawerScroll = window.scrollY;
-      drawer.classList.remove('hidden');
       drawer.removeAttribute('inert');
-      // Resolve the starting position once so the opening transition plays.
-      drawer.getBoundingClientRect();
-      drawer.classList.add('is-open');
       document.body.style.top = -drawerScroll + 'px';
       document.body.classList.add('mobile-drawer-open');
+      drawer.classList.add('is-open');
       menuToggle.setAttribute('aria-expanded', 'true');
       menuClose.focus({ preventScroll: true });
     }

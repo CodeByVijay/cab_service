@@ -1,5 +1,5 @@
 /**
- * VeloCab Phase 1.8 — Lightweight 2.5D Interactions & Vehicle Gallery
+ * VeloCab — Lightweight 2.5D Interactions & Vehicle Gallery
  * - Subtle desktop pointer parallax on decorative hero layer only
  * - Subtle desktop 2.5D perspective tilt & specular glare on fleet cards
  * - Swap button tactile icon spin
@@ -202,6 +202,22 @@
 
     if (counterEl) counterEl.textContent = '1 / ' + total;
 
+    // Deterministic thumbnail-to-slide sync for mouse, touch, and keyboard.
+    if (thumbsEl) {
+      var thumbSlides = Array.from(thumbsEl.querySelectorAll('.swiper-slide'));
+      thumbSlides.forEach(function (thumb, idx) {
+        thumb.addEventListener('click', function () {
+          mainSwiper.slideTo(idx);
+        });
+        thumb.addEventListener('keydown', function (event) {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            mainSwiper.slideTo(idx);
+          }
+        });
+      });
+    }
+
     // Lightbox modal with pinch-to-zoom (Swiper zoom module)
     var lightbox = document.getElementById('vd-lightbox');
     var lightboxSwiper = null;
@@ -277,26 +293,42 @@
     if (lightbox) {
       var closeBtn = lightbox.querySelector('[data-lb-close]');
       var zoomBtn = lightbox.querySelector('[data-lb-zoom]');
-      if (closeBtn) closeBtn.addEventListener('click', closeLightbox);
+      var isZoomed = false;
+      function syncZoomUi(state) {
+        isZoomed = Boolean(state);
+        if (zoomBtn) {
+          zoomBtn.setAttribute('aria-pressed', String(isZoomed));
+          zoomBtn.classList.toggle('is-zoomed', isZoomed);
+        }
+      }
+      if (closeBtn) closeBtn.addEventListener('click', function () {
+        syncZoomUi(false);
+        closeLightbox();
+      });
       if (zoomBtn) {
         zoomBtn.addEventListener('click', function () {
           if (lightboxSwiper && lightboxSwiper.zoom && typeof lightboxSwiper.zoom.toggle === 'function') {
             lightboxSwiper.zoom.toggle();
+            syncZoomUi(!isZoomed);
           }
         });
       }
       lightbox.addEventListener('click', function (event) {
         if (event.target === lightbox || event.target.classList.contains('vd-lightbox-body')) {
+          syncZoomUi(false);
           closeLightbox();
         }
       });
       document.addEventListener('keydown', function (event) {
         if (!lightbox.classList.contains('is-open')) return;
         if (event.key === 'Escape') {
+          syncZoomUi(false);
           closeLightbox();
         } else if (event.key === 'ArrowRight' && lightboxSwiper) {
+          syncZoomUi(false);
           lightboxSwiper.slideNext();
         } else if (event.key === 'ArrowLeft' && lightboxSwiper) {
+          syncZoomUi(false);
           lightboxSwiper.slidePrev();
         }
       });
