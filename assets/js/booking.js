@@ -100,15 +100,262 @@
         tabs[next].focus({ preventScroll: true });
       });
 
-      // Lightweight, data-driven city comboboxes. The city list is supplied by PHP
-      // so it can later be replaced by an API or admin-managed source without JS changes.
+      // Lightweight, data-driven city selection.
+      // Mobile (<=1024px) opens a dedicated full-screen modal sheet.
+      // Desktop (>=1025px) uses an inline viewport-safe dropdown.
       var $cityInputs = $form.find('input[data-city-options]');
       var swapButton = document.getElementById('swap-cities-btn');
       var openCityInput = null;
       var cityHighlight = -1;
+      var mobileCitySheet = null;
+      var mobileCitySearch = null;
+      var mobileCityClear = null;
+      var mobileCityTitle = null;
+      var mobileCityPopular = null;
+      var mobileCityList = null;
+      var mobileCityScrollLock = 0;
 
       function cityOptions(input) {
         try { return JSON.parse(input.getAttribute('data-city-options')) || []; } catch (ignore) { return []; }
+      }
+      function escapeRegExp(str) {
+        return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      }
+      function appendHighlightedText(parent, text, needle) {
+        if (!needle) {
+          parent.textContent = text;
+          return;
+        }
+        var re = new RegExp('(' + escapeRegExp(needle) + ')', 'ig');
+        var parts = text.split(re);
+        parts.forEach(function (part) {
+          if (!part) return;
+          if (part.toLowerCase() === needle.toLowerCase()) {
+            var mark = document.createElement('mark');
+            mark.className = 'city-match';
+            mark.textContent = part;
+            parent.appendChild(mark);
+          } else {
+            parent.appendChild(document.createTextNode(part));
+          }
+        });
+      }
+      function getCitySheetHeading(input) {
+        if (input.id === 'bf-from') return 'Choose Pickup City';
+        if (input.id === 'bf-to') return 'Choose Destination City';
+        if (input.id === 'bf-city') return 'Choose Service City';
+        return input.labels && input.labels[0] ? 'Choose ' + input.labels[0].textContent.trim() : 'Choose City';
+      }
+      function ensureMobileCitySheet() {
+        if (mobileCitySheet) return mobileCitySheet;
+        var sheet = document.createElement('div');
+        sheet.id = 'mobile-city-sheet';
+        sheet.className = 'mobile-city-sheet';
+        sheet.setAttribute('role', 'dialog');
+        sheet.setAttribute('aria-modal', 'true');
+        sheet.setAttribute('aria-labelledby', 'mobile-city-sheet-title');
+        sheet.setAttribute('aria-hidden', 'true');
+        sheet.innerHTML =
+          '<div class="city-sheet-header">' +
+            '<div class="city-sheet-top">' +
+              '<button type="button" class="city-sheet-close" aria-label="Close city selector">' +
+                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>' +
+              '</button>' +
+              '<h2 id="mobile-city-sheet-title" class="city-sheet-title">Choose City</h2>' +
+            '</div>' +
+            '<div class="city-sheet-search-wrap">' +
+              '<svg class="city-sheet-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>' +
+              '<input type="search" class="city-sheet-search" placeholder="Search city name..." autocomplete="off" autocorrect="off" autocapitalize="words" spellcheck="false" aria-label="Search cities">' +
+              '<button type="button" class="city-sheet-clear" aria-label="Clear search" hidden>' +
+                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>' +
+              '</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="city-sheet-body">' +
+            '<div class="city-sheet-popular">' +
+              '<p class="city-sheet-section-label">Popular cities</p>' +
+              '<div class="city-sheet-chips"></div>' +
+            '</div>' +
+            '<p class="city-sheet-section-label city-sheet-results-label">All cities</p>' +
+            '<div class="city-sheet-list" role="listbox" aria-label="City results"></div>' +
+          '</div>';
+        document.body.appendChild(sheet);
+
+        mobileCitySheet = sheet;
+        mobileCityTitle = sheet.querySelector('.city-sheet-title');
+        mobileCitySearch = sheet.querySelector('.city-sheet-search');
+        mobileCityClear = sheet.querySelector('.city-sheet-clear');
+        mobileCityPopular = sheet.querySelector('.city-sheet-popular');
+        mobileCityList = sheet.querySelector('.city-sheet-list');
+
+        sheet.querySelector('.city-sheet-close').addEventListener('click', function () {
+          closeCitySelector(true);
+        });
+        mobileCityClear.addEventListener('click', function () {
+          mobileCitySearch.value = '';
+          mobileCityClear.hidden = true;
+          renderMobileCityList(openCityInput, '');
+          mobileCitySearch.focus();
+        });
+        mobileCitySearch.addEventListener('input', function () {
+          mobileCityClear.hidden = !mobileCitySearch.value;
+          renderMobileCityList(openCityInput, mobileCitySearch.value);
+        });
+        sheet.addEventListener('keydown', function (event) {
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            closeCitySelector(true);
+          } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            var rows = Array.from(mobileCityList.querySelectorAll('.city-sheet-row'));
+            if (!rows.length) return;
+            event.preventDefault();
+            var idx = rows.indexOf(document.activeElement);
+            var step = event.key === 'ArrowDown' ? 1 : -1;
+            var next = idx === -1 ? (step === 1 ? 0 : rows.length - 1) : (idx + step + rows.length) % rows.length;
+            rows[next].focus();
+          }
+        });
+        sheet.addEventListener('click', function (event) {
+          var btn = event.target.closest('[data-city-value]');
+          if (!btn || !openCityInput) return;
+          openCityInput.value = btn.getAttribute('data-city-value');
+          openCityInput.dispatchEvent(new Event('change', { bubbles: true }));
+          clearErrors();
+          closeCitySelector(true);
+        });
+
+        return sheet;
+      }
+      function renderMobileCityList(input, query) {
+        if (!input || !mobileCityList) return;
+        var cities = cityOptions(input);
+        var needle = $.trim(query || '');
+        var lower = needle.toLowerCase();
+        var currentVal = $.trim(input.value || '').toLowerCase();
+
+        // Popular chips (first 6 cities from existing dataset when search is empty)
+        var chipsWrap = mobileCityPopular.querySelector('.city-sheet-chips');
+        if (!needle && cities.length) {
+          mobileCityPopular.hidden = false;
+          chipsWrap.innerHTML = '';
+          cities.slice(0, 6).forEach(function (city) {
+            var chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'city-sheet-chip' + (currentVal === city.toLowerCase() ? ' is-selected' : '');
+            chip.setAttribute('data-city-value', city);
+            chip.textContent = city;
+            chipsWrap.appendChild(chip);
+          });
+        } else {
+          mobileCityPopular.hidden = true;
+        }
+
+        var resultsLabel = mobileCitySheet.querySelector('.city-sheet-results-label');
+        var matches = cities.filter(function (city) {
+          return city.toLowerCase().indexOf(lower) !== -1;
+        });
+        resultsLabel.textContent = needle ? (matches.length + ' result' + (matches.length === 1 ? '' : 's')) : 'All cities';
+
+        mobileCityList.innerHTML = '';
+        if (!matches.length) {
+          var empty = document.createElement('div');
+          empty.className = 'city-sheet-empty';
+          empty.setAttribute('role', 'status');
+          empty.innerHTML =
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/><path d="M8 11h6"/></svg>' +
+            '<strong>No cities found</strong>' +
+            '<p>Try another spelling or pick from popular cities.</p>' +
+            '<button type="button" class="city-sheet-reset">Show all cities</button>';
+          empty.querySelector('.city-sheet-reset').addEventListener('click', function () {
+            mobileCitySearch.value = '';
+            mobileCityClear.hidden = true;
+            renderMobileCityList(openCityInput, '');
+            mobileCitySearch.focus();
+          });
+          mobileCityList.appendChild(empty);
+          return;
+        }
+
+        matches.forEach(function (city) {
+          var isSelected = currentVal === city.toLowerCase();
+          var row = document.createElement('button');
+          row.type = 'button';
+          row.className = 'city-sheet-row' + (isSelected ? ' is-selected' : '');
+          row.setAttribute('role', 'option');
+          row.setAttribute('aria-selected', String(isSelected));
+          row.setAttribute('data-city-value', city);
+
+          var icon = document.createElement('span');
+          icon.className = 'city-sheet-row-icon';
+          icon.setAttribute('aria-hidden', 'true');
+          icon.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>';
+
+          var label = document.createElement('span');
+          label.className = 'city-sheet-row-name';
+          appendHighlightedText(label, city, needle);
+
+          row.appendChild(icon);
+          row.appendChild(label);
+
+          if (isSelected) {
+            var check = document.createElement('span');
+            check.className = 'city-sheet-check';
+            check.setAttribute('aria-hidden', 'true');
+            check.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
+            row.appendChild(check);
+          }
+
+          mobileCityList.appendChild(row);
+        });
+      }
+      function openMobileCitySheet(input) {
+        var sheet = ensureMobileCitySheet();
+        openCityInput = input;
+        mobileCityScrollLock = window.scrollY;
+        mobileCityTitle.textContent = getCitySheetHeading(input);
+        mobileCitySearch.value = '';
+        mobileCityClear.hidden = true;
+        renderMobileCityList(input, '');
+        sheet.setAttribute('aria-hidden', 'false');
+        document.body.style.top = -mobileCityScrollLock + 'px';
+        document.body.classList.add('city-sheet-open');
+        sheet.getBoundingClientRect();
+        sheet.classList.add('is-open');
+        input.setAttribute('aria-expanded', 'true');
+        syncCitySheetViewport();
+        window.setTimeout(function () {
+          if (openCityInput && mobileCitySheet.classList.contains('is-open')) {
+            mobileCitySearch.focus({ preventScroll: true });
+          }
+        }, 120);
+      }
+      function syncCitySheetViewport() {
+        if (!mobileCitySheet || !mobileCitySheet.classList.contains('is-open')) return;
+        var vv = window.visualViewport;
+        if (vv) {
+          mobileCitySheet.style.height = vv.height + 'px';
+          mobileCitySheet.style.top = vv.offsetTop + 'px';
+        } else {
+          mobileCitySheet.style.removeProperty('height');
+          mobileCitySheet.style.removeProperty('top');
+        }
+      }
+      function closeCitySelector(restoreFocus) {
+        var prevInput = openCityInput;
+        if (mobileCitySheet && mobileCitySheet.classList.contains('is-open')) {
+          mobileCitySheet.classList.remove('is-open');
+          mobileCitySheet.setAttribute('aria-hidden', 'true');
+          mobileCitySheet.style.removeProperty('height');
+          mobileCitySheet.style.removeProperty('top');
+          document.body.classList.remove('city-sheet-open');
+          document.body.style.removeProperty('top');
+          window.scrollTo({ top: mobileCityScrollLock, behavior: 'instant' });
+          if (prevInput) prevInput.setAttribute('aria-expanded', 'false');
+          openCityInput = null;
+          if (restoreFocus && prevInput) prevInput.focus({ preventScroll: true });
+          return;
+        }
+        closeCityDropdown();
       }
       function closeCityDropdown() {
         if (!openCityInput) return;
@@ -131,23 +378,14 @@
         var viewportBottom = visual ? visual.offsetTop + visual.height : window.innerHeight;
         var viewportLeft = visual ? visual.offsetLeft : 0;
         var viewportWidth = visual ? visual.width : document.documentElement.clientWidth;
-        var quickNav = document.querySelector('.mobile-quick-nav');
-        if (quickNav && getComputedStyle(quickNav).visibility !== 'hidden') {
-          var navRect = quickNav.getBoundingClientRect();
-          if (navRect.height) viewportBottom = Math.min(viewportBottom, navRect.top);
-        }
-        var gap = 5;
+        var gap = 6;
         var below = viewportBottom - rect.bottom - 2 * gap;
         var above = rect.top - viewportTop - 2 * gap;
-        var preferredHeight = Math.min(260, list.scrollHeight + 2);
+        var preferredHeight = Math.min(280, list.scrollHeight + 2);
         var openAbove = below < preferredHeight && above > below;
-        var height = Math.max(0, Math.min(260, openAbove ? above : below));
-        var width = Math.min(rect.width, viewportWidth);
-        var left = Math.max(viewportLeft, Math.min(rect.left, viewportLeft + viewportWidth - width));
-        // A menu opening toward the divider must leave the swap control accessible.
-        if (mobileLayout.matches && swapButton && (openAbove ? input.id === 'bf-to' : input.id === 'bf-from')) {
-          width = Math.min(width, swapButton.getBoundingClientRect().left - left - gap);
-        }
+        var height = Math.max(0, Math.min(280, openAbove ? above : below));
+        var width = Math.min(Math.max(rect.width, 260), Math.min(360, viewportWidth - 16));
+        var left = Math.max(viewportLeft + 8, Math.min(rect.left, viewportLeft + viewportWidth - width - 8));
         var visible = height >= 44 && width > 0 && rect.bottom > viewportTop && rect.top < viewportBottom;
         list.style.left = left + 'px';
         list.style.width = width + 'px';
@@ -170,8 +408,9 @@
           list.setAttribute('aria-label', input.labels[0].textContent.trim());
           document.body.appendChild(list);
         }
-        var needle = $.trim(query || '').toLowerCase();
-        var matches = cityOptions(input).filter(function (city) { return city.toLowerCase().indexOf(needle) !== -1; });
+        var needle = $.trim(query || '');
+        var lower = needle.toLowerCase();
+        var matches = cityOptions(input).filter(function (city) { return city.toLowerCase().indexOf(lower) !== -1; });
         list.innerHTML = '';
         if (!matches.length) {
           var empty = document.createElement('div');
@@ -189,8 +428,8 @@
             option.setAttribute('aria-selected', String(input.value.toLowerCase() === city.toLowerCase()));
             option.dataset.value = city;
             option.id = input.id + '-option-' + index;
-            option.innerHTML = '<span class="location-option-icon" aria-hidden="true">⌖</span><span></span>';
-            option.lastChild.textContent = city;
+            option.innerHTML = '<span class="location-option-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg></span><span></span>';
+            appendHighlightedText(option.lastChild, city, needle);
             list.appendChild(option);
           });
         }
@@ -200,6 +439,10 @@
         positionCityDropdown(input, list);
       }
       function openCityDropdown(input, query) {
+        if (mobileLayout.matches) {
+          openMobileCitySheet(input);
+          return;
+        }
         if (openCityInput && openCityInput !== input) closeCityDropdown();
         openCityInput = input;
         renderCityOptions(input, query);
@@ -212,12 +455,30 @@
       }
       $cityInputs.each(function () {
         var input = this;
-        input.addEventListener('focus', function () { openCityDropdown(input); });
+        input.addEventListener('focus', function () {
+          if (mobileLayout.matches) return;
+          openCityDropdown(input);
+        });
         input.addEventListener('click', function () {
+          if (mobileLayout.matches) {
+            input.blur();
+            openMobileCitySheet(input);
+            return;
+          }
           if (openCityInput !== input) openCityDropdown(input);
         });
-        input.addEventListener('input', function () { openCityDropdown(input, input.value); });
+        input.addEventListener('input', function () {
+          if (mobileLayout.matches) return;
+          openCityDropdown(input, input.value);
+        });
         input.addEventListener('keydown', function (event) {
+          if (mobileLayout.matches) {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              openMobileCitySheet(input);
+            }
+            return;
+          }
           if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
             if (openCityInput !== input) openCityDropdown(input);
             var list = document.getElementById(input.getAttribute('aria-controls'));
@@ -248,14 +509,25 @@
         if (openCityInput && this.parentNode.id === openCityInput.getAttribute('aria-controls')) chooseCity(openCityInput, this);
       });
       $(document).on('pointerdown focusin', function (event) {
+        if (mobileCitySheet && mobileCitySheet.classList.contains('is-open')) return;
         if (!event.target.closest('.location-combobox') && !event.target.closest('.location-dropdown')) closeCityDropdown();
       });
       var positionFrame;
       function updateCityPosition() {
+        if (mobileCitySheet && mobileCitySheet.classList.contains('is-open')) {
+          if (!mobileLayout.matches) {
+            closeCitySelector(false);
+            return;
+          }
+          syncCitySheetViewport();
+          return;
+        }
         if (!openCityInput || positionFrame) return;
         positionFrame = window.requestAnimationFrame(function () {
           positionFrame = null;
-          if (openCityInput) positionCityDropdown(openCityInput, document.getElementById(openCityInput.getAttribute('aria-controls')));
+          if (openCityInput && !mobileLayout.matches) {
+            positionCityDropdown(openCityInput, document.getElementById(openCityInput.getAttribute('aria-controls')));
+          }
         });
       }
       $(window).on('resize scroll', updateCityPosition);
@@ -274,8 +546,8 @@
         var icon = this.querySelector('svg');
         if (icon && icon.animate && !reducedMotion.matches) {
           if (swapMotion) swapMotion.cancel();
-          swapMotion = icon.animate([{ opacity: 0.4, scale: 0.8 }, { opacity: 1, scale: 1 }], {
-            duration: 200, easing: 'ease-out',
+          swapMotion = icon.animate([{ transform: 'rotate(90deg) scale(0.88)', opacity: 0.7 }, { transform: 'rotate(270deg) scale(1)', opacity: 1 }], {
+            duration: 240, easing: 'cubic-bezier(.22, .7, .25, 1)',
           });
         }
       });
