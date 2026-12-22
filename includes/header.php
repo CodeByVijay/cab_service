@@ -17,6 +17,8 @@ $page_title       = $page_title ?? ($site['business_name'] . ' — ' . $site['ta
 $page_description = $page_description ?? $site['meta_description'];
 $page_keywords    = $page_keywords ?? $site['meta_keywords'];
 $is_homepage      = $is_homepage ?? false;
+$load_swiper      = !empty($is_homepage) || !empty($load_swiper);
+$load_phase18     = !empty($is_homepage) || !empty($load_phase18);
 $active_nav       = $active_nav ?? '';
 $body_class       = $body_class ?? 'antialiased';
 $current_script   = basename($_SERVER['SCRIPT_NAME'] ?? 'index.php');
@@ -52,7 +54,7 @@ if (!empty($site['canonical_base'])) {
   <link rel="stylesheet" href="<?php echo e(asset_url('assets/fonts/fonts.css')); ?>">
 
   <!-- Local Vendor Styles -->
-  <?php if ($is_homepage): ?>
+  <?php if ($load_swiper): ?>
   <link rel="stylesheet" href="<?php echo e(asset_url('assets/vendor/swiper/swiper-bundle.min.css')); ?>">
   <?php endif; ?>
   <link rel="stylesheet" href="<?php echo e(asset_url('assets/vendor/tailwind/tailwind.min.css')); ?>">
@@ -73,6 +75,9 @@ if (!empty($site['canonical_base'])) {
   <!-- Custom Styles -->
   <link rel="stylesheet" href="<?php echo e(asset_url('assets/css/style.css')); ?>">
   <link rel="stylesheet" href="<?php echo e(asset_url('assets/css/responsive.css')); ?>">
+  <?php if ($load_phase18): ?>
+  <link rel="stylesheet" href="<?php echo e(asset_url('assets/css/phase18-25d.css')); ?>">
+  <?php endif; ?>
 </head>
 <body class="<?php echo e($body_class); ?>">
 

@@ -8,6 +8,60 @@ $vehicle    = $vehicles[$vehicle_id] ?? reset($vehicles);
 $page_title       = $vehicle['name'] . ' — Fleet Details — ' . $site['business_name'];
 $page_description = $vehicle['description'];
 $active_nav       = 'fleet';
+$load_swiper      = true;
+$load_phase18     = true;
+
+// Build gallery array compatible with future admin-uploaded multiple images.
+// Supports single-image fallback (?gallery=single) and missing-image fallback (?gallery=missing) for checkpoint verification.
+$gallery_mode = $_GET['gallery'] ?? 'default';
+if ($gallery_mode === 'missing') {
+    $gallery_images = [
+        [
+            'src'     => 'assets/images/vehicles/missing-demo-photo.webp',
+            'alt'     => 'Missing photo demonstration for ' . $vehicle['name'],
+            'caption' => $vehicle['name'] . ' — Missing Image Fallback',
+        ],
+    ];
+} elseif ($gallery_mode === 'single') {
+    $gallery_images = [
+        [
+            'src'     => $vehicle['image'],
+            'alt'     => 'Illustrative ' . $vehicle['name'],
+            'caption' => $vehicle['name'] . ' — Primary Studio Photo',
+        ],
+    ];
+} elseif (!empty($vehicle['gallery']) && is_array($vehicle['gallery'])) {
+    $gallery_images = $vehicle['gallery'];
+} else {
+    $jpg_variant = preg_replace('/\.webp$/i', '.jpg', $vehicle['image']);
+    $gallery_images = [
+        [
+            'src'     => $vehicle['image'],
+            'alt'     => 'Illustrative ' . $vehicle['name'] . ' — Primary view',
+            'caption' => $vehicle['name'] . ' — Studio WebP Photo (16:10)',
+        ],
+    ];
+    if ($jpg_variant !== $vehicle['image'] && is_file(__DIR__ . '/' . $jpg_variant)) {
+        $gallery_images[] = [
+            'src'     => $jpg_variant,
+            'alt'     => 'Illustrative ' . $vehicle['name'] . ' — JPG upload compatibility sample',
+            'caption' => $vehicle['name'] . ' — Standard JPG Photo Compatibility',
+        ];
+    }
+    $gallery_images[] = [
+        'src'     => 'assets/images/destinations/highway-outstation.webp',
+        'alt'     => 'Outstation highway travel context',
+        'caption' => 'Outstation Highway Context (Sample)',
+    ];
+    $gallery_images[] = [
+        'src'     => 'assets/images/destinations/city-drive.webp',
+        'alt'     => 'In-city commute travel context',
+        'caption' => 'In-City Commute Context (Sample)',
+    ];
+}
+$gallery_count  = count($gallery_images);
+$gallery_single = ($gallery_count <= 1);
+
 include __DIR__ . '/includes/header.php';
 ?>
 
@@ -30,10 +84,56 @@ include __DIR__ . '/includes/header.php';
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
       <!-- Image & Overview -->
       <div class="lg:col-span-7 space-y-6">
-        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
-          <div class="bg-slate-100 aspect-[16/10]">
-            <img src="<?php echo e(asset_url($vehicle['image'])); ?>" alt="<?php echo e('Illustrative ' . $vehicle['name']); ?>" class="vehicle-detail-photo w-full h-full">
+        <div class="vd-gallery-card<?php echo $gallery_single ? ' vd-gallery-single' : ''; ?>" data-vd-gallery>
+          <div class="vd-gallery-stage">
+            <span class="vd-gallery-counter" data-vd-counter aria-live="polite">1 / <?php echo e((string) $gallery_count); ?></span>
+            <button type="button" class="vd-expand-btn" data-vd-expand aria-label="Open full-screen photo preview">
+              <i data-lucide="maximize-2" aria-hidden="true"></i>
+              <span>Fullscreen</span>
+            </button>
+
+            <div class="swiper vd-main-swiper" aria-label="<?php echo e($vehicle['name']); ?> photo gallery">
+              <div class="swiper-wrapper">
+                <?php foreach ($gallery_images as $idx => $gimg): ?>
+                  <div class="swiper-slide" data-caption="<?php echo e($gimg['caption'] ?? $vehicle['name']); ?>">
+                    <img src="<?php echo e(asset_url($gimg['src'])); ?>"
+                         alt="<?php echo e($gimg['alt'] ?? ('Illustrative ' . $vehicle['name'])); ?>"
+                         data-vd-image
+                         loading="<?php echo $idx === 0 ? 'eager' : 'lazy'; ?>"
+                         decoding="async">
+                    <?php if (!empty($gimg['caption'])): ?>
+                      <span class="vd-slide-caption"><?php echo e($gimg['caption']); ?></span>
+                    <?php endif; ?>
+                  </div>
+                <?php endforeach; ?>
+              </div>
+            </div>
+
+            <?php if (!$gallery_single): ?>
+              <button type="button" class="vd-nav-btn vd-prev" aria-label="Previous photo">
+                <i data-lucide="chevron-left" aria-hidden="true"></i>
+              </button>
+              <button type="button" class="vd-nav-btn vd-next" aria-label="Next photo">
+                <i data-lucide="chevron-right" aria-hidden="true"></i>
+              </button>
+            <?php endif; ?>
           </div>
+
+          <?php if (!$gallery_single): ?>
+            <div class="vd-gallery-thumbs-wrap">
+              <div class="swiper vd-thumbs-swiper" aria-label="Gallery thumbnails">
+                <div class="swiper-wrapper">
+                  <?php foreach ($gallery_images as $timg): ?>
+                    <div class="swiper-slide">
+                      <img src="<?php echo e(asset_url($timg['src'])); ?>" alt="" data-vd-image loading="lazy" decoding="async">
+                    </div>
+                  <?php endforeach; ?>
+                </div>
+              </div>
+              <div class="vd-pagination" aria-hidden="true"></div>
+            </div>
+          <?php endif; ?>
+
           <div class="p-6">
             <h2 class="text-xl font-bold text-slate-900 mb-2">Vehicle Overview</h2>
             <p class="text-sm text-slate-600 leading-relaxed mb-5"><?php echo e($vehicle['description']); ?></p>
@@ -145,3 +245,42 @@ include __DIR__ . '/includes/header.php';
 </section>
 
 <?php include __DIR__ . '/includes/footer.php'; ?>
+
+<!-- Full-Screen Vehicle Gallery Lightbox (supports pinch-to-zoom) -->
+<div id="vd-lightbox" class="vd-lightbox" role="dialog" aria-modal="true" aria-hidden="true" aria-label="<?php echo e($vehicle['name']); ?> full-screen photo preview">
+  <div class="vd-lightbox-bar">
+    <div class="vd-lightbox-meta">
+      <span class="vd-lightbox-counter" data-lb-counter>1 / <?php echo e((string) $gallery_count); ?></span>
+      <span class="vd-lightbox-title" data-lb-title><?php echo e($gallery_images[0]['caption'] ?? $vehicle['name']); ?></span>
+    </div>
+    <div class="vd-lightbox-actions">
+      <button type="button" class="vd-lightbox-btn" data-lb-zoom aria-label="Toggle zoom">
+        <i data-lucide="zoom-in" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="vd-lightbox-btn" data-lb-close aria-label="Close preview">
+        <i data-lucide="x" aria-hidden="true"></i>
+      </button>
+    </div>
+  </div>
+  <div class="vd-lightbox-body">
+    <div class="swiper vd-lightbox-swiper">
+      <div class="swiper-wrapper">
+        <?php foreach ($gallery_images as $lbimg): ?>
+          <div class="swiper-slide">
+            <div class="swiper-zoom-container">
+              <img src="<?php echo e(asset_url($lbimg['src'])); ?>" alt="<?php echo e($lbimg['alt'] ?? ('Illustrative ' . $vehicle['name'])); ?>" data-vd-image loading="lazy">
+            </div>
+          </div>
+        <?php endforeach; ?>
+      </div>
+    </div>
+    <?php if (!$gallery_single): ?>
+      <button type="button" class="vd-lightbox-nav vd-lightbox-prev" aria-label="Previous photo">
+        <i data-lucide="chevron-left" aria-hidden="true"></i>
+      </button>
+      <button type="button" class="vd-lightbox-nav vd-lightbox-next" aria-label="Next photo">
+        <i data-lucide="chevron-right" aria-hidden="true"></i>
+      </button>
+    <?php endif; ?>
+  </div>
+</div>

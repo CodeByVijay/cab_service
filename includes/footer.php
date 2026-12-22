@@ -126,15 +126,20 @@
   </div>
 
   <script defer src="<?php echo e(asset_url('assets/vendor/jquery/jquery-3.7.1.min.js')); ?>"></script>
-  <?php if ($is_homepage): ?>
+  <?php if (!empty($is_homepage)): ?>
   <script defer src="<?php echo e(asset_url('assets/vendor/gsap/gsap.min.js')); ?>"></script>
+  <?php endif; ?>
+  <?php if (!empty($load_swiper)): ?>
   <script defer src="<?php echo e(asset_url('assets/vendor/swiper/swiper-bundle.min.js')); ?>"></script>
   <?php endif; ?>
   <script defer src="<?php echo e(asset_url('assets/vendor/lucide/lucide.min.js')); ?>"></script>
   <script defer src="<?php echo e(asset_url('assets/js/main.js')); ?>"></script>
   <script defer src="<?php echo e(asset_url('assets/js/booking.js')); ?>"></script>
-  <?php if ($is_homepage): ?>
+  <?php if (!empty($is_homepage)): ?>
   <script defer src="<?php echo e(asset_url('assets/js/animations.js')); ?>"></script>
+  <?php endif; ?>
+  <?php if (!empty($load_phase18)): ?>
+  <script defer src="<?php echo e(asset_url('assets/js/phase18-25d.js')); ?>"></script>
   <?php endif; ?>
 </body>
 </html>

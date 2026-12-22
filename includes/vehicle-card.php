@@ -11,6 +11,7 @@
     <span class="vehicle-ac">
       <i data-lucide="snowflake" aria-hidden="true"></i> <?php echo !empty($vehicle['ac']) ? 'AC' : 'Non-AC'; ?>
     </span>
+    <span class="vehicle-stage-tag"><?php echo e((string) $vehicle['passengers']); ?> Seater</span>
   </div>
   <div class="vehicle-content">
     <div class="vehicle-heading">

@@ -29,6 +29,13 @@ $cities_json           = e(json_encode(array_values($sample_cities), JSON_HEX_TA
     <div>
       <h2>Book Your Ride</h2>
       <p>Choose a service to check illustrative fares.</p>
+      <div class="booking-steps-hint" aria-label="Booking steps">
+        <span><span class="step-dot" aria-hidden="true"></span> Trip</span>
+        <span class="step-sep" aria-hidden="true"></span>
+        <span><span class="step-dot" aria-hidden="true"></span> Compare</span>
+        <span class="step-sep" aria-hidden="true"></span>
+        <span><span class="step-dot" aria-hidden="true"></span> Book</span>
+      </div>
     </div>
     <span class="booking-heading-icon"><i data-lucide="route" aria-hidden="true"></i></span>
   </div>

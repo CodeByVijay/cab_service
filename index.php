@@ -8,6 +8,11 @@ include __DIR__ . '/includes/header.php';
 ?>
 
 <section class="hero-section text-white" aria-labelledby="hero-title">
+  <div class="hero-ambient" aria-hidden="true">
+    <span class="hero-grid-lines"></span>
+    <span class="hero-orb hero-orb-blue"></span>
+    <span class="hero-orb hero-orb-amber"></span>
+  </div>
   <div class="site-shell hero-grid">
   <div class="hero-scene" data-motion-zone aria-hidden="true">
     <img src="<?php echo e(asset_url($site['hero_image'])); ?>"
