@@ -158,10 +158,13 @@
         sheet.innerHTML =
           '<div class="city-sheet-header">' +
             '<div class="city-sheet-top">' +
-              '<button type="button" class="city-sheet-close" aria-label="Close city selector">' +
+              '<button type="button" class="city-sheet-close" aria-label="Go back">' +
                 '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>' +
               '</button>' +
               '<h2 id="mobile-city-sheet-title" class="city-sheet-title">Choose City</h2>' +
+              '<button type="button" class="city-sheet-close city-sheet-dismiss" aria-label="Close city selector">' +
+                '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>' +
+              '</button>' +
             '</div>' +
             '<div class="city-sheet-search-wrap">' +
               '<svg class="city-sheet-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>' +
@@ -188,8 +191,10 @@
         mobileCityPopular = sheet.querySelector('.city-sheet-popular');
         mobileCityList = sheet.querySelector('.city-sheet-list');
 
-        sheet.querySelector('.city-sheet-close').addEventListener('click', function () {
-          closeCitySelector(true);
+        sheet.querySelectorAll('.city-sheet-close').forEach(function (closeBtn) {
+          closeBtn.addEventListener('click', function () {
+            closeCitySelector(true);
+          });
         });
         mobileCityClear.addEventListener('click', function () {
           mobileCitySearch.value = '';
