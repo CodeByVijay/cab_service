@@ -61,7 +61,7 @@ $tones = ['Paid' => 'success', 'Partial' => 'info', 'Pending' => 'warning', 'Ref
           <?php foreach ($b2_payments as $p): ?>
           <tr data-list-item data-uid="<?php echo e($p['id']); ?>" data-method="<?php echo e($p['method']); ?>" data-status="<?php echo e($p['status']); ?>">
             <td><strong style="color:var(--adm-primary);"><?php echo e($p['id']); ?></strong><br><span style="font-size:0.72rem;color:var(--adm-muted);"><?php echo e($p['ref']); ?></span></td>
-            <td><a href="<?php echo e(admin_page_url('booking-view.php?id=' . urlencode($p['booking']))); ?>" style="font-weight:600;color:var(--adm-primary);"><?php echo e($p['booking']); ?></a></td>
+            <td><button type="button" class="adm-btn adm-btn--ghost adm-btn--sm" style="padding:0;min-height:auto;font-weight:600;color:var(--adm-primary);" data-demo-action="Booking <?php echo e($p['booking']); ?>" data-demo-detail="Illustrative demo payment record only. Payments &amp; Billing will link to live bookings in Backend B6."><?php echo e($p['booking']); ?></button></td>
             <td><?php echo e($p['customer']); ?><br><span style="font-size:0.72rem;color:var(--adm-muted);">By: <?php echo e($p['by']); ?></span></td>
             <td><strong><?php echo e($currency . number_format($p['paid'], 0, '.', ',')); ?></strong> / <?php echo e($currency . number_format($p['total'], 0, '.', ',')); ?></td>
             <td><?php echo e($p['method']); ?></td>

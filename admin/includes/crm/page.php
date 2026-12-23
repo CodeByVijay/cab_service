@@ -16,18 +16,28 @@ $allowed=[];
 foreach (['create','edit','archive','complete','convert'] as $verb) {
     $allowed[$verb]=cab_admin_can($db,$actor,$module['permission'].'.'.$verb);
 }
-$id=pricing_id($_GET['id'] ?? null);
+$invalidId=false;
+try {
+    $id=pricing_id($_GET['id'] ?? null);
+} catch (DomainException $failure) {
+    $id=null;
+    $invalidId=true;
+}
 $mode=$_GET['action'] ?? ($id ? 'view' : 'list');
-if (!in_array($mode,['list','view','add','edit'],true) || (in_array($mode,['view','edit'],true) && !$id)
+$record=(!$invalidId && $id) ? crm_record($db,$crmKey,$id) : null;
+if ($invalidId || !in_array($mode,['list','view','add','edit'],true) || (in_array($mode,['view','edit'],true) && (!$id || !$record))
     || (in_array($mode,['list','add'],true) && $id)) {
-    http_response_code(404); exit('Record not found.');
+    http_response_code(404);
+    $page_heading='Record Not Found';
+    $breadcrumbs=['Customers & CRM',$module['title'],'Record Not Found'];
+    $extra_css=['assets/css/modules.css'];
+    require __DIR__.'/../app-header.php';
+    ?><div class="mod-stack"><div class="mod-head"><h1 class="mod-head__title">Record Not Found</h1><a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url($module['page'])); ?>">Back to list</a></div><section class="adm-card"><div class="adm-card__body"><p>The requested record does not exist or the identifier is invalid.</p></div></section></div><?php
+    require __DIR__.'/../app-footer.php';
+    exit;
 }
 if (($mode === 'add' && !$allowed['create']) || ($mode === 'edit' && (!$allowed['edit'] || $crmKey === 'communications'))) {
     http_response_code(403); exit('Access denied.');
-}
-$record=$id ? crm_record($db,$crmKey,$id) : null;
-if ($id && !$record) {
-    http_response_code(404); exit('Record not found.');
 }
 $fields=$module['fields'];
 $canSeeBookings=cab_admin_can($db,$actor,'bookings.all-bookings.view');

@@ -11,12 +11,32 @@ $actor=(int)$staff['id'];
 $db=cab_pdo();
 if (!cab_admin_can($db,$actor,'bookings.create-booking.create')) {http_response_code(403);exit('Access denied.');}
 $canConvert=cab_admin_can($db,$actor,'crm.enquiries-leads.convert');
-$enquiry=pricing_id($_POST['enquiry_id'] ?? $_GET['enquiry'] ?? null);
+try {
+    $enquiry=pricing_id($_POST['enquiry_id'] ?? $_GET['enquiry'] ?? null);
+} catch (DomainException $failure) {
+    http_response_code(400);
+    $page_heading='Record Not Found';
+    $breadcrumbs=['Bookings','Invalid Enquiry'];
+    $extra_css=['assets/css/modules.css'];
+    require __DIR__.'/includes/app-header.php';
+    ?><div class="mod-stack"><div class="mod-head"><h1 class="mod-head__title">Record Not Found</h1><a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url('enquiries.php')); ?>">Back to list</a></div><section class="adm-card"><div class="adm-card__body"><p>The requested enquiry identifier is invalid.</p></div></section></div><?php
+    require __DIR__.'/includes/app-footer.php';
+    exit;
+}
 $lead=null;
 if ($enquiry!==null) {
     if (!$canConvert) {http_response_code(403);exit('Access denied.');}
     $lead=booking_enquiry($db,$enquiry);
-    if (!$lead) {http_response_code(404);exit('Enquiry not found.');}
+    if (!$lead) {
+        http_response_code(404);
+        $page_heading='Record Not Found';
+        $breadcrumbs=['Bookings','Record Not Found'];
+        $extra_css=['assets/css/modules.css'];
+        require __DIR__.'/includes/app-header.php';
+        ?><div class="mod-stack"><div class="mod-head"><h1 class="mod-head__title">Record Not Found</h1><a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url('enquiries.php')); ?>">Back to list</a></div><section class="adm-card"><div class="adm-card__body"><p>The requested enquiry could not be found.</p></div></section></div><?php
+        require __DIR__.'/includes/app-footer.php';
+        exit;
+    }
 }
 $options=booking_admin_options($db);
 $input=[];

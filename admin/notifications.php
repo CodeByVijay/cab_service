@@ -54,7 +54,11 @@ $tones = ['High' => 'danger', 'Normal' => 'info', 'Low' => 'neutral'];
         </div>
         <p style="font-size:0.84375rem;color:var(--adm-text-secondary);"><?php echo e($n['desc']); ?></p>
         <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
-          <a href="<?php echo e(admin_page_url($n['url'])); ?>" class="adm-btn adm-btn--soft adm-btn--sm">Open Record</a>
+          <?php if ($n['url'] !== ''): ?>
+            <a href="<?php echo e(admin_page_url($n['url'])); ?>" class="adm-btn adm-btn--soft adm-btn--sm">Open Record</a>
+          <?php else: ?>
+            <button type="button" class="adm-btn adm-btn--soft adm-btn--sm" data-demo-action="Preview <?php echo e($n['id']); ?>" data-demo-detail="Illustrative demo notification only. No live booking record exists for VC-24108 until Notifications (B8) connects to real events.">Open Preview</button>
+          <?php endif; ?>
           <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm" data-demo-action="Mark as Read" data-demo-detail="UI preview only.">Mark Read</button>
         </div>
       </article>

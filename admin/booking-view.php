@@ -10,9 +10,22 @@ $active_submenu='all-bookings';
 $staff=cab_require_admin('bookings.all-bookings.view');
 $actor=(int)$staff['id'];
 $db=cab_pdo();
-$id=pricing_id($_GET['id'] ?? null);
+try {
+    $id=pricing_id($_GET['id'] ?? null);
+} catch (DomainException $failure) {
+    $id=null;
+}
 $record=$id ? booking_detail($db,$id) : null;
-if (!$record) {http_response_code(404);exit('Booking not found.');}
+if (!$record) {
+    http_response_code(404);
+    $page_heading='Record Not Found';
+    $breadcrumbs=['Bookings','Record Not Found'];
+    $extra_css=['assets/css/modules.css'];
+    require __DIR__.'/includes/app-header.php';
+    ?><div class="mod-stack"><div class="mod-head"><h1 class="mod-head__title">Record Not Found</h1><a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url('bookings.php')); ?>">Back to list</a></div><section class="adm-card"><div class="adm-card__body"><p>The requested booking record does not exist or the identifier is invalid.</p></div></section></div><?php
+    require __DIR__.'/includes/app-footer.php';
+    exit;
+}
 $permissions=[
     'confirm'=>'bookings.all-bookings.confirm','cancel'=>'bookings.all-bookings.cancel','edit'=>'bookings.all-bookings.edit',
     'reprice'=>'bookings.all-bookings.reprice','reschedule'=>'bookings.all-bookings.reschedule',

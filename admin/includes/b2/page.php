@@ -33,22 +33,23 @@ $mode = $_GET['action'] ?? ($id !== null ? 'view' : 'list');
 if (!empty($b2Form) && !isset($_GET['action'])) {
     $mode = isset($_GET['id']) ? 'edit' : 'add';
 }
+$record = $id === null ? null : b2_find($db, $module, $id);
 if (!in_array($mode, ['list', 'view', 'add', 'edit'], true)
     || (isset($_GET['id']) && $id === null)
-    || (in_array($mode, ['view', 'edit'], true) && $id === null)
+    || (in_array($mode, ['view', 'edit'], true) && ($id === null || $record === null))
     || ($mode === 'add' && $id !== null)) {
     http_response_code(404);
-    exit('Record not found.');
+    $page_heading = 'Record Not Found';
+    $breadcrumbs = [$module['title'], 'Record Not Found'];
+    $extra_css = ['assets/css/modules.css'];
+    require __DIR__ . '/../app-header.php';
+    ?><div class="mod-stack"><div class="mod-head"><h1 class="mod-head__title">Record Not Found</h1><a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url($module['page'])); ?>">Back to list</a></div><section class="adm-card"><div class="adm-card__body"><p>The requested record does not exist or the identifier is invalid.</p></div></section></div><?php
+    require __DIR__ . '/../app-footer.php';
+    exit;
 }
 if (($mode === 'add' && !$canAdd) || ($mode === 'edit' && !$canEdit)) {
     http_response_code(403);
     exit('Access denied.');
-}
-
-$record = $id === null ? null : b2_find($db, $module, $id);
-if ($id !== null && $record === null) {
-    http_response_code(404);
-    exit('Record not found.');
 }
 
 $choices = [];

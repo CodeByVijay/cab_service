@@ -46,7 +46,7 @@ $tones = ['Unpaid' => 'warning', 'Partial' => 'info', 'Overdue' => 'danger'];
         <tbody>
           <?php foreach ($b2_pending_payments as $pp): ?>
           <tr data-list-item data-uid="<?php echo e($pp['booking']); ?>" data-status="<?php echo e($pp['status']); ?>">
-            <td><a href="<?php echo e(admin_page_url('booking-view.php?id=' . urlencode($pp['booking']))); ?>" style="font-weight:700;color:var(--adm-primary);"><?php echo e($pp['booking']); ?></a></td>
+            <td><button type="button" class="adm-btn adm-btn--ghost adm-btn--sm" style="padding:0;min-height:auto;font-weight:700;color:var(--adm-primary);" data-demo-action="Booking <?php echo e($pp['booking']); ?>" data-demo-detail="Illustrative demo pending payment only. Payments &amp; Billing will link to live bookings in Backend B6."><?php echo e($pp['booking']); ?></button></td>
             <td><strong><?php echo e($pp['customer']); ?></strong><br><span style="font-size:0.75rem;color:var(--adm-muted);"><?php echo e($pp['phone']); ?></span></td>
             <td><?php echo e($currency . number_format($pp['total'], 0, '.', ',')); ?></td>
             <td><?php echo e($currency . number_format($pp['received'], 0, '.', ',')); ?></td>

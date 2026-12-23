@@ -32,22 +32,29 @@ try {
     $canArchive = cab_admin_can($db, $actor, $permission . '.archive');
     $canPublish = $pricingKey === 'charges' ? $canEdit : cab_admin_can($db, $actor, $permission . '.publish');
     $mode = $_GET['action'] ?? 'list';
-    $id = pricing_id($_GET['id'] ?? null);
-    if (!in_array($mode, ['list','view','edit','add','preview'], true)
-        || (in_array($mode, ['view','edit'], true) && $id === null)
+    $invalidId = false;
+    try {
+        $id = pricing_id($_GET['id'] ?? null);
+    } catch (DomainException $failure) {
+        $id = null;
+        $invalidId = true;
+    }
+    $record = (!$invalidId && $id !== null) ? pricing_find($db, $pricingKey, $id) : null;
+    if ($invalidId || !in_array($mode, ['list','view','edit','add','preview'], true)
+        || (in_array($mode, ['view','edit'], true) && ($id === null || $record === null))
         || (in_array($mode, ['list','add','preview'], true) && $id !== null)
         || ($mode === 'preview' && !$isFare)) {
         http_response_code(404);
-        exit('Pricing page not found.');
+        $page_heading = 'Record Not Found';
+        $breadcrumbs = ['Pricing & Packages', $module['title'], 'Record Not Found'];
+        require __DIR__ . '/../app-header.php';
+        ?><div class="mod-stack"><div class="mod-head"><h1 class="mod-head__title">Record Not Found</h1><a class="adm-btn adm-btn--ghost" href="<?php echo e(pricing_page_url($page, $base)); ?>">Back to list</a></div><section class="adm-card"><div class="adm-card__body"><p>The requested record does not exist or the identifier is invalid.</p></div></section></div><?php
+        require __DIR__ . '/../app-footer.php';
+        exit;
     }
     if (($mode === 'add' && !$canCreate) || ($mode === 'edit' && !$canEdit)) {
         http_response_code(403);
         exit('Access denied.');
-    }
-    $record = $id === null ? null : pricing_find($db, $pricingKey, $id);
-    if ($id !== null && $record === null) {
-        http_response_code(404);
-        exit('Pricing record not found.');
     }
 
     $error = '';

@@ -6,7 +6,7 @@
  */
 
 $b3_notifications = [
-    ['id' => 'NTF-1', 'title' => 'New booking request VC-24108', 'desc' => 'Rohan Deshmukh requested Mumbai Airport T2 → Pune Station (Sedan).', 'cat' => 'Bookings', 'priority' => 'High',   'time' => 'Today, 12:18 PM', 'unread' => true,  'url' => 'booking-view.php?id=VC-24108'],
+    ['id' => 'NTF-1', 'title' => 'New booking request VC-24108', 'desc' => 'Rohan Deshmukh requested Mumbai Airport T2 → Pune Station (Sedan).', 'cat' => 'Bookings', 'priority' => 'High',   'time' => 'Today, 12:18 PM', 'unread' => true,  'url' => ''],
     ['id' => 'NTF-2', 'title' => 'Payment received — ₹3,250',    'desc' => 'Ref TXN-9041 via UPI for booking VC-24095 (Priya Menon).',          'cat' => 'Payments', 'priority' => 'Normal', 'time' => 'Today, 10:25 AM', 'unread' => true,  'url' => 'payments.php'],
     ['id' => 'NTF-3', 'title' => 'Vehicle insurance expiring',   'desc' => 'Honda City MH 01 DN 4412 insurance expires in 10 days.',             'cat' => 'Fleet',    'priority' => 'High',   'time' => 'Today, 09:00 AM', 'unread' => true,  'url' => 'vehicle-documents.php'],
     ['id' => 'NTF-4', 'title' => 'Follow-up reminder: ENQ-401',  'desc' => 'Send Shirdi round-trip quote to Kavita Sharma by 3:30 PM.',          'cat' => 'CRM',      'priority' => 'Normal', 'time' => 'Today, 08:30 AM', 'unread' => false, 'url' => 'follow-ups.php'],
