@@ -129,7 +129,7 @@
   color: var(--adm-text-inverse);
 }
 
-.adm-auth-brand .adm-auth-hero-copy {
+.adm-auth-hero-copy {
   display: none;
   margin-top: 0.75rem;
   font-size: 0.9375rem;
@@ -256,6 +256,36 @@
 
 .adm-auth-notice {
   margin-top: 1.125rem;
+}
+
+.adm-auth-flash {
+  position: relative;
+  min-height: var(--adm-touch-min);
+  margin: 0 0 var(--adm-space-4);
+  padding: var(--adm-space-3) calc(var(--adm-touch-min) + var(--adm-space-2)) var(--adm-space-3) var(--adm-space-4);
+}
+
+.adm-auth-flash > svg {
+  margin-top: max(0px, calc((1.45em - var(--adm-icon-md)) / 2));
+}
+
+.adm-auth-flash__message {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.adm-auth-flash .adm-auth-flash__dismiss {
+  top: 0;
+  color: inherit;
+}
+
+.adm-auth-flash__dismiss svg {
+  margin-top: 0;
+}
+
+.adm-auth-flash__dismiss:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -3px;
 }
 
 /* Support Bar */

@@ -1,162 +1,87 @@
 <?php
 require_once __DIR__ . '/config/site.php';
-require_once __DIR__ . '/config/demo-data.php';
+require_once __DIR__ . '/app/public-booking.php';
 
-$service_key  = $_GET['service'] ?? 'one_way';
-$current_srv  = $services[$service_key] ?? $services['one_way'];
-$vehicle_id   = $_GET['vehicle'] ?? 'sedan';
-$vehicle      = $vehicles[$vehicle_id] ?? $vehicles['sedan'];
-
-$from         = trim($_GET['from'] ?? $site['default_city']);
-$to           = trim($_GET['to'] ?? 'Pune');
-$city         = trim($_GET['city'] ?? $site['default_city']);
-$pickup_date  = $_GET['pickup_date'] ?? date('Y-m-d', strtotime('+1 day'));
-$pickup_time  = $_GET['pickup_time'] ?? '09:00';
-$return_date  = $_GET['return_date'] ?? '';
-$fare         = (float) ($_GET['fare'] ?? $vehicle['starting_fare']);
-if ($fare <= 0) {
-    $fare = (float) $vehicle['starting_fare'];
+cab_guest_session();
+$error='';
+$quote=null;
+$values=[];
+$token='';
+try {
+    $token=pricing_text($_GET['quote'] ?? $_POST['quote'] ?? null);
+    $quote=booking_session_quote($token,false);
+    $values=$quote['hint'] ?? [];
+    if (($_SERVER['REQUEST_METHOD'] ?? '')==='POST') {
+        foreach (['name','mobile','email','pickup_address','drop_address','passengers','luggage','flight','requirements','terms'] as $field) {
+            $values[$field]=pricing_text($_POST[$field] ?? null);
+        }
+        if (!cab_csrf_valid($_POST['csrf'] ?? null)) {
+            http_response_code(403);
+            throw new DomainException('The form expired. Reload and try again.');
+        }
+        $db=cab_pdo();
+        if (!cab_guest_allowed($db,'public-booking-submit',20)) {
+            http_response_code(429);
+            throw new DomainException('Too many requests. Please try again later.');
+        }
+        $result=booking_submit_quote($db,$token,pricing_text($_POST['accepted'] ?? null),$values,$site['currency_code'],null);
+        if (!empty($result['changed'])) {
+            $quote['estimate']=$result['estimate'];
+            http_response_code(409);
+            $error='The estimate changed. Review the updated fare below and submit again to confirm it.';
+        } else {
+            header('Location: '.page_url('booking-confirmation.php'),true,303);
+            exit;
+        }
+    }
+} catch (DomainException $failure) {
+    $error=$failure->getMessage();
+    if (http_response_code()<400) {http_response_code(422);}
+} catch (PDOException $failure) {
+    if (in_array((int)($failure->errorInfo[1] ?? 0),[1062,1205,1213],true)) {
+        http_response_code(409);
+        $error='Another request affected this booking. Try again or contact support if you already submitted it.';
+    } else {
+        http_response_code(503);
+        $error='Booking is temporarily unavailable. Please contact support.';
+    }
+} catch (Throwable $failure) {
+    http_response_code(503);
+    $error='Booking is temporarily unavailable. Please contact support.';
 }
-$driver_allowance = (float) $vehicle['driver_allowance'];
-$estimated_total  = $fare + $driver_allowance;
-
-$trip_route = $from . ' → ' . $to;
-if ($service_key === 'local_cab') {
-    $trip_route = $city . ' · ' . ($_GET['pickup_location'] ?? 'City Center') . ' → ' . ($_GET['drop_location'] ?? 'Railway Station');
-} elseif ($service_key === 'hourly_rental') {
-    $package_id = $_GET['package'] ?? '8h_80km';
-    $package = $rental_packages[$package_id] ?? $rental_packages['8h_80km'];
-    $trip_route = $city . ' · ' . $package['label'];
-    if (!empty($_GET['rental_pickup'])) $trip_route .= ' · ' . $_GET['rental_pickup'];
-} elseif ($service_key === 'airport') {
-    $airport = $_GET['airport'] ?? ($sample_airports[0] ?? 'Airport');
-    $address = $_GET['airport_address'] ?? 'City Center';
-    $trip_route = ($_GET['airport_mode'] ?? 'pickup') === 'drop' ? $address . ' → ' . $airport : $airport . ' → ' . $address;
-}
-
-$page_title = 'Booking Details — ' . $site['business_name'];
-include __DIR__ . '/includes/header.php';
+$page_title='Booking Details — '.$site['business_name'];
+include __DIR__.'/includes/header.php';
 ?>
-
-<section class="page-hero text-white py-8">
-  <div class="site-shell relative z-10">
-    <h1 class="text-2xl sm:text-3xl font-extrabold">Complete Your Booking Details</h1>
-    <p class="text-xs sm:text-sm text-slate-300 mt-1">Demonstration checkout — no registration required and no real booking is stored.</p>
-  </div>
-</section>
-
-<section class="py-8 lg:py-12">
-  <div class="site-shell conversion-shell">
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-      <!-- Customer Form -->
-      <div class="lg:col-span-7">
-        <div class="mobile-fare-preview">
-          <div><span>Estimated total</span><strong><?php echo e(format_price($estimated_total)); ?></strong></div>
-          <a class="text-action" href="#checkout-fare-details">Fare breakdown</a>
-        </div>
-        <form id="checkout-booking-form" action="<?php echo e(page_url('booking-confirmation.php')); ?>" method="POST" novalidate class="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 sm:p-7 space-y-5">
-          <input type="hidden" name="service" value="<?php echo e($current_srv['key']); ?>">
-          <input type="hidden" name="vehicle_id" value="<?php echo e($vehicle['id']); ?>">
-          <input type="hidden" name="from" value="<?php echo e($from); ?>">
-          <input type="hidden" name="to" value="<?php echo e($to); ?>">
-          <input type="hidden" name="city" value="<?php echo e($city); ?>">
-          <input type="hidden" name="trip_route" value="<?php echo e($trip_route); ?>">
-          <input type="hidden" name="pickup_date" value="<?php echo e($pickup_date); ?>">
-          <input type="hidden" name="pickup_time" value="<?php echo e($pickup_time); ?>">
-          <input type="hidden" name="return_date" value="<?php echo e($return_date); ?>">
-          <input type="hidden" name="estimated_total" value="<?php echo e((string) $estimated_total); ?>">
-
-          <div class="flex flex-wrap gap-2 items-center justify-between border-b border-slate-100 pb-4">
-            <h2 class="text-lg font-bold text-slate-900">Traveller Information</h2>
-            <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 text-[11px] font-semibold">Demo Mode</span>
-          </div>
-
-          <div id="checkout-error-banner" class="hidden p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium" role="alert"></div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label for="cb-name" class="block text-xs font-semibold text-slate-700 mb-1.5">Full Name <span class="text-rose-500">*</span></label>
-              <input type="text" id="cb-name" name="customer_name" autocomplete="name" required placeholder="Enter your name" class="form-input">
-            </div>
-            <div>
-              <label for="cb-phone" class="block text-xs font-semibold text-slate-700 mb-1.5">Mobile Number <span class="text-rose-500">*</span></label>
-              <input type="tel" id="cb-phone" name="customer_phone" autocomplete="tel" required placeholder="<?php echo e($site['phone_display']); ?>" class="form-input">
-            </div>
-          </div>
-
-          <div>
-            <label for="cb-email" class="block text-xs font-semibold text-slate-700 mb-1.5">Email Address <span class="text-slate-400 font-normal">(Optional)</span></label>
-            <input type="email" id="cb-email" name="customer_email" autocomplete="email" placeholder="you@example.com" class="form-input">
-          </div>
-
-          <div>
-            <label for="cb-address" class="block text-xs font-semibold text-slate-700 mb-1.5">Detailed Pickup Address <span class="text-rose-500">*</span></label>
-            <textarea id="cb-address" name="pickup_address" rows="3" required placeholder="Building, street, landmark, area" class="form-input"></textarea>
-          </div>
-
-          <div>
-            <label for="cb-notes" class="block text-xs font-semibold text-slate-700 mb-1.5">Special Instructions <span class="text-slate-400 font-normal">(Optional)</span></label>
-            <textarea id="cb-notes" name="special_notes" rows="2" placeholder="Flight number, extra luggage note, or pickup preference" class="form-input"></textarea>
-          </div>
-
-          <label class="flex items-start gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 cursor-pointer leading-relaxed">
-            <input type="checkbox" name="accept_terms" value="1" class="mt-0.5 w-5 h-5 shrink-0 rounded border-slate-300 text-amber-600 focus:ring-amber-500">
-            <span>I understand this is a <strong>Phase 1 frontend demonstration</strong> and agree to the <a href="<?php echo e(page_url('terms.php')); ?>" class="text-amber-700 underline" target="_blank">Terms</a> and <a href="<?php echo e(page_url('cancellation-policy.php')); ?>" class="text-amber-700 underline" target="_blank">Cancellation Policy</a>.</span>
-          </label>
-
-          <button type="submit" class="w-full inline-flex items-center justify-center gap-2 btn-accent px-6 py-4 rounded-xl text-sm font-bold shadow-md cursor-pointer">
-            <span>Submit Demo Booking Request</span>
-            <i data-lucide="arrow-right" class="w-4 h-4"></i>
-          </button>
-        </form>
+<section class="page-hero text-white py-8"><div class="site-shell relative z-10"><h1 class="text-2xl sm:text-3xl font-extrabold">Complete Your Booking Details</h1></div></section>
+<main class="site-shell py-8">
+  <?php if ($error): ?><div class="bg-amber-50 border border-amber-200 rounded-xl p-4 mb-4" role="alert"><?php echo e($error); ?></div><?php endif; ?>
+  <?php if (!$quote): ?><a class="btn-accent inline-flex" href="<?php echo e(page_url('index.php#booking-widget')); ?>">Find a fare</a>
+  <?php else: $estimate=$quote['estimate']; $service=$quote['input']['service']; ?>
+  <div class="grid lg:grid-cols-3 gap-5">
+    <form class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 sm:p-7 space-y-5" method="post" action="<?php echo e(page_url('booking.php')); ?>">
+      <input type="hidden" name="csrf" value="<?php echo e(cab_csrf_token()); ?>"><input type="hidden" name="quote" value="<?php echo e($token); ?>">
+      <input type="hidden" name="accepted" value="<?php echo e(booking_fare_fingerprint($estimate)); ?>">
+      <h2 class="text-lg font-bold">Passenger Details</h2>
+      <div class="grid sm:grid-cols-2 gap-4">
+      <?php foreach (['name'=>['Full name','text',true],'mobile'=>['Mobile number','tel',true],'email'=>['Email','email',false],
+          'passengers'=>['Passengers','number',true],'luggage'=>['Bags','number',false]] as $key=>[$label,$type,$required]): ?>
+        <label class="field-label"><?php echo e($label); ?><input class="form-input" name="<?php echo e($key); ?>" type="<?php echo e($type); ?>" value="<?php echo e($values[$key] ?? ($key==='passengers'?'1':'')); ?>" <?php echo $required?'required':''; ?> min="<?php echo $key==='passengers'?'1':'0'; ?>"></label>
+      <?php endforeach; ?>
       </div>
-
-      <!-- Fare Summary -->
-      <aside id="checkout-fare-details" class="checkout-summary lg:col-span-5 lg:sticky lg:top-24 space-y-4">
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-          <div class="p-5 bg-slate-900 text-white">
-            <div class="text-xs text-amber-300 font-semibold uppercase tracking-wider mb-1"><?php echo e($current_srv['title']); ?></div>
-            <h2 class="text-lg font-extrabold"><?php echo e($vehicle['name']); ?></h2>
-            <p class="text-xs text-slate-300"><?php echo e($vehicle['models']); ?></p>
-          </div>
-
-          <div class="p-5 space-y-4">
-            <div class="flex items-center gap-3">
-              <img src="<?php echo e(asset_url($vehicle['image'])); ?>" alt="<?php echo e($vehicle['name']); ?>" class="w-24 h-16 rounded-lg object-cover bg-slate-100 shrink-0">
-              <div class="text-xs text-slate-600 space-y-1">
-                <div><strong>Trip:</strong> <?php echo e($trip_route); ?></div>
-                <div><strong>Pickup:</strong> <?php echo e($pickup_date . ' · ' . $pickup_time); ?></div>
-                <?php if ($service_key === 'round_trip' && $return_date): ?>
-                  <div><strong>Return:</strong> <?php echo e($return_date); ?></div>
-                <?php endif; ?>
-              </div>
-            </div>
-
-            <div class="border-t border-slate-100 pt-4 space-y-2.5 text-sm">
-              <div class="flex justify-between">
-                <span class="text-slate-600">Base Illustrative Fare</span>
-                <span class="font-semibold text-slate-900"><?php echo e(format_price($fare)); ?></span>
-              </div>
-              <div class="flex justify-between">
-                <span class="text-slate-600">Driver Allowance (Demo)</span>
-                <span class="font-semibold text-slate-900"><?php echo e(format_price($driver_allowance)); ?></span>
-              </div>
-              <div class="flex justify-between pt-3 border-t border-slate-200 text-base font-extrabold text-slate-900">
-                <span>Estimated Total</span>
-                <span><?php echo e(format_price($estimated_total)); ?></span>
-              </div>
-            </div>
-
-            <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 text-xs space-y-2">
-              <div class="font-semibold text-slate-800">Fare Notes</div>
-              <p class="text-emerald-700">✓ Inclusions: <?php echo e(implode(', ', $vehicle['inclusions'])); ?></p>
-              <p class="text-slate-600">• Exclusions: <?php echo e(implode(', ', $vehicle['exclusions'])); ?></p>
-            </div>
-          </div>
-        </div>
-      </aside>
-    </div>
+      <label class="field-label">Pickup Address<textarea class="form-input" name="pickup_address" required><?php echo e($values['pickup_address'] ?? ''); ?></textarea></label>
+      <label class="field-label">Drop Address<textarea class="form-input" name="drop_address" <?php echo $service==='hourly'?'':'required'; ?>><?php echo e($values['drop_address'] ?? ''); ?></textarea></label>
+      <?php if ($service==='airport'): ?><label class="field-label">Flight Number<input class="form-input" name="flight" value="<?php echo e($values['flight'] ?? ''); ?>"></label><?php endif; ?>
+      <label class="field-label">Special Requirements<textarea class="form-input" name="requirements"><?php echo e($values['requirements'] ?? ''); ?></textarea></label>
+      <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="terms" value="1" required <?php echo ($values['terms'] ?? '')==='1'?'checked':''; ?>> <span>I accept the <a class="underline" href="<?php echo e(page_url('terms.php')); ?>" target="_blank" rel="noopener">booking terms</a>.</span></label>
+      <button class="btn-accent w-full" type="submit">Send Booking Request</button>
+    </form>
+    <aside class="bg-white rounded-2xl border border-slate-200 p-5 self-start space-y-3">
+      <h2 class="text-lg font-bold">Fare Estimate</h2><p><?php echo e(booking_modes()[$service]); ?> · <?php echo e($quote['input']['pickup_at']); ?></p>
+      <?php include __DIR__.'/includes/booking-estimate.php'; ?>
+      <p class="font-extrabold"><?php echo e($estimate['currency'].' '.$estimate['payable']); ?> estimated payable</p>
+      <p class="text-xs text-slate-600">Your request will be reviewed before confirmation.</p>
+    </aside>
   </div>
-</section>
-
-<?php include __DIR__ . '/includes/footer.php'; ?>
+  <?php endif; ?>
+</main>
+<?php include __DIR__.'/includes/footer.php'; ?>

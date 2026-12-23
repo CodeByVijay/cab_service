@@ -4,31 +4,70 @@
  * Supports all 5 modes: one_way, round_trip, local_cab, hourly_rental, airport
  */
 
-$default_service      = $default_service ?? ($_GET['service'] ?? 'one_way');
-if (!in_array($default_service, $site['enabled_services'], true)) {
+require_once __DIR__ . '/../app/public-booking.php';
+
+$default_service = $default_service ?? ($_GET['service'] ?? 'one_way');
+if (!is_string($default_service) || !in_array($default_service, $site['enabled_services'], true)) {
     $default_service = $site['enabled_services'][0] ?? 'one_way';
 }
-$tomorrow             = date('Y-m-d', strtotime('+1 day'));
-$three_days           = date('Y-m-d', strtotime('+3 days'));
-
-$prefill_from         = $prefill_from ?? ($_GET['from'] ?? '');
-$prefill_to           = $prefill_to ?? ($_GET['to'] ?? '');
-$prefill_city         = $prefill_city ?? ($_GET['city'] ?? $site['default_city']);
-$prefill_date         = $prefill_date ?? ($_GET['pickup_date'] ?? $tomorrow);
-$prefill_time         = $prefill_time ?? ($_GET['pickup_time'] ?? '09:00');
-$prefill_return_date  = $prefill_return_date ?? ($_GET['return_date'] ?? $three_days);
-$prefill_package      = $prefill_package ?? ($_GET['package'] ?? '8h_80km');
-$prefill_airport_mode = $prefill_airport_mode ?? ($_GET['airport_mode'] ?? 'pickup');
-$prefill_airport      = $prefill_airport ?? ($_GET['airport'] ?? ($sample_airports[0] ?? ''));
-$today_iso            = date('Y-m-d');
-$cities_json          = e(json_encode(array_values($sample_cities), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP));
+try {
+    $widgetMasters = booking_options(cab_pdo());
+} catch (Throwable $failure) {
+    $widgetMasters = ['locations'=>[], 'airports'=>[], 'terminals'=>[], 'areas'=>[], 'packages'=>[]];
+}
+$today = new DateTimeImmutable('today', cab_business_timezone());
+$tomorrow = $today->modify('+1 day')->format('Y-m-d');
+$three_days = $today->modify('+3 days')->format('Y-m-d');
+$prefill_from = pricing_text($prefill_from ?? $_GET['from'] ?? null);
+$prefill_to = pricing_text($prefill_to ?? $_GET['to'] ?? null);
+$prefill_from = booking_public_location($widgetMasters,$prefill_from) ? $prefill_from : '';
+$prefill_to = booking_public_location($widgetMasters,$prefill_to) ? $prefill_to : '';
+$prefill_city_id=booking_public_location($widgetMasters,pricing_text($_GET['city'] ?? null));
+$prefill_location=array_column($widgetMasters['locations'],null,'id')[$prefill_city_id ?? 0] ?? null;
+$prefill_city=$prefill_location ? booking_location_label($prefill_location) : '';
+$prefill_date = $tomorrow;
+$prefill_time = '09:00';
+$prefill_return_date = $three_days;
+$prefill_airport_mode = 'pickup';
+$today_iso = $today->format('Y-m-d');
+$cities_json = e(json_encode(array_map('booking_location_label', $widgetMasters['locations']), JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP));
+$widgetAreas = array_column($widgetMasters['areas'], null, 'location_id');
+$serviceLocations = ['one_way'=>[], 'round_trip'=>[], 'local_cab'=>[], 'hourly_rental'=>[]];
+foreach ($widgetMasters['locations'] as $location) {
+    $area = $widgetAreas[$location['id']] ?? [];
+    foreach (array_keys($serviceLocations) as $mode) {
+        $outstation = $mode==='one_way' || $mode==='round_trip';
+        $coverage = $outstation && !$area ? ($widgetAreas[$location['parent_city_id'] ?? 0] ?? []) : $area;
+        if (!empty($coverage[$mode]) && (!$outstation || $location['coverage']==='origin-drop')) {
+            $serviceLocations[$mode][]=booking_location_label($location);
+        }
+    }
+}
+$service_locations_json=e(json_encode($serviceLocations, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP));
+$location_id_map = [];
+$location_name_counts = [];
+foreach ($widgetMasters['locations'] as $location) {
+    $lowerName = strtolower($location['name']);
+    $location_name_counts[$lowerName] = ($location_name_counts[$lowerName] ?? 0) + 1;
+}
+foreach ($widgetMasters['locations'] as $location) {
+    $lid = (string)(int)$location['id'];
+    $location_id_map[strtolower(booking_location_label($location))] = $lid;
+    $lowerName = strtolower($location['name']);
+    if (($location_name_counts[$lowerName] ?? 0) === 1) {
+        $location_id_map[$lowerName] = $lid;
+    }
+}
+$location_id_map_json = e(json_encode($location_id_map, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP));
+$prefill_from_id = booking_public_location($widgetMasters, $prefill_from);
+$prefill_to_id = booking_public_location($widgetMasters, $prefill_to);
 ?>
 
 <div id="booking-widget" class="booking-widget" data-active-service="<?php echo e($default_service); ?>">
   <div class="booking-heading">
     <div>
       <h2>Book Your Ride</h2>
-      <p>Choose a service to check illustrative fares.</p>
+      <p>Choose a service to check configured fares.</p>
       <div class="booking-steps-hint" aria-label="Booking steps">
         <span><span class="step-dot" aria-hidden="true"></span> Trip</span>
         <span class="step-sep" aria-hidden="true"></span>
@@ -57,8 +96,11 @@ $cities_json          = e(json_encode(array_values($sample_cities), JSON_HEX_TAG
   </div>
 
   <div id="booking-panel" role="tabpanel" aria-labelledby="booking-tab-<?php echo e($default_service); ?>">
-    <form id="cab-booking-form" action="<?php echo e(page_url('search-results.php')); ?>" method="GET" novalidate>
+    <form id="cab-booking-form" action="<?php echo e(page_url('search-results.php')); ?>" method="POST" data-service-locations="<?php echo $service_locations_json; ?>" data-location-map="<?php echo $location_id_map_json; ?>" novalidate>
       <input type="hidden" name="service" id="booking-service-input" value="<?php echo e($default_service); ?>">
+      <input type="hidden" name="from_id" id="bf-from-id" value="<?php echo $prefill_from_id ? (int)$prefill_from_id : ''; ?>">
+      <input type="hidden" name="to_id" id="bf-to-id" value="<?php echo $prefill_to_id ? (int)$prefill_to_id : ''; ?>">
+      <input type="hidden" name="city_id" id="bf-city-id" value="<?php echo $prefill_city_id ? (int)$prefill_city_id : ''; ?>">
 
       <div id="booking-error-banner" class="booking-error-banner hidden" role="alert">
         <i data-lucide="alert-circle" aria-hidden="true"></i>
@@ -86,19 +128,29 @@ $cities_json          = e(json_encode(array_values($sample_cities), JSON_HEX_TAG
 
         <!-- Airport Selector -->
         <div class="booking-field<?php echo $default_service === 'airport' ? '' : ' hidden'; ?>" data-modes="airport">
-          <label for="bf-airport" class="field-label">Airport Terminal</label>
+          <label for="bf-airport" class="field-label">Airport</label>
           <div class="input-icon-wrap">
             <i data-lucide="plane" aria-hidden="true"></i>
             <select id="bf-airport" name="airport" class="form-input">
-              <?php foreach ($sample_airports as $ap): ?>
-                <option value="<?php echo e($ap); ?>" <?php echo $prefill_airport === $ap ? 'selected' : ''; ?>><?php echo e($ap); ?></option>
+              <option value="">Select airport</option>
+              <?php foreach ($widgetMasters['airports'] as $ap): if (empty($widgetAreas[$ap['city_id']]['airport'])) {continue;} ?>
+                <option value="<?php echo (int)$ap['id']; ?>"><?php echo e($ap['code'].' · '.$ap['name']); ?></option>
               <?php endforeach; ?>
             </select>
           </div>
         </div>
 
+        <div class="booking-field hidden" data-modes="airport">
+          <label for="bf-terminal" class="field-label">Terminal</label>
+          <select id="bf-terminal" name="terminal" class="form-input">
+            <option value="">Use airport-level fare if available</option>
+            <?php foreach ($widgetMasters['terminals'] as $terminal): ?>
+              <option value="<?php echo (int)$terminal['id']; ?>" data-airport="<?php echo (int)$terminal['airport_id']; ?>" data-transfers="<?php echo e($terminal['transfers']); ?>"><?php echo e($terminal['name']); ?></option>
+            <?php endforeach; ?>
+          </select>
+        </div>
         <!-- Service City (local_cab & hourly_rental) -->
-        <div class="booking-field<?php echo in_array($default_service, ['local_cab', 'hourly_rental'], true) ? '' : ' hidden'; ?>" data-modes="local_cab hourly_rental">
+        <div class="booking-field<?php echo in_array($default_service, ['local_cab', 'hourly_rental', 'airport'], true) ? '' : ' hidden'; ?>" data-modes="local_cab hourly_rental airport">
           <label for="bf-city" class="field-label">Service City</label>
           <div class="input-icon-wrap location-combobox">
             <i data-lucide="building-2" aria-hidden="true"></i>
@@ -138,7 +190,7 @@ $cities_json          = e(json_encode(array_values($sample_cities), JSON_HEX_TAG
             <label for="bf-local-pickup" class="field-label">Pickup Location</label>
             <div class="input-icon-wrap">
               <i data-lucide="map-pin" class="is-origin" aria-hidden="true"></i>
-              <input type="text" id="bf-local-pickup" name="pickup_location" value="<?php echo e($_GET['pickup_location'] ?? ''); ?>" placeholder="Area, landmark or street" class="form-input">
+              <input type="text" id="bf-local-pickup" name="pickup_location" value="" placeholder="Area, landmark or street" class="form-input">
             </div>
             <p class="field-error hidden"></p>
           </div>
@@ -146,7 +198,7 @@ $cities_json          = e(json_encode(array_values($sample_cities), JSON_HEX_TAG
             <label for="bf-local-drop" class="field-label">Drop Location</label>
             <div class="input-icon-wrap">
               <i data-lucide="flag" aria-hidden="true"></i>
-              <input type="text" id="bf-local-drop" name="drop_location" value="<?php echo e($_GET['drop_location'] ?? ''); ?>" placeholder="Area, office or station" class="form-input">
+              <input type="text" id="bf-local-drop" name="drop_location" value="" placeholder="Area, office or station" class="form-input">
             </div>
             <p class="field-error hidden"></p>
           </div>
@@ -158,7 +210,7 @@ $cities_json          = e(json_encode(array_values($sample_cities), JSON_HEX_TAG
             <label for="bf-rental-pickup" class="field-label">Pickup Location</label>
             <div class="input-icon-wrap">
               <i data-lucide="map-pin" class="is-origin" aria-hidden="true"></i>
-              <input type="text" id="bf-rental-pickup" name="rental_pickup" value="<?php echo e($_GET['rental_pickup'] ?? ''); ?>" placeholder="Pickup area or landmark" class="form-input">
+              <input type="text" id="bf-rental-pickup" name="rental_pickup" value="" placeholder="Pickup area or landmark" class="form-input">
             </div>
             <p class="field-error hidden"></p>
           </div>
@@ -167,9 +219,12 @@ $cities_json          = e(json_encode(array_values($sample_cities), JSON_HEX_TAG
             <div class="input-icon-wrap">
               <i data-lucide="clock" aria-hidden="true"></i>
               <select id="bf-package" name="package" class="form-input">
-                <?php foreach ($rental_packages as $pkg): ?>
-                  <option value="<?php echo e($pkg['id']); ?>" <?php echo $prefill_package === $pkg['id'] ? 'selected' : ''; ?>>
-                    <?php echo e($pkg['label']); ?>
+                <option value="">Select package</option>
+                <?php $widgetLocations = array_column($widgetMasters['locations'], null, 'id'); $packageAreas = array_column($widgetMasters['areas'], null, 'id'); ?>
+                <?php foreach ($widgetMasters['packages'] as $pkg): $location = $widgetLocations[$pkg['location_id'] ?? ($packageAreas[$pkg['area_id']]['location_id'] ?? '')] ?? null; ?>
+                  <option value="<?php echo (int)$pkg['id']; ?>" data-location="<?php echo e($location ? booking_location_label($location) : ''); ?>" data-location-id="<?php echo $location ? (int)$location['id'] : ''; ?>"
+                          data-starts="<?php echo e($pkg['starts_on']); ?>" data-ends="<?php echo e($pkg['ends_on'] ?? ''); ?>">
+                    <?php echo e($pkg['name'].' · '.$pkg['included_minutes'].' min / '.$pkg['included_km'].' km'); ?>
                   </option>
                 <?php endforeach; ?>
               </select>
@@ -182,7 +237,7 @@ $cities_json          = e(json_encode(array_values($sample_cities), JSON_HEX_TAG
           <label for="bf-airport-address" id="bf-airport-address-label" class="field-label"><?php echo $prefill_airport_mode === 'drop' ? 'Pickup Location (Home, Hotel, or Office)' : 'Drop Location (Home, Hotel, or Office)'; ?></label>
           <div class="input-icon-wrap">
             <i data-lucide="map-pin" class="is-origin" aria-hidden="true"></i>
-            <input type="text" id="bf-airport-address" name="airport_address" value="<?php echo e($_GET['airport_address'] ?? ''); ?>" placeholder="Home, hotel or office address" class="form-input">
+            <input type="text" id="bf-airport-address" name="airport_address" value="" placeholder="Home, hotel or office address" class="form-input">
           </div>
           <p class="field-error hidden"></p>
         </div>
@@ -208,6 +263,15 @@ $cities_json          = e(json_encode(array_values($sample_cities), JSON_HEX_TAG
           </div>
         </div>
 
+        <div class="booking-field hidden" data-modes="round_trip">
+          <label for="bf-return-time" class="field-label">Return Time</label>
+          <input type="time" id="bf-return-time" name="return_time" value="09:00" class="form-input">
+        </div>
+        <div class="booking-field" data-modes="one_way round_trip local_cab hourly_rental airport">
+          <label for="bf-coupon" class="field-label">Coupon Code</label>
+          <input id="bf-coupon" type="text" name="coupon" maxlength="40" class="form-input">
+        </div>
+
         <!-- Submit -->
         <div class="booking-submit-wrap">
           <button type="submit" id="booking-submit-btn" class="btn-accent w-full">
@@ -216,13 +280,10 @@ $cities_json          = e(json_encode(array_values($sample_cities), JSON_HEX_TAG
           </button>
         </div>
 
-        <?php if (!empty($site['demo_mode'])): ?>
-        <p class="booking-demo">
-          <i data-lucide="info" aria-hidden="true"></i>
-          <span>Demo mode · Fares are illustrative.</span>
-        </p>
-        <?php endif; ?>
+
       </div>
     </form>
   </div>
 </div>
+
+<script defer src="<?php echo e(asset_url('assets/js/booking-options.js')); ?>"></script>

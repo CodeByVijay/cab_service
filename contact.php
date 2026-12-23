@@ -1,7 +1,46 @@
 <?php
 require_once __DIR__ . '/config/site.php';
+require_once __DIR__ . '/app/public-request.php';
+require_once __DIR__ . '/app/data/b2-masters.php';
+require_once __DIR__ . '/app/data/crm.php';
+
+cab_guest_session();
+$feedback = $_SESSION['contact_feedback'] ?? '';
+unset($_SESSION['contact_feedback']);
+$entered = [];
+$topics = ['booking'=>'Cab Booking Inquiry','quote'=>'Custom Route / Group Quote','corporate'=>'Corporate Travel','support'=>'General Support'];
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    try {
+        foreach (['name','phone','email','subject','message'] as $field) {
+            $entered[$field] = pricing_text($_POST[$field] ?? null);
+        }
+        if (!cab_csrf_valid($_POST['csrf'] ?? null)) {
+            http_response_code(403);
+            throw new DomainException('Your form expired. Reload the page and try again.');
+        }
+        $db = cab_pdo();
+        if (!cab_guest_allowed($db,'contact-submit',12)) {
+            http_response_code(429);
+            throw new DomainException('Too many enquiries were submitted. Please try again later.');
+        }
+        $contact = crm_fields(['name'=>['Name','text',true,120],'mobile'=>['Mobile','mobile',true,16],
+            'email'=>['Email','email',false,254]], ['name'=>$entered['name'],'mobile'=>$entered['phone'],'email'=>$entered['email']]);
+        if (!isset($topics[$entered['subject']]) || $entered['message']==='' || mb_strlen($entered['message'],'UTF-8')>4000) {
+            throw new DomainException('Select a topic and enter a message of up to 4,000 characters.');
+        }
+        crm_public_enquiry($db,$contact,$topics[$entered['subject']],$entered['message']);
+        $_SESSION['contact_feedback']='Thank you. Your enquiry was received.';
+        header('Location: '.page_url('contact.php'),true,303);
+        exit;
+    } catch (DomainException $problem) {
+        if (http_response_code() < 400) { http_response_code(422); }
+        $feedback=$problem->getMessage();
+    } catch (Throwable $failure) {
+        cab_auth_unavailable();
+    }
+}
 $page_title       = 'Contact Us — ' . $site['business_name'];
-$page_description = 'Reach customer support by phone, WhatsApp, email, or the demonstration inquiry form.';
+$page_description = 'Reach customer support by phone, WhatsApp, email, or the enquiry form.';
 $active_nav       = 'contact';
 include __DIR__ . '/includes/header.php';
 ?>
@@ -68,47 +107,45 @@ include __DIR__ . '/includes/header.php';
 
       <!-- Demo Inquiry Form -->
       <div class="lg:col-span-7">
-        <form id="contact-demo-form" class="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 sm:p-8 space-y-4" novalidate>
+        <form id="contact-form" method="post" class="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 sm:p-8 space-y-4" novalidate>
           <div class="flex items-center justify-between border-b border-slate-100 pb-4">
             <h2 class="text-xl font-bold text-slate-900">Send an Inquiry</h2>
-            <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 text-[11px] font-semibold">Demo Form</span>
+            <span class="px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 text-[11px] font-semibold">Enquiry</span>
           </div>
 
-          <div id="contact-form-alert" class="hidden p-3.5 rounded-xl border text-xs sm:text-sm font-medium" role="alert"></div>
+          <input type="hidden" name="csrf" value="<?php echo e(cab_csrf_token()); ?>">
+          <?php if ($feedback !== ''): ?><div class="p-3.5 rounded-xl border text-xs sm:text-sm" role="status"><?php echo e($feedback); ?></div><?php endif; ?>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label for="ct-name" class="block text-xs font-semibold text-slate-700 mb-1.5">Full Name *</label>
-              <input type="text" id="ct-name" name="name" required placeholder="Your name" class="form-input">
+              <input type="text" id="ct-name" name="name" value="<?php echo e($entered['name'] ?? ''); ?>" required placeholder="Your name" class="form-input">
             </div>
             <div>
               <label for="ct-phone" class="block text-xs font-semibold text-slate-700 mb-1.5">Phone Number *</label>
-              <input type="tel" id="ct-phone" name="phone" required placeholder="+91 98000 00000" class="form-input">
+              <input type="tel" id="ct-phone" name="phone" value="<?php echo e($entered['phone'] ?? ''); ?>" required placeholder="+91 98000 00000" class="form-input">
             </div>
           </div>
 
           <div>
             <label for="ct-email" class="block text-xs font-semibold text-slate-700 mb-1.5">Email Address</label>
-            <input type="email" id="ct-email" name="email" placeholder="you@example.com" class="form-input">
+            <input type="email" id="ct-email" name="email" value="<?php echo e($entered['email'] ?? ''); ?>" placeholder="you@example.com" class="form-input">
           </div>
 
           <div>
             <label for="ct-subject" class="block text-xs font-semibold text-slate-700 mb-1.5">Topic</label>
             <select id="ct-subject" name="subject" class="form-input">
-              <option value="booking">Cab Booking Inquiry</option>
-              <option value="quote">Custom Route / Group Quote</option>
-              <option value="corporate">Corporate Travel</option>
-              <option value="support">General Support</option>
+              <?php foreach ($topics as $key=>$title): ?><option value="<?php echo e($key); ?>" <?php echo ($entered['subject'] ?? '')===$key?'selected':''; ?>><?php echo e($title); ?></option><?php endforeach; ?>
             </select>
           </div>
 
           <div>
             <label for="ct-msg" class="block text-xs font-semibold text-slate-700 mb-1.5">Message *</label>
-            <textarea id="ct-msg" name="message" rows="4" required placeholder="Share your route, travel date, or question..." class="form-input"></textarea>
+            <textarea id="ct-msg" name="message" rows="4" required placeholder="Share your route, travel date, or question..." class="form-input"><?php echo e($entered['message'] ?? ''); ?></textarea>
           </div>
 
           <button type="submit" class="inline-flex items-center justify-center gap-2 btn-accent px-7 py-3.5 rounded-xl text-sm font-bold cursor-pointer">
-            <span>Send Demo Message</span>
+            <span>Send Message</span>
             <i data-lucide="send" class="w-4 h-4"></i>
           </button>
         </form>

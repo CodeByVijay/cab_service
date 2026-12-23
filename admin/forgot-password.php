@@ -4,6 +4,37 @@
  * No email delivery, OTP, reset tokens, or backend recovery logic in this phase.
  */
 require_once __DIR__ . '/includes/admin-config.php';
+require_once __DIR__ . '/../app/auth.php';
+
+$reset_notice = '';
+try {
+    cab_start_admin_session();
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+        $email = is_string($_POST['email'] ?? null) ? strtolower(trim($_POST['email'])) : '';
+        if (!cab_csrf_valid($_POST['csrf'] ?? null)) {
+            http_response_code(403);
+            $reset_notice = 'Your form expired. Reload the page and try again.';
+        } elseif (strlen($email) > 254 || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            http_response_code(400);
+            $reset_notice = 'Enter a valid email address.';
+        } else {
+            $db = cab_pdo();
+            if (cab_reset_rate_limited($db, 'reset-request', $email)) {
+                cab_record_activity($db, null, 'auth.reset.request', 'throttled');
+                http_response_code(429);
+                header('Retry-After: 900');
+                $reset_notice = 'Too many requests. Try again later.';
+            } else {
+                cab_issue_reset($db, $email);
+                cab_record_activity($db, null, 'auth.reset.request', 'received');
+                $reset_notice = 'Email delivery is pending configuration. Contact support for help regaining access.';
+            }
+        }
+    }
+} catch (Throwable $failure) {
+    cab_auth_unavailable();
+}
+
 
 $page_title       = 'Forgot Password — ' . $admin_brand['portal_label'] . ' | ' . $admin_brand['company_name'];
 $page_description = 'Request password recovery for your ' . $admin_brand['company_name'] . ' operations console.';
@@ -99,6 +130,7 @@ require __DIR__ . '/includes/auth-header.php';
       </header>
 
       <form id="adm-forgot-form" class="adm-auth-form" method="post" action="" novalidate data-auth-mode="forgot">
+        <input type="hidden" name="csrf" value="<?php echo e(cab_csrf_token()); ?>">
         <!-- Registered Email -->
         <div class="adm-field" data-field="email">
           <div class="adm-label-row">
@@ -125,28 +157,26 @@ require __DIR__ . '/includes/auth-header.php';
 
         <!-- Primary Submit -->
         <button type="submit" class="adm-btn adm-btn--primary adm-btn--block">
-          <span>Send Reset Link</span>
+          <span>Request Password Reset</span>
           <i data-lucide="arrow-right" class="adm-btn__arrow" aria-hidden="true"></i>
         </button>
       </form>
 
-      <!-- Clear UI-Only Notice (always visible as honest indicator) -->
+      <!-- Recovery delivery status -->
       <div class="adm-alert adm-alert--warning adm-auth-notice" role="note">
         <i data-lucide="info" aria-hidden="true"></i>
         <div>
-          <span class="adm-alert__title">Backend Recovery Not Connected Yet</span>
-          <span>No email is sent in this UI-only preview. Password recovery and reset link delivery will be connected during backend development.</span>
+          <span class="adm-alert__title">Email Delivery Pending</span>
+          <span>Reset email delivery will be available after email configuration.</span>
         </div>
       </div>
 
-      <!-- Dynamic validation success note (hidden until valid submit) -->
-      <div id="adm-form-feedback" class="adm-alert adm-alert--info adm-auth-notice" role="status" aria-live="polite" hidden>
-        <i data-lucide="check-circle-2" aria-hidden="true"></i>
-        <div>
-          <span class="adm-alert__title">Email Format Validated</span>
-          <span>No reset email was sent because backend recovery services are not yet connected.</span>
-        </div>
+      <?php if ($reset_notice !== ''): ?>
+      <div id="adm-form-feedback" class="adm-alert adm-alert--info adm-auth-notice" role="status">
+        <i data-lucide="info" aria-hidden="true"></i>
+        <div><span><?php echo e($reset_notice); ?></span></div>
       </div>
+      <?php endif; ?>
 
       <!-- Configurable Support Info -->
       <div class="adm-auth-support">

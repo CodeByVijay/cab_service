@@ -1,9 +1,48 @@
 <?php
 /**
- * Admin Login Page (UI Only)
- * No database connectivity, authentication, or session handling in this phase.
+ * Admin Login Page
  */
 require_once __DIR__ . '/includes/admin-config.php';
+require_once __DIR__ . '/../app/setup.php';
+
+$login_error = '';
+$identifier = '';
+try {
+    cab_start_admin_session();
+    cab_redirect_to_setup_if_needed();
+    $owner_created = !empty($_SESSION['owner_created']);
+    unset($_SESSION['owner_created']);
+
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+        $identifier = is_string($_POST['identifier'] ?? null) ? trim($_POST['identifier']) : '';
+        $password = is_string($_POST['password'] ?? null) ? $_POST['password'] : '';
+        if (!cab_csrf_valid($_POST['csrf'] ?? null)) {
+            http_response_code(403);
+            $login_error = 'Your form expired. Reload the page and try again.';
+        } elseif ($identifier === '' || strlen($identifier) > 254 || $password === ''
+            || strlen($password) > 72 || strpos($password, "\0") !== false) {
+            http_response_code(400);
+            $login_error = 'Enter a valid username or email and password.';
+        } else {
+            $result = cab_login(cab_pdo(), $identifier, $password);
+            if ($result === 'success') {
+                header('Location: ' . admin_page_url('index.php'), true, 303);
+                exit;
+            }
+            if ($result === 'throttled') {
+                http_response_code(429);
+                header('Retry-After: 900');
+                $login_error = 'Too many sign-in attempts. Try again later.';
+            } else {
+                http_response_code(401);
+                $login_error = 'The sign-in details could not be verified.';
+            }
+        }
+    }
+} catch (Throwable $failure) {
+    cab_auth_unavailable();
+}
+
 
 $page_title       = 'Sign In — ' . $admin_brand['portal_label'] . ' | ' . $admin_brand['company_name'];
 $page_description = 'Sign in to the ' . $admin_brand['company_name'] . ' operations console.';
@@ -95,7 +134,28 @@ require __DIR__ . '/includes/auth-header.php';
         <p class="adm-auth-subtitle"><?php echo e($admin_brand['login_subheading']); ?></p>
       </header>
 
+      <?php if ($owner_created || $login_error !== ''): ?>
+      <?php
+      $flash_variant = 'success';
+      $flash_icon = 'check-circle-2';
+      $flash_message = 'Administrator created. Sign in with your new account.';
+      if ($login_error !== '') {
+          $flash_variant = http_response_code() === 429 ? 'warning' : 'danger';
+          $flash_icon = $flash_variant === 'warning' ? 'alert-triangle' : 'alert-circle';
+          $flash_message = $login_error;
+      }
+      ?>
+      <div class="adm-alert adm-alert--<?php echo e($flash_variant); ?> adm-auth-flash" data-auth-flash>
+        <i data-lucide="<?php echo e($flash_icon); ?>" aria-hidden="true"></i>
+        <span class="adm-auth-flash__message" role="<?php echo $flash_variant === 'success' ? 'status' : 'alert'; ?>"><?php echo e($flash_message); ?></span>
+        <button type="button" class="adm-input-action adm-auth-flash__dismiss" data-dismiss-auth-flash aria-label="Dismiss message">
+          <i data-lucide="x" aria-hidden="true"></i>
+        </button>
+      </div>
+      <?php endif; ?>
+
       <form id="adm-login-form" class="adm-auth-form" method="post" action="" novalidate data-auth-mode="login">
+        <input type="hidden" name="csrf" value="<?php echo e(cab_csrf_token()); ?>">
         <!-- Username or Email -->
         <div class="adm-field" data-field="identifier">
           <div class="adm-label-row">
@@ -107,6 +167,7 @@ require __DIR__ . '/includes/auth-header.php';
               type="text"
               id="login-identifier"
               name="identifier"
+              value="<?php echo e($identifier); ?>"
               class="adm-input adm-input--with-icon"
               placeholder="name@company.com or username"
               autocomplete="username"
@@ -152,7 +213,7 @@ require __DIR__ . '/includes/auth-header.php';
         <!-- Options Row -->
         <div class="adm-auth-options">
           <label for="login-remember" class="adm-checkbox-label">
-            <input type="checkbox" id="login-remember" name="remember" class="adm-checkbox" value="1">
+            <input type="checkbox" id="login-remember" name="remember" class="adm-checkbox" value="1" disabled title="Sign-in uses a browser session.">
             <span>Remember me</span>
           </label>
           <a href="<?php echo e(admin_page_url('forgot-password.php')); ?>" class="adm-link" data-auth-nav>
@@ -166,15 +227,6 @@ require __DIR__ . '/includes/auth-header.php';
           <i data-lucide="arrow-right" class="adm-btn__arrow" aria-hidden="true"></i>
         </button>
       </form>
-
-      <!-- Honest UI-Only Phase Feedback Banner (hidden until valid submit) -->
-      <div id="adm-form-feedback" class="adm-alert adm-alert--info adm-auth-notice" role="status" aria-live="polite" hidden>
-        <i data-lucide="info" aria-hidden="true"></i>
-        <div>
-          <span class="adm-alert__title">Authentication UI Preview</span>
-          <span>Form validation passed. Live sign-in authentication and session handling will be connected during backend development.</span>
-        </div>
-      </div>
 
       <!-- Configurable Support Info -->
       <div class="adm-auth-support">

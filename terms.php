@@ -7,7 +7,7 @@ include __DIR__ . '/includes/header.php';
 <section class="page-hero text-white py-12">
   <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
     <h1 class="text-3xl font-extrabold">Terms &amp; Conditions</h1>
-    <p class="text-xs sm:text-sm text-slate-300 mt-2">Template placeholder terms for Phase 1 frontend demonstration.</p>
+    <p class="text-xs sm:text-sm text-slate-300 mt-2">Booking requests and fare estimates.</p>
   </div>
 </section>
 
@@ -15,15 +15,15 @@ include __DIR__ . '/includes/header.php';
   <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
     <div class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-10 space-y-6 text-sm text-slate-700 leading-relaxed">
       <div class="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium">
-        Note: This is a neutral demonstration template. Replace with your business's reviewed Terms &amp; Conditions before going live.
+        This template requires the operator's review before a public launch.
       </div>
       <div>
-        <h2 class="text-lg font-bold text-slate-900 mb-2">1. Demonstration Scope</h2>
-        <p>All fares, vehicle availability displays, booking references, and tracking timelines presented on this website are illustrative frontend demonstrations only.</p>
+        <h2 class="text-lg font-bold text-slate-900 mb-2">1. Booking Requests</h2>
+        <p>Submitting a booking creates a request for review. The operator confirms requests separately. Use your booking reference and private tracking code to check the status.</p>
       </div>
       <div>
         <h2 class="text-lg font-bold text-slate-900 mb-2">2. Fare Estimates &amp; Extra Charges</h2>
-        <p>Actual fares depend on distance traveled, package hours, route selection, toll charges, parking fees, interstate taxes, and operator pricing rules confirmed at booking time.</p>
+        <p>Your booking estimate shows the selected fare, discounts, and any charges payable separately. Any trip charges that depend on actual usage are determined after the trip under the agreed pricing.</p>
       </div>
       <div>
         <h2 class="text-lg font-bold text-slate-900 mb-2">3. Passenger Responsibilities</h2>

@@ -1,7 +1,6 @@
 /**
  * VeloCab Admin Authentication UI Interactions
- * Scope: UI-only validation, password visibility toggle, smooth page transitions,
- *        and tab-visibility animation pausing. No authentication or backend calls.
+ * Scope: client-side validation, password visibility, page transitions and animation pausing.
  */
 (function ($) {
   'use strict';
@@ -102,21 +101,6 @@
     return true;
   }
 
-  function showFeedback() {
-    var $feedback = $('#adm-form-feedback');
-    if (!$feedback.length) {
-      return;
-    }
-
-    $feedback.prop('hidden', false);
-    if (!prefersReducedMotion) {
-      $feedback.css({ opacity: 0, transform: 'translateY(6px)' });
-      window.requestAnimationFrame(function () {
-        $feedback.css({ opacity: 1, transform: 'translateY(0)' });
-      });
-    }
-  }
-
   function hideFeedback() {
     $('#adm-form-feedback').prop('hidden', true);
   }
@@ -142,6 +126,34 @@
       if (document.activeElement !== $input[0]) {
         $btn.focus();
       }
+    });
+  }
+
+  function initAuthFlash() {
+    $('[data-auth-flash]').each(function () {
+      var $flash = $(this);
+      var $dismiss = $flash.find('[data-dismiss-auth-flash]');
+      var timer;
+
+      function dismiss() {
+        window.clearTimeout(timer);
+        if (document.activeElement === $dismiss[0]) {
+          $('#login-identifier').trigger('focus');
+        }
+        $flash.stop(true).slideUp(prefersReducedMotion ? 0 : 200, function () {
+          $flash.remove();
+        });
+      }
+
+      $dismiss.on('click', dismiss);
+      if ($flash.hasClass('adm-alert--success')) {
+        timer = window.setTimeout(dismiss, 5000);
+      }
+
+      $('#adm-login-form').one('submit', function () {
+        window.clearTimeout(timer);
+        $flash.stop(true).remove();
+      });
     });
   }
 
@@ -174,23 +186,22 @@
       });
 
       $loginForm.on('submit', function (event) {
-        event.preventDefault();
         hideFeedback();
 
         var isIdOk = validateIdentifier($idInput);
         var isPwOk = validatePassword($pwInput);
 
         if (!isIdOk) {
+          event.preventDefault();
           $idInput.focus();
           return;
         }
         if (!isPwOk) {
+          event.preventDefault();
           $pwInput.focus();
           return;
         }
 
-        // UI-only phase: show honest notice instead of faking authentication.
-        showFeedback();
       });
     }
 
@@ -210,16 +221,14 @@
       });
 
       $forgotForm.on('submit', function (event) {
-        event.preventDefault();
         hideFeedback();
 
         if (!validateEmail($emailInput)) {
+          event.preventDefault();
           $emailInput.focus();
           return;
         }
 
-        // UI-only phase: validate format and show honest backend-pending notice.
-        showFeedback();
       });
     }
   }
@@ -260,6 +269,7 @@
   $(function () {
     renderIcons();
     initPasswordToggle();
+    initAuthFlash();
     initForms();
     initSmoothAuthNavigation();
     initVisibilityPause();

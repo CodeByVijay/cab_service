@@ -72,7 +72,7 @@ include __DIR__ . '/includes/header.php';
               </div>
               <div class="text-right">
                 <div class="text-sm font-extrabold text-slate-900"><?php echo e(format_price($est)); ?></div>
-                <a href="<?php echo e(page_url('booking.php?service=one_way&vehicle=' . urlencode($vid) . '&from=' . urlencode($route['from']) . '&to=' . urlencode($route['to']) . '&fare=' . urlencode((string) $est))); ?>" class="card-book-action text-[11px] font-bold text-amber-700 hover:underline">Select &rarr;</a>
+                <a href="<?php echo e(page_url('index.php?service=one_way&from=' . urlencode($route['from']) . '&to=' . urlencode($route['to']) . '#booking-widget')); ?>" class="card-book-action text-[11px] font-bold text-amber-700 hover:underline">Check fare &rarr;</a>
               </div>
             </div>
           <?php endforeach; ?>
