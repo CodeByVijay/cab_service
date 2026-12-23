@@ -21,13 +21,13 @@ $site = [
 
     // Theme Colors (applied as CSS variables in header.php)
     'colors' => [
-        'primary'      => '#0B132B',
-        'secondary'    => '#1C2541',
-        'accent'       => '#F59E0B',
-        'accent_hover' => '#D97706',
-        'surface'      => '#F8FAFC',
-        'text'         => '#0F172A',
-        'muted'        => '#64748B',
+        'primary'      => '#0B2B2E',
+        'secondary'    => '#144448',
+        'accent'       => '#C85A17',
+        'accent_hover' => '#A8470E',
+        'surface'      => '#F5F4F0',
+        'text'         => '#101C1D',
+        'muted'        => '#526365',
     ],
 
     // Contact Details (Neutral demonstration placeholders)
