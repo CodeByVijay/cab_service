@@ -1,0 +1,613 @@
+/* ==========================================================================
+   VeloCab Admin Design System (Permanent Foundation)
+   Scalable tokens and reusable component primitives for all admin modules.
+   Mobile-first | White-label ready | Zero external CDN dependencies.
+   ========================================================================== */
+
+:root {
+  /* ---- Brand Tokens (overridden dynamically by auth-header / admin header) ---- */
+  --adm-primary: #0B2B2E;
+  --adm-primary-deep: #071E20;
+  --adm-secondary: #144448;
+  --adm-secondary-light: #1F5B60;
+  --adm-accent: #C85A17;
+  --adm-accent-hover: #A8470E;
+  --adm-accent-soft: #FDF2EA;
+  --adm-accent-glow: #E88446;
+
+  /* ---- Gradients ---- */
+  --adm-gradient-brand: linear-gradient(145deg, #071E20 0%, #0B2B2E 46%, #144448 100%);
+  --adm-gradient-accent: linear-gradient(135deg, #C85A17 0%, #A8470E 100%);
+  --adm-gradient-overlay: linear-gradient(165deg, rgba(7, 30, 32, 0.88) 0%, rgba(11, 43, 46, 0.72) 48%, rgba(7, 30, 32, 0.94) 100%);
+  --adm-gradient-surface: linear-gradient(180deg, #FFFFFF 0%, #F8FAFA 100%);
+
+  /* ---- Surfaces & Neutrals ---- */
+  --adm-canvas: #F4F6F6;
+  --adm-surface: #FFFFFF;
+  --adm-surface-subtle: #F8FAFA;
+  --adm-surface-muted: #ECF1F0;
+  --adm-border: #D9E2E1;
+  --adm-border-subtle: #E6ECEB;
+  --adm-border-strong: #BFCBCC;
+
+  /* ---- Typography Colors ---- */
+  --adm-text: #101C1D;
+  --adm-text-secondary: #2F4244;
+  --adm-muted: #526365;
+  --adm-muted-light: #6E8082;
+  --adm-text-inverse: #FFFFFF;
+  --adm-text-inverse-muted: #CBD5D5;
+
+  /* ---- Semantic State Tokens ---- */
+  --adm-success: #0F766E;
+  --adm-success-soft: #E6F4F1;
+  --adm-success-border: #99D5CB;
+
+  --adm-warning: #B45309;
+  --adm-warning-soft: #FEF6E7;
+  --adm-warning-border: #F5CFA0;
+
+  --adm-danger: #BE123C;
+  --adm-danger-soft: #FFF1F3;
+  --adm-danger-border: #F7BDC8;
+
+  --adm-info: #0E7490;
+  --adm-info-soft: #EAF6FA;
+  --adm-info-border: #A8DCE8;
+
+  /* ---- Font Families ---- */
+  --adm-font-display: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  --adm-font-body: 'Inter', system-ui, -apple-system, sans-serif;
+
+  /* ---- Type Scale ---- */
+  --adm-text-xs: 0.75rem;      /* 12px */
+  --adm-text-sm: 0.875rem;     /* 14px */
+  --adm-text-base: 1rem;       /* 16px */
+  --adm-text-lg: 1.125rem;     /* 18px */
+  --adm-text-xl: 1.375rem;     /* 22px */
+  --adm-text-2xl: 1.625rem;    /* 26px */
+  --adm-text-3xl: 2rem;        /* 32px */
+  --adm-text-4xl: 2.375rem;    /* 38px */
+
+  /* ---- Spacing Scale ---- */
+  --adm-space-1: 0.25rem;      /* 4px */
+  --adm-space-2: 0.5rem;       /* 8px */
+  --adm-space-3: 0.75rem;      /* 12px */
+  --adm-space-4: 1rem;         /* 16px */
+  --adm-space-5: 1.25rem;      /* 20px */
+  --adm-space-6: 1.5rem;       /* 24px */
+  --adm-space-8: 2rem;         /* 32px */
+  --adm-space-10: 2.5rem;      /* 40px */
+  --adm-space-12: 3rem;        /* 48px */
+
+  /* ---- Border Radius ---- */
+  --adm-radius-xs: 0.375rem;   /* 6px */
+  --adm-radius-sm: 0.5rem;     /* 8px */
+  --adm-radius-md: 0.75rem;    /* 12px */
+  --adm-radius-lg: 1rem;       /* 16px */
+  --adm-radius-xl: 1.375rem;   /* 22px */
+  --adm-radius-pill: 9999px;
+
+  /* ---- Elevation & Depth ---- */
+  --adm-shadow-xs: 0 1px 2px rgba(7, 30, 32, 0.05);
+  --adm-shadow-sm: 0 4px 12px -4px rgba(7, 30, 32, 0.08), 0 1px 3px rgba(7, 30, 32, 0.05);
+  --adm-shadow-md: 0 14px 32px -12px rgba(7, 30, 32, 0.14), 0 2px 8px -2px rgba(7, 30, 32, 0.06);
+  --adm-shadow-lg: 0 24px 56px -18px rgba(7, 30, 32, 0.24), 0 6px 18px -6px rgba(7, 30, 32, 0.10);
+  --adm-shadow-focus: 0 0 0 3px rgba(200, 90, 23, 0.18);
+  --adm-shadow-focus-danger: 0 0 0 3px rgba(190, 18, 60, 0.16);
+
+  /* ---- Icon Sizes ---- */
+  --adm-icon-xs: 0.875rem;     /* 14px */
+  --adm-icon-sm: 1rem;         /* 16px */
+  --adm-icon-md: 1.125rem;     /* 18px */
+  --adm-icon-lg: 1.375rem;     /* 22px */
+
+  /* ---- Control Sizing ---- */
+  --adm-control-h: 3rem;       /* 48px mobile-first comfortable target */
+  --adm-touch-min: 2.75rem;    /* 44px minimum touch target */
+
+  /* ---- Animation Timing ---- */
+  --adm-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --adm-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --adm-duration-fast: 150ms;
+  --adm-duration-base: 240ms;
+  --adm-duration-slow: 420ms;
+
+  /* ---- Layout Breakpoint Reference ----
+     sm: 640px | md: 768px | lg: 1024px | xl: 1280px | 2xl: 1440px
+     Future shell metrics (reserved for Dashboard phase):
+     --adm-sidebar-w: 260px; --adm-header-h: 64px;
+  */
+}
+
+/* ---- Base Reset ---- */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+  overflow-x: clip;
+}
+
+.adm-body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100svh;
+  font-family: var(--adm-font-body);
+  font-size: var(--adm-text-base);
+  line-height: 1.5;
+  color: var(--adm-text);
+  background-color: var(--adm-canvas);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: clip;
+}
+
+.adm-body h1,
+.adm-body h2,
+.adm-body h3,
+.adm-body h4 {
+  margin: 0;
+  font-family: var(--adm-font-display);
+  letter-spacing: -0.025em;
+  line-height: 1.18;
+  color: var(--adm-text);
+}
+
+.adm-body p {
+  margin: 0;
+}
+
+.adm-body a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.adm-body button,
+.adm-body input,
+.adm-body select,
+.adm-body textarea {
+  font-family: inherit;
+}
+
+.adm-body img,
+.adm-body svg {
+  display: block;
+  max-width: 100%;
+}
+
+/* ---- Focus Accessibility ---- */
+.adm-body :focus-visible {
+  outline: 2.5px solid var(--adm-accent);
+  outline-offset: 2px;
+}
+
+/* ---- Reusable Badge / Pill ---- */
+.adm-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: var(--adm-radius-pill);
+  font-size: var(--adm-text-xs);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.adm-badge svg {
+  width: var(--adm-icon-xs);
+  height: var(--adm-icon-xs);
+  flex-shrink: 0;
+}
+
+.adm-badge--info {
+  background: var(--adm-info-soft);
+  color: var(--adm-info);
+  border: 1px solid var(--adm-info-border);
+}
+
+.adm-badge--warning {
+  background: var(--adm-warning-soft);
+  color: var(--adm-warning);
+  border: 1px solid var(--adm-warning-border);
+}
+
+.adm-badge--success {
+  background: var(--adm-success-soft);
+  color: var(--adm-success);
+  border: 1px solid var(--adm-success-border);
+}
+
+.adm-badge--danger {
+  background: var(--adm-danger-soft);
+  color: var(--adm-danger);
+  border: 1px solid var(--adm-danger-border);
+}
+
+.adm-badge--dark {
+  background: rgba(255, 255, 255, 0.12);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+/* ---- Reusable Alert / Notice ---- */
+.adm-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: var(--adm-radius-md);
+  font-size: 0.84375rem;
+  line-height: 1.45;
+  border: 1px solid transparent;
+  transition: opacity var(--adm-duration-base) var(--adm-ease-out),
+              transform var(--adm-duration-base) var(--adm-ease-out);
+}
+
+.adm-alert svg {
+  width: var(--adm-icon-md);
+  height: var(--adm-icon-md);
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+}
+
+.adm-alert__title {
+  font-weight: 600;
+  margin-bottom: 0.125rem;
+  display: block;
+}
+
+.adm-alert--info {
+  background: var(--adm-info-soft);
+  color: #0B4F62;
+  border-color: var(--adm-info-border);
+}
+
+.adm-alert--warning {
+  background: var(--adm-warning-soft);
+  color: #7C3806;
+  border-color: var(--adm-warning-border);
+}
+
+.adm-alert--danger {
+  background: var(--adm-danger-soft);
+  color: #881337;
+  border-color: var(--adm-danger-border);
+}
+
+.adm-alert--success {
+  background: var(--adm-success-soft);
+  color: #0C4F4A;
+  border-color: var(--adm-success-border);
+}
+
+/* ---- Reusable Form Controls ---- */
+.adm-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.adm-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.adm-label {
+  font-size: 0.84375rem;
+  font-weight: 600;
+  color: var(--adm-text-secondary);
+  line-height: 1.3;
+}
+
+.adm-input-group {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.adm-input-icon {
+  position: absolute;
+  left: 0.875rem;
+  width: var(--adm-icon-md);
+  height: var(--adm-icon-md);
+  color: var(--adm-muted-light);
+  pointer-events: none;
+  transition: color var(--adm-duration-fast) var(--adm-ease-standard);
+}
+
+.adm-input {
+  width: 100%;
+  min-height: var(--adm-control-h);
+  padding: 0.6875rem 0.9375rem;
+  font-size: 1rem; /* 16px prevents iOS Safari auto-zoom */
+  line-height: 1.4;
+  color: var(--adm-text);
+  background-color: var(--adm-surface);
+  border: 1.5px solid var(--adm-border);
+  border-radius: var(--adm-radius-md);
+  box-shadow: var(--adm-shadow-xs);
+  transition: border-color var(--adm-duration-fast) var(--adm-ease-standard),
+              box-shadow var(--adm-duration-fast) var(--adm-ease-standard),
+              background-color var(--adm-duration-fast) var(--adm-ease-standard);
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.adm-input::placeholder {
+  color: #829395;
+}
+
+.adm-input--with-icon {
+  padding-left: 2.75rem;
+}
+
+.adm-input--with-action {
+  padding-right: 3.125rem;
+}
+
+.adm-input:hover:not(:disabled):not(:focus) {
+  border-color: var(--adm-border-strong);
+}
+
+.adm-input:focus {
+  outline: none;
+  border-color: var(--adm-accent);
+  background-color: #FFFFFF;
+  box-shadow: var(--adm-shadow-focus);
+}
+
+.adm-input-group:focus-within .adm-input-icon {
+  color: var(--adm-primary);
+}
+
+.adm-input-action {
+  position: absolute;
+  right: 0.25rem;
+  width: var(--adm-touch-min);
+  height: var(--adm-touch-min);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--adm-radius-sm);
+  background: transparent;
+  color: var(--adm-muted);
+  cursor: pointer;
+  transition: color var(--adm-duration-fast) var(--adm-ease-standard),
+              background-color var(--adm-duration-fast) var(--adm-ease-standard);
+}
+
+.adm-input-action:hover {
+  color: var(--adm-primary);
+  background-color: var(--adm-surface-muted);
+}
+
+.adm-input-action:active {
+  transform: scale(0.95);
+}
+
+.adm-input-action svg {
+  width: var(--adm-icon-md);
+  height: var(--adm-icon-md);
+}
+
+/* Validation states */
+.adm-field.is-invalid .adm-input {
+  border-color: var(--adm-danger);
+  background-color: #FFFAFB;
+}
+
+.adm-field.is-invalid .adm-input:focus {
+  box-shadow: var(--adm-shadow-focus-danger);
+}
+
+.adm-field.is-invalid .adm-input-icon {
+  color: var(--adm-danger);
+}
+
+.adm-field.is-valid .adm-input {
+  border-color: var(--adm-success);
+}
+
+.adm-field-error {
+  display: none;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--adm-danger);
+  line-height: 1.35;
+  opacity: 0;
+  transform: translateY(-4px);
+  transition: opacity var(--adm-duration-fast) var(--adm-ease-out),
+              transform var(--adm-duration-fast) var(--adm-ease-out);
+}
+
+.adm-field-error.is-visible {
+  display: flex;
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.adm-field-error svg {
+  width: var(--adm-icon-xs);
+  height: var(--adm-icon-xs);
+  flex-shrink: 0;
+}
+
+/* ---- Reusable Checkbox ---- */
+.adm-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: var(--adm-touch-min);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--adm-text-secondary);
+  cursor: pointer;
+  user-select: none;
+  padding-right: 0.25rem;
+}
+
+.adm-checkbox {
+  position: relative;
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  border: 1.5px solid var(--adm-border-strong);
+  border-radius: 0.3125rem;
+  background-color: var(--adm-surface);
+  cursor: pointer;
+  flex-shrink: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color var(--adm-duration-fast) var(--adm-ease-standard),
+              background-color var(--adm-duration-fast) var(--adm-ease-standard),
+              box-shadow var(--adm-duration-fast) var(--adm-ease-standard);
+}
+
+.adm-checkbox:checked {
+  border-color: var(--adm-primary);
+  background-color: var(--adm-primary);
+}
+
+.adm-checkbox:checked::after {
+  content: '';
+  position: absolute;
+  left: 5px;
+  top: 2px;
+  width: 5px;
+  height: 9px;
+  border: solid #FFFFFF;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.adm-checkbox:focus-visible {
+  outline: none;
+  box-shadow: var(--adm-shadow-focus);
+  border-color: var(--adm-accent);
+}
+
+/* ---- Reusable Buttons ---- */
+.adm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: var(--adm-control-h);
+  padding: 0.75rem 1.25rem;
+  border: 1px solid transparent;
+  border-radius: var(--adm-radius-md);
+  font-family: var(--adm-font-display);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: transform var(--adm-duration-fast) var(--adm-ease-out),
+              box-shadow var(--adm-duration-fast) var(--adm-ease-out),
+              background-color var(--adm-duration-fast) var(--adm-ease-standard),
+              border-color var(--adm-duration-fast) var(--adm-ease-standard);
+}
+
+.adm-btn svg {
+  width: var(--adm-icon-md);
+  height: var(--adm-icon-md);
+  flex-shrink: 0;
+  transition: transform var(--adm-duration-fast) var(--adm-ease-out);
+}
+
+.adm-btn--block {
+  width: 100%;
+}
+
+.adm-btn--primary {
+  background: var(--adm-gradient-brand);
+  color: #FFFFFF;
+  box-shadow: 0 10px 22px -10px rgba(11, 43, 46, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.adm-btn--primary:hover:not(:disabled) {
+  background: linear-gradient(145deg, #0B2B2E 0%, #144448 60%, #1F5B60 100%);
+  box-shadow: 0 14px 26px -12px rgba(11, 43, 46, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transform: translateY(-1px);
+}
+
+.adm-btn--primary:hover:not(:disabled) .adm-btn__arrow {
+  transform: translateX(3px);
+}
+
+.adm-btn--primary:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
+.adm-btn--accent {
+  background: var(--adm-gradient-accent);
+  color: #FFFFFF;
+  box-shadow: 0 10px 22px -10px rgba(200, 90, 23, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.adm-btn--accent:hover:not(:disabled) {
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+}
+
+.adm-btn--accent:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
+.adm-btn--ghost {
+  background: transparent;
+  color: var(--adm-primary);
+  border-color: var(--adm-border);
+}
+
+.adm-btn--ghost:hover:not(:disabled) {
+  background: var(--adm-surface-muted);
+  border-color: var(--adm-border-strong);
+}
+
+/* ---- Reusable Text Link ---- */
+.adm-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: var(--adm-touch-min);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--adm-accent);
+  transition: color var(--adm-duration-fast) var(--adm-ease-standard);
+}
+
+.adm-link:hover {
+  color: var(--adm-accent-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.adm-link--muted {
+  color: var(--adm-muted);
+  font-weight: 500;
+}
+
+.adm-link--muted:hover {
+  color: var(--adm-primary);
+}
+
+/* ---- Reduced Motion Support ---- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
