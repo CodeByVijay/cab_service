@@ -1242,24 +1242,24 @@ function notif_worker_process(PDO $db, int $batchSize = 20, ?callable $transport
 
         // 1. Mandatory Demo Installation Block
         if ($demoBlocked) {
-            notif_queue_finish($db, $id, 'skipped', '', 'Blocked on dedicated demo installation.', $attemptNo, null, $payload);
+            notif_queue_finish($db, $id, 'skipped', '', 'Blocked on dedicated demo installation.', $attemptNo, null, $payload, $workerId);
             $stats['skipped']++;
             continue;
         }
 
         // 2. Check channel enable flags
         if ($channel === 'email' && (empty($global['global_enabled']) || empty($global['email_enabled']) || empty($emailCfg['enabled']))) {
-            notif_queue_finish($db, $id, 'skipped', 'Email delivery disabled in settings.', '', $attemptNo, null, $payload);
+            notif_queue_finish($db, $id, 'skipped', 'Email delivery disabled in settings.', '', $attemptNo, null, $payload, $workerId);
             $stats['skipped']++;
             continue;
         }
         if ($channel === 'whatsapp' && (empty($global['global_enabled']) || empty($global['whatsapp_enabled']) || empty($waCfg['enabled']))) {
-            notif_queue_finish($db, $id, 'skipped', 'WhatsApp delivery disabled in settings.', '', $attemptNo, null, $payload);
+            notif_queue_finish($db, $id, 'skipped', 'WhatsApp delivery disabled in settings.', '', $attemptNo, null, $payload, $workerId);
             $stats['skipped']++;
             continue;
         }
         if ($channel === 'in_app') {
-            notif_queue_finish($db, $id, 'sent', 'In-app notification recorded.', '', $attemptNo, null, $payload);
+            notif_queue_finish($db, $id, 'sent', 'In-app notification recorded.', '', $attemptNo, null, $payload, $workerId);
             $stats['accepted']++;
             continue;
         }
@@ -1279,21 +1279,43 @@ function notif_worker_process(PDO $db, int $batchSize = 20, ?callable $transport
             $outboundBody = str_replace('{{__DIRECT_TRACKING_URL__}}', $resolvedTrackingUrl, $outboundBody);
         }
 
-        // 4. Deliver via channel adapter
+        // 4. Revalidate document eligibility before delivery & attach PDF for emails
+        $hasDocumentRef = !empty($payload['document']) && is_array($payload['document']);
+        $attachments = [];
+        if ($hasDocumentRef) {
+            if ($channel === 'email' && $attachmentBuilder !== null) {
+                $built = null;
+                try {
+                    $built = $attachmentBuilder($db, $payload['document']);
+                } catch (Throwable $e) {
+                    $built = null;
+                }
+                if (!is_array($built) || empty($built['content'])) {
+                    notif_queue_finish($db, $id, 'skipped', '', 'Document is no longer eligible for delivery.', $attemptNo, null, $payload, $workerId);
+                    $stats['skipped']++;
+                    continue;
+                }
+                $attachments[] = $built;
+            } elseif ($attachmentBuilder === null && in_array($payload['document']['type'] ?? '', ['payment', 'refund', 'invoice'], true)) {
+                $docRow = notif_doc_is_eligible($db, $payload['document']);
+                if (!$docRow) {
+                    notif_queue_finish($db, $id, 'skipped', '', 'Document is no longer eligible for delivery.', $attemptNo, null, $payload, $workerId);
+                    $stats['skipped']++;
+                    continue;
+                }
+            } elseif ($channel === 'whatsapp' && in_array($payload['document']['type'] ?? '', ['payment', 'refund', 'invoice'], true)) {
+                if (!notif_doc_is_eligible($db, $payload['document'])) {
+                    notif_queue_finish($db, $id, 'skipped', '', 'Document is no longer eligible for delivery.', $attemptNo, null, $payload, $workerId);
+                    $stats['skipped']++;
+                    continue;
+                }
+            }
+        }
+
+        // 5. Deliver via channel adapter
         if ($channel === 'email') {
             $body = $outboundBody;
             $isHtml = (strpos($body, '<table') !== false || strpos($body, '<p') !== false || strpos($body, '<div') !== false);
-            $attachments = [];
-            if ($attachmentBuilder !== null && !empty($payload['document']) && is_array($payload['document'])) {
-                try {
-                    $built = $attachmentBuilder($db, $payload['document']);
-                    if (is_array($built) && !empty($built['content'])) {
-                        $attachments[] = $built;
-                    }
-                } catch (Throwable $e) {
-                    // Proceed without attachment failure crashing the worker
-                }
-            }
             $result = notif_send_email(
                 $emailCfg,
                 (string) $row['recipient_contact'],
@@ -1323,26 +1345,53 @@ function notif_worker_process(PDO $db, int $batchSize = 20, ?callable $transport
 
         // 4. Record honest outcome + bounded retries with delay
         if ($result['status'] === 'accepted') {
-            notif_queue_finish($db, $id, 'accepted', (string) $result['summary'], '', $attemptNo, (string) $result['message_id'], $payload);
+            notif_queue_finish($db, $id, 'accepted', (string) $result['summary'], '', $attemptNo, (string) $result['message_id'], $payload, $workerId);
             $stats['accepted']++;
         } elseif ($result['status'] === 'skipped') {
-            notif_queue_finish($db, $id, 'skipped', (string) $result['summary'], (string) $result['error'], $attemptNo, null, $payload);
+            notif_queue_finish($db, $id, 'skipped', (string) $result['summary'], (string) $result['error'], $attemptNo, null, $payload, $workerId);
             $stats['skipped']++;
         } else {
             $errorMsg = cab_secret_redact((string) ($result['error'] ?? 'Delivery failed.'));
             if ($attemptNo < $maxRetries) {
                 $delays = [60, 300, 900];
                 $delaySec = $delays[min($attemptNo - 1, count($delays) - 1)];
-                notif_queue_requeue($db, $id, $attemptNo, $delaySec, $errorMsg);
+                notif_queue_requeue($db, $id, $attemptNo, $delaySec, $errorMsg, $workerId);
                 $stats['requeued']++;
             } else {
-                notif_queue_finish($db, $id, 'failed', '', $errorMsg, $attemptNo, null, $payload);
+                notif_queue_finish($db, $id, 'failed', '', $errorMsg, $attemptNo, null, $payload, $workerId);
                 $stats['failed']++;
             }
         }
     }
 
     return $stats;
+}
+
+/**
+ * Lightweight eligibility check for document notifications before delivery.
+ */
+function notif_doc_is_eligible(PDO $db, array $document): bool
+{
+    $docType = (string) ($document['type'] ?? '');
+    $docId = (int) ($document['id'] ?? 0);
+    if ($docId <= 0 || !in_array($docType, ['payment', 'refund', 'invoice'], true)) {
+        return true;
+    }
+    require_once __DIR__ . '/data/billing.php';
+    $row = billing_row($db, $docType, $docId);
+    if (!$row) {
+        return false;
+    }
+    if ($docType === 'payment') {
+        return ($row['status'] ?? '') === 'successful' && empty($row['reversed_at']);
+    }
+    if ($docType === 'refund') {
+        return ($row['status'] ?? '') === 'processed';
+    }
+    if ($docType === 'invoice') {
+        return !empty($row['active_slot']);
+    }
+    return true;
 }
 
 /**

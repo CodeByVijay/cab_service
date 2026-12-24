@@ -291,6 +291,16 @@ function invoice_cancel(PDO $db, array $invoice, array $input, int $actor): void
     });
 }
 
+function invoice_tracking_document_allowed(PDO $db, array $invoice, int $bookingId): bool
+{
+    if ((int)($invoice['booking_id'] ?? 0) !== $bookingId) {
+        return false;
+    }
+    $query = $db->prepare('SELECT COUNT(*) FROM corporate_invoice_trips WHERE invoice_id=? AND active_slot=1');
+    $query->execute([(int)$invoice['id']]);
+    return (int)$query->fetchColumn() <= 1;
+}
+
 function invoice_auto_record_state(PDO $db, int $bookingId, string $status, ?string $error = null): void
 {
     $safeError = $error !== null ? mb_substr(trim($error), 0, 255, 'UTF-8') : null;

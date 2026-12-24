@@ -20,6 +20,7 @@ function corporate_verify_action(PDO $db,array $job)
     switch ($job['action']) {
         case 'confirm': trip_manage($db,$job['booking'],'confirm',$job['input'] ?? [],$job['actor'],false);return true;
         case 'invoice': return invoice_issue($db,$job['booking'],$job['input'],$job['actor']);
+        case 'auto-invoice': return invoice_auto_issue($db,$job['booking'],$job['actor']);
         case 'allocate': corporate_allocate($db,$job['customer'],$job['payment'],$job['amounts'] ?? [],!empty($job['oldest']),$job['actor']);return true;
         case 'payment': return billing_payment($db,$job['booking'],$job['payment'],$job['transition'],$job['input'] ?? [],$job['actor']);
         case 'refund': return billing_refund($db,$job['payment'],$job['refund'] ?? null,$job['transition'],$job['input'],$job['actor']);
@@ -126,7 +127,7 @@ function corporate_verify_race(PDO $db,string $database,int $customer,array $a,a
 }
 
 $suite=$argv[1] ?? 'all';
-if (!in_array($suite,['all','financial','regressions','credit-permissions','security','concurrency','invoice-concurrency'],true)) {fwrite(STDERR,"Unknown verification suite.\n");exit(2);}
+if (!in_array($suite,['all','financial','regressions','credit-permissions','security','concurrency','invoice-concurrency','automatic-invoices'],true)) {fwrite(STDERR,"Unknown verification suite.\n");exit(2);}
 
 $c=cab_database_config();$server=new PDO('mysql:host='.$c['host'].';port='.$c['port'].';charset=utf8mb4',$c['user'],$c['password'],[PDO::ATTR_ERRMODE=>PDO::ERRMODE_EXCEPTION]);
 $database='cab_corporate_verify_'.bin2hex(random_bytes(6));$created=false;
@@ -150,6 +151,7 @@ try {
     if (in_array($suite,['all','financial','regressions','credit-permissions'],true)) {require __DIR__.'/corporate-financial-regressions.php';}
     if ($suite==='all' || $suite==='security') {require __DIR__.'/corporate-security-scenarios.php';}
     if (in_array($suite,['all','concurrency','invoice-concurrency'],true)) {require __DIR__.'/corporate-concurrency-scenarios.php';}
+    if ($suite==='automatic-invoices') {require __DIR__.'/automatic-invoice-scenarios.php';}
     echo 'RESULT: '.($checks-$failures).'/'.$checks.' checks passed'.PHP_EOL;
 } catch (Throwable $e) {$failures++;fwrite(STDERR,'Verification error: '.$e->getMessage().PHP_EOL.$e->getTraceAsString().PHP_EOL);}
 finally {

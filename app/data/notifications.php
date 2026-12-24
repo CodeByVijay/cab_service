@@ -820,8 +820,20 @@ function notif_queue_claim(PDO $db, int $batchSize, string $workerId): array
           AND (next_attempt_at IS NULL OR next_attempt_at <= ?)
         ORDER BY id ASC
         LIMIT " . (int) $limit);
-    $claim->execute([$workerId, $now, $now]);
-    if ($claim->rowCount() === 0) {
+    $claimedCount = 0;
+    for ($try = 0; $try < 3; $try++) {
+        try {
+            $claim->execute([$workerId, $now, $now]);
+            $claimedCount = $claim->rowCount();
+            break;
+        } catch (PDOException $e) {
+            if (!in_array((int) ($e->errorInfo[1] ?? 0), [1205, 1213], true) || $try === 2) {
+                throw $e;
+            }
+            usleep(random_int(15000, 60000));
+        }
+    }
+    if ($claimedCount === 0) {
         return [];
     }
 
@@ -840,8 +852,12 @@ function notif_queue_finish(
     string $error,
     int $attemptNo,
     ?string $messageId = null,
-    array $payload = []
+    array $payload = [],
+    string $workerId = ''
 ): void {
+    if ($workerId === '') {
+        return;
+    }
     // Always remove encrypted raw tracking tokens once processing ends.
     unset($payload['enc_tracking_token']);
     $cleanPayload = $payload ? json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
@@ -850,8 +866,23 @@ function notif_queue_finish(
     $upd = $db->prepare("UPDATE notification_queue
         SET status = ?, sent_at = {$sentAtSql}, locked_at = NULL, worker_id = NULL,
             next_attempt_at = NULL, retry_count = ?, failure_reason = ?, payload_json = ?
-        WHERE id = ?");
-    $upd->execute([$status, $attemptNo, mb_substr($error, 0, 500, 'UTF-8'), $cleanPayload, $id]);
+        WHERE id = ? AND status = 'processing' AND worker_id = ?");
+    $affected = 0;
+    for ($try = 0; $try < 3; $try++) {
+        try {
+            $upd->execute([$status, $attemptNo, mb_substr($error, 0, 500, 'UTF-8'), $cleanPayload, $id, $workerId]);
+            $affected = $upd->rowCount();
+            break;
+        } catch (PDOException $e) {
+            if (!in_array((int) ($e->errorInfo[1] ?? 0), [1205, 1213], true) || $try === 2) {
+                throw $e;
+            }
+            usleep(random_int(15000, 60000));
+        }
+    }
+    if ($affected !== 1) {
+        return;
+    }
 
     $att = $db->prepare('INSERT INTO notification_attempts
         (notification_id, attempt_number, status, provider_message_id, response_summary, failure_reason)
@@ -866,14 +897,20 @@ function notif_queue_finish(
     ]);
 }
 
-function notif_queue_requeue(PDO $db, int $id, int $attemptNo, int $delaySeconds, string $error): void
+function notif_queue_requeue(PDO $db, int $id, int $attemptNo, int $delaySeconds, string $error, string $workerId = ''): void
 {
+    if ($workerId === '') {
+        return;
+    }
     $nextAt = gmdate('Y-m-d H:i:s', time() + max(10, $delaySeconds));
     $upd = $db->prepare("UPDATE notification_queue
         SET status = 'pending', locked_at = NULL, worker_id = NULL,
             next_attempt_at = ?, retry_count = ?, failure_reason = ?
-        WHERE id = ?");
-    $upd->execute([$nextAt, $attemptNo, mb_substr($error, 0, 500, 'UTF-8'), $id]);
+        WHERE id = ? AND status = 'processing' AND worker_id = ?");
+    $upd->execute([$nextAt, $attemptNo, mb_substr($error, 0, 500, 'UTF-8'), $id, $workerId]);
+    if ($upd->rowCount() !== 1) {
+        return;
+    }
 
     $att = $db->prepare('INSERT INTO notification_attempts
         (notification_id, attempt_number, status, provider_message_id, response_summary, failure_reason)

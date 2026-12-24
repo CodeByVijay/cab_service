@@ -2,6 +2,7 @@
 require_once __DIR__ . '/config/site.php';
 require_once __DIR__ . '/app/public-booking.php';
 require_once __DIR__ . '/app/data/payment-proofs.php';
+require_once __DIR__ . '/app/data/invoices.php';
 require_once __DIR__ . '/app/data/quotations.php';
 require_once __DIR__ . '/admin/includes/admin-config.php';
 
@@ -151,7 +152,7 @@ try {
         if (!$row || (int)$row['booking_id'] !== $bookingId
             || ($billingKind === 'payment' && ($row['status'] !== 'successful' || !empty($row['reversed_at']) || !empty($row['corporate_customer_id'])))
             || ($billingKind === 'refund' && $row['status'] !== 'processed')
-            || ($billingKind === 'invoice' && empty($row['active_slot']))
+            || ($billingKind === 'invoice' && (empty($row['active_slot']) || !invoice_tracking_document_allowed($db,$row,$bookingId)))
             || ($billingKind === 'proof' && $row['submitted_by'] !== null)) {
             http_response_code(404);
             exit('Document unavailable.');
