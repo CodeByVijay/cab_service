@@ -337,6 +337,12 @@ th[data-sort-col][data-sort-dir="desc"]::after {
   color: var(--adm-text-secondary);
 }
 
+@media (max-width: 767.98px) {
+  .mod-select {
+    min-height: 44px;
+  }
+}
+
 .mod-select:focus {
   outline: none;
   border-color: var(--adm-accent);

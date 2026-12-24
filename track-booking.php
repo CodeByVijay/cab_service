@@ -94,14 +94,26 @@ try {
 $page_title='Track Booking — '.$site['business_name'];
 include __DIR__.'/includes/header.php';
 ?>
-<section class="page-hero text-white py-10"><div class="site-shell relative z-10"><h1 class="text-3xl font-extrabold">Track Booking</h1></div></section>
+<section class="page-hero text-white py-10"><div class="site-shell relative z-10">
+  <h1 class="text-3xl font-extrabold">Track Your Booking</h1>
+  <p class="mt-2 text-sm text-white/85">Check your booking status, trip updates and available documents.</p>
+</div></section>
 <main class="site-shell py-8"><div class="max-w-2xl mx-auto space-y-4">
   <form method="post" class="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
     <input type="hidden" name="csrf" value="<?php echo e(cab_csrf_token()); ?>">
-    <?php if ($error): ?><p class="text-red-700" role="alert"><?php echo e($error); ?></p><?php endif; ?>
-    <label class="field-label">Booking Reference<input class="form-input" name="reference" maxlength="27" autocomplete="off" required></label>
-    <label class="field-label">Private Tracking Code<input class="form-input" name="tracking" type="password" maxlength="48" autocomplete="off" required></label>
-    <button class="btn-accent" type="submit">Track Booking</button>
+    <?php if ($error): ?><p class="text-red-700 text-sm" role="alert"><?php echo e($error); ?></p><?php endif; ?>
+    <label class="field-label">Booking Reference <span aria-hidden="true">*</span>
+      <input class="form-input" name="reference" maxlength="27" placeholder="e.g. VC-2026-00452" autocomplete="off" required>
+      <span class="block text-xs text-slate-500 mt-1">Available in your booking confirmation message.</span>
+    </label>
+    <label class="field-label">Private Tracking Code <span aria-hidden="true">*</span>
+      <input class="form-input" name="tracking" type="password" maxlength="48" placeholder="Enter your tracking code" autocomplete="off" required>
+      <span class="block text-xs text-slate-500 mt-1">Simplified mobile number + reference lookup and direct tracking links are pending backend activation (E4).</span>
+    </label>
+    <div class="flex flex-wrap items-center gap-3">
+      <button class="btn-accent" type="submit">Track Booking</button>
+      <a class="text-sm underline text-slate-600" href="<?php echo e(page_url('contact.php')); ?>">Can't find your booking? Contact Support</a>
+    </div>
   </form>
   <?php if ($record): include __DIR__.'/includes/public-booking-details.php'; endif; ?>
   <?php if ($booking): include __DIR__.'/includes/booking-payments.php'; endif; ?>

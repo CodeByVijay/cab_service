@@ -17,6 +17,17 @@
         if (input.tagName === 'SELECT' && window.VeloCabAdmin) window.VeloCabAdmin.refreshSelect(input);
       });
     }
+    if (form.dataset.companySettings === 'payments') {
+      $(form).find('input[name^="method_"]').each(function () {
+        var code = this.name.slice(7);
+        var publish = form.elements['publish_' + code];
+        if (!publish || publish.dataset.permissionLocked === '1') return;
+        var active = Boolean(this.checked);
+        var wrap = publish.closest('[data-billing-field]');
+        if (wrap) wrap.hidden = !active;
+        publish.disabled = !active;
+      });
+    }
     var purpose = form.elements.purpose;
     var method = form.elements.method;
     var reference = form.elements.reference;
@@ -130,14 +141,108 @@ jQuery(function ($) {
     $('[data-proof-requirements]').each(function () {
         var form = this;
         var requirements = JSON.parse(form.dataset.proofRequirements);
+        var syncMark = function (input) {
+            if (!input) return;
+            var wrap = input.closest('.adm-field');
+            var label = wrap && wrap.querySelector('.adm-label');
+            if (!label) return;
+            var mark = label.querySelector('[data-required-mark]');
+            if (!mark) {
+                mark = document.createElement('span');
+                mark.setAttribute('data-required-mark', '');
+                mark.setAttribute('aria-hidden', 'true');
+                mark.textContent = ' *';
+                label.appendChild(mark);
+            }
+            mark.hidden = !input.required;
+        };
         var update = function () {
             var method = form.elements.method.value;
             var rule = requirements[method] || {};
             form.elements.reference.required = method === 'cheque' || Boolean(rule.reference_required);
             form.elements.proof.required = Boolean(rule.screenshot_required);
+            syncMark(form.elements.reference);
+            syncMark(form.elements.proof);
         };
         $(form).on('change', '[name=method]', update);
         $(form).on('reset', function () { window.setTimeout(update, 0); });
         update();
+    });
+});
+
+jQuery(function ($) {
+    $('[data-special-services]').each(function () {
+        var form = this;
+        var toggle = form.elements.enabled_school;
+        var wrap = form.querySelector('[data-school-requirements]');
+        var input = form.elements.school_requirements;
+        if (!toggle || !wrap || !input) return;
+        var update = function () {
+            var active = Boolean(toggle.checked);
+            wrap.hidden = !active;
+            input.disabled = !active;
+            input.required = active;
+        };
+        $(toggle).on('change', update);
+        $(form).on('reset', function () { window.setTimeout(update, 0); });
+        update();
+    });
+});
+
+jQuery(function ($) {
+    $('[data-billing-type-group]').each(function () {
+        var group = this;
+        var form = group.closest('form');
+        var corpFields = group.querySelector('[data-corporate-billing-fields]');
+        if (!corpFields) return;
+        var update = function () {
+            var selected = group.querySelector('input[name="billing_type"]:checked');
+            var isCompany = Boolean(selected && selected.value === 'company');
+            corpFields.hidden = !isCompany;
+            $(corpFields).find(':input').each(function () {
+                this.disabled = !isCompany;
+                if (!isCompany) this.value = '';
+            });
+        };
+        $(group).on('change', 'input[name="billing_type"]', update);
+        if (form) $(form).on('reset', function () { window.setTimeout(update, 0); });
+        update();
+    });
+
+    $('[data-send-document]').each(function () {
+        var panel = this;
+        var update = function () {
+            var chosen = panel.querySelector('input[name="doc_recipient_type"]:checked');
+            var type = chosen ? chosen.value : 'registered';
+            $(panel).find('[data-doc-email-field]').each(function () {
+                var show = this.dataset.docEmailField === type;
+                this.hidden = !show;
+                $(this).find(':input').each(function () {
+                    this.disabled = !show;
+                    this.required = show;
+                    if (!show) this.value = '';
+                });
+            });
+        };
+        $(panel).on('change', 'input[name="doc_recipient_type"]', update);
+        update();
+    });
+
+    $('[data-send-all-docs]').each(function () {
+        var box = this;
+        var $all = $(box).find('.js-doc-all');
+        var $items = $(box).find('.js-doc-item');
+        var syncAll = function () {
+            var count = $items.filter(':checked').length;
+            var total = $items.length;
+            $all.prop('checked', total > 0 && count === total);
+            $all.prop('indeterminate', count > 0 && count < total);
+        };
+        $all.on('change', function () {
+            $items.prop('checked', this.checked);
+            syncAll();
+        });
+        $items.on('change', syncAll);
+        syncAll();
     });
 });

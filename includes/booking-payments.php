@@ -40,6 +40,77 @@ $status=['new'=>'New Request','confirmed'=>'Confirmed','ongoing'=>'Ongoing','com
   <p><?php echo e(booking_policy_terms($terms['cancellation'] ?? null,$currency)); ?></p>
   <?php if ($summary['invoice_id']): ?><a class="underline" href="<?php echo e($documentLink('invoice',(int)$summary['invoice_id'])); ?>">Download invoice</a><?php endif; ?>
 </section>
+<section class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h2 class="text-xl font-bold">Documents &amp; Receipts</h2>
+    <span class="text-xs text-slate-500">Official verified records only</span>
+  </div>
+  <?php
+  $verifiedReceipts = array_filter($history['payments'] ?? [], static function (array $p): bool {
+      return empty($p['reversed_at']);
+  });
+  $processedRefunds = array_filter($history['refunds'] ?? [], static function (array $r): bool {
+      return ($r['status'] ?? '') === 'processed';
+  });
+  $hasAnyDoc = !empty($summary['invoice_id']) || !empty($verifiedReceipts) || !empty($processedRefunds);
+  ?>
+  <?php if (!$hasAnyDoc): ?>
+    <p class="text-sm text-slate-600">No official invoices, receipts or refund acknowledgments have been issued yet. Payment receipts appear here automatically once verified.</p>
+  <?php else: ?>
+    <div class="grid sm:grid-cols-2 gap-3">
+      <?php if (!empty($summary['invoice_id'])): ?>
+        <article class="rounded-xl border border-slate-200 p-4 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div><h3 class="font-bold">Final Invoice</h3><p class="text-xs text-slate-500">Booking <?php echo e($booking['reference']); ?></p></div>
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Issued</span>
+          </div>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <a class="btn-accent text-sm" href="<?php echo e($documentLink('invoice',(int)$summary['invoice_id'])); ?>">Download PDF</a>
+            <button type="button" class="btn-primary text-sm opacity-60 cursor-not-allowed" disabled title="Automated email delivery pending E4">Send to Email</button>
+          </div>
+        </article>
+      <?php endif; ?>
+      <?php foreach ($verifiedReceipts as $payment): ?>
+        <article class="rounded-xl border border-slate-200 p-4 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div><h3 class="font-bold"><?php echo e(ucfirst($payment['purpose'] ?? 'Payment')); ?> Receipt #<?php echo (int)$payment['id']; ?></h3><p class="text-xs text-slate-500"><?php echo e($payment['currency'].' '.$payment['amount'].' · '.crm_local($payment['paid_at'])); ?></p></div>
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700">Verified</span>
+          </div>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <a class="btn-accent text-sm" href="<?php echo e($documentLink('payment',(int)$payment['id'])); ?>">Download PDF</a>
+            <button type="button" class="btn-primary text-sm opacity-60 cursor-not-allowed" disabled title="Automated email delivery pending E4">Resend Email</button>
+          </div>
+        </article>
+      <?php endforeach; ?>
+      <?php foreach ($processedRefunds as $refund): ?>
+        <article class="rounded-xl border border-slate-200 p-4 space-y-2">
+          <div class="flex items-start justify-between gap-2">
+            <div><h3 class="font-bold">Refund Acknowledgment #<?php echo (int)$refund['id']; ?></h3><p class="text-xs text-slate-500"><?php echo e($currency.' '.$refund['amount']); ?></p></div>
+            <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">Processed</span>
+          </div>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <a class="btn-accent text-sm" href="<?php echo e($documentLink('refund',(int)$refund['id'])); ?>">Download PDF</a>
+          </div>
+        </article>
+      <?php endforeach; ?>
+    </div>
+  <?php endif; ?>
+  <details class="rounded-xl border border-slate-200 p-4">
+    <summary class="font-semibold cursor-pointer">Need an invoice for your company?</summary>
+    <div class="pt-3 space-y-3 text-sm text-slate-600">
+      <p>Corporate billing update and issued-invoice correction requests are prepared here. Online submission is awaiting backend approval workflow (Codex E3/E4). Issued invoices cannot be overwritten directly.</p>
+      <div class="grid sm:grid-cols-2 gap-3">
+        <label class="field-label">Company Legal Name<input class="form-input" type="text" disabled placeholder="Company name"></label>
+        <label class="field-label">Company GSTIN (optional)<input class="form-input" type="text" disabled placeholder="GSTIN"></label>
+        <label class="field-label">Employee Name<input class="form-input" type="text" disabled placeholder="Employee name"></label>
+        <label class="field-label">Employee ID / Cost Centre (optional)<input class="form-input" type="text" disabled placeholder="ID / Cost centre"></label>
+        <label class="field-label">Billing Email<input class="form-input" type="email" disabled placeholder="accounts@company.com"></label>
+        <label class="field-label">Correction Reason<input class="form-input" type="text" disabled placeholder="Reason for request"></label>
+      </div>
+      <button type="button" class="btn-primary opacity-60 cursor-not-allowed" disabled>Submit Billing Request (Pending E4)</button>
+    </div>
+  </details>
+</section>
 <?php if ($published && $booking['status']!=='cancelled' && $summary['outstanding']>0): ?>
 <section class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
   <h2 class="text-xl font-bold">Available payment methods</h2>
@@ -105,10 +176,10 @@ $status=['new'=>'New Request','confirmed'=>'Confirmed','ongoing'=>'Ongoing','com
       </select></label>
       <label class="field-label">Amount paid<input class="form-input" name="amount" type="number" step="0.01" min="0.01" value="<?php echo e($proofInput['amount'] ?? ''); ?>" required></label>
       <label class="field-label">Payment date and time<input class="form-input" name="paid_at" type="datetime-local" value="<?php echo e($proofInput['paid_at'] ?? ''); ?>" required></label>
-      <label class="field-label">Transaction reference, UTR or cheque number<input class="form-input" name="reference" value="<?php echo e($proofInput['reference'] ?? ''); ?>" maxlength="120"></label>
+      <label class="field-label">Transaction reference, UTR or cheque number<span data-required-mark aria-hidden="true" hidden> *</span><input class="form-input" name="reference" value="<?php echo e($proofInput['reference'] ?? ''); ?>" maxlength="120"></label>
       <label class="field-label">Payer name<input class="form-input" name="payer" value="<?php echo e($proofInput['payer'] ?? ''); ?>" maxlength="120" required></label>
       <label class="field-label">Third-party payer details if applicable<input class="form-input" name="third_party" value="<?php echo e($proofInput['third_party'] ?? ''); ?>" maxlength="200"></label>
-      <label class="field-label">Screenshot or receipt image<input class="form-input" type="file" name="proof" accept="image/jpeg,image/png,image/webp"></label>
+      <label class="field-label">Screenshot or receipt image<span data-required-mark aria-hidden="true" hidden> *</span><input class="form-input" type="file" name="proof" accept="image/jpeg,image/png,image/webp"></label>
     </div>
     <label class="field-label">Remarks<textarea class="form-input" name="remarks" maxlength="400"><?php echo e($proofInput['remarks'] ?? ''); ?></textarea></label>
     <button class="btn-accent" type="submit">Send for Verification</button>

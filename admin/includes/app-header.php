@@ -11,6 +11,14 @@ require_once __DIR__ . '/../../app/auth.php';
 
 $admin_account = cab_require_admin(($active_menu ?? '') . '.' . ($active_submenu ?? '') . '.view');
 
+if (($active_submenu ?? '') !== 'change-password') {
+    require_once __DIR__ . '/../../app/data/staff-accounts.php';
+    if (staff_must_change_password(cab_pdo(), (int) $admin_account['id'])) {
+        header('Location: ' . admin_page_url('change-password.php?required=1'), true, 303);
+        exit;
+    }
+}
+
 require_once __DIR__ . '/admin-menu.php';
 require_once __DIR__ . '/dashboard-data.php';
 

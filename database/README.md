@@ -54,6 +54,20 @@ Apply `database/e1_pricing_quotations.sql` once after B7. Then complete the CMS 
 - New accepted fares snapshot their policy. Confirmation requires verified net receipts to cover the advance or an authorized waiver. Staff review late payments, check resources and explicitly confirm. Past bookings retain their history. Publishing payment instructions makes only the selected methods and their applicable details available to verified booking guests.
 - Customer and offline proof submissions go to **Payments & Billing → Payment Proofs**. Verify the credited amount before approving. Cash has a separate authorization and verification policy. A cancellation records its fee and releases existing dispatch reservations as applicable. Refund processing is recorded only after staff send funds. Invoice corrections preserve the issued snapshot and number.
 
+## Staff accounts and permissions
+
+Apply `database/staff_account_fields.sql` once after E2 to add optional `mobile` and `must_change_password` columns to `admin_users`. Fresh installations import only `database/cab.sql`. Existing owner protection triggers, roles and permissions remain untouched.
+
+## Notification management and communication configuration
+
+Apply `database/notification_management.sql` once after `staff_account_fields.sql` to add `notification_events`, `message_templates` (including `template_code` and `recipient_type`), `notification_queue` and `notification_attempts` along with default disabled settings in `company_settings` (`notifications`, `email`, `whatsapp`), all 130 EN/HI multi-channel templates, and default event-template mappings. Fresh installations import only `database/cab.sql`.
+
+External delivery defaults to disabled. Credentials (`smtp_password`, WhatsApp `credential`, `verify_token`) are masked in UI and omitted from logs, and currently require Codex to add encrypted/environment-backed secret storage before enabling live external delivery adapters.
+
+## Booking settings and integration settings
+
+Apply `database/booking_integration_settings.sql` once after `notification_management.sql` to seed default `booking-settings` and `integrations` rows in the existing `company_settings` table (no new tables or columns; external Maps integration defaults to disabled). Then apply `database/booking_tracking_settings.sql` to add missing default customer tracking keys (`mobile_reference_enabled: true`, `direct_link_enabled: true`, `mobile_otp_enabled: false`) to `booking-settings` without overwriting existing values. Fresh installations import only `database/cab.sql`.
+
 ## CMS image files and backups
 
 - Upload `app/` with its hidden `.htaccess` file and included storage subdirectory. The PHP worker needs write access to `app/storage/cms-media/`, `app/storage/payment-evidence/` and `app/storage/pdf-cache/`. Keep `app/storage/` denied over HTTP. CMS media is served through the existing `cms-image.php` URLs.

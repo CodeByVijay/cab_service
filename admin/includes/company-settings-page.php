@@ -76,7 +76,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '')==='POST') {
 require __DIR__.'/app-header.php';
 $toggle = static function (string $name, string $label,bool $disabled=false) use ($values): void {
     ?><label class="adm-checkbox-label vc-toggle" data-billing-field="<?php echo e($name); ?>">
-      <input class="adm-checkbox" type="checkbox" name="<?php echo e($name); ?>" value="1" <?php echo !empty($values[$name]) ? 'checked' : ''; ?> <?php echo $disabled?'disabled':''; ?>>
+      <input class="adm-checkbox" type="checkbox" name="<?php echo e($name); ?>" value="1" <?php echo !empty($values[$name]) ? 'checked' : ''; ?> <?php echo $disabled?'disabled data-permission-locked="1"':''; ?>>
       <span class="vc-toggle__track" aria-hidden="true"></span><span><?php echo e($label); ?></span>
     </label><?php
 };
@@ -108,8 +108,19 @@ $toggle = static function (string $name, string $label,bool $disabled=false) use
         <?php
             billing_field('upi_id','UPI ID',$values);
             billing_field('upi_holder','UPI merchant name',$values);
-            billing_field('upi_qr_id','UPI QR image from Media Library',$values,'select',false,
-                [''=>'No QR image']+array_column(cms_media_options($db),'original_name','id'));
+            ?>
+            <div class="adm-field" data-cms-media>
+              <label class="adm-label" for="billing-upi_qr_id">UPI QR image from Media Library</label>
+              <select class="adm-input" name="upi_qr_id" id="billing-upi_qr_id" data-searchable="true">
+                <option value="">No QR image</option>
+                <?php foreach (cms_media_options($db) as $media): ?>
+                  <option value="<?php echo (int)$media['id']; ?>" data-preview="<?php echo e(admin_shared_asset_url(cms_media_url($media))); ?>"
+                    <?php echo (int)($values['upi_qr_id'] ?? 0)===(int)$media['id'] ? 'selected' : ''; ?>><?php echo e($media['original_name']); ?></option>
+                <?php endforeach; ?>
+              </select>
+              <img class="cms-thumbnail" alt="Selected UPI QR code preview" hidden>
+            </div>
+            <?php
             billing_field('upi_instructions','UPI instructions',$values,'textarea');
             $toggle('upi_intent','Show UPI app action');
             foreach (['name'=>'Bank name','holder'=>'Account holder','account'=>'Account number','ifsc'=>'IFSC','branch'=>'Branch'] as $field=>$label) {

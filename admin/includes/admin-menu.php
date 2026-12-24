@@ -227,6 +227,12 @@ if (isset($admin_account['id'])) {
                 $menu['items'][] = $extension;
             }
         }
+        $menu['items'] = array_values(array_filter($menu['items'], static function (array $item) use ($menu, $admin_account): bool {
+            return cab_admin_can(cab_pdo(), (int) $admin_account['id'], $menu['id'] . '.' . $item['id'] . '.view');
+        }));
     }
     unset($menu);
+    $admin_menus = array_values(array_filter($admin_menus, static function (array $menu): bool {
+        return !empty($menu['items']);
+    }));
 }

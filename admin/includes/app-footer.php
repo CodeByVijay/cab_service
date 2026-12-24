@@ -10,9 +10,9 @@ $extra_js = isset($extra_js) && is_array($extra_js) ? $extra_js : [];
     <footer class="adm-app-footer">
       <span>&copy; <?php echo date('Y'); ?> <?php echo e($admin_brand['copyright_owner']); ?> · <?php echo e($admin_brand['portal_label']); ?></span>
       <?php
-        $live_modules = ['bookings', 'crm', 'fleet', 'drivers', 'locations', 'pricing', 'payments', 'website'];
+        $live_modules = ['bookings', 'crm', 'fleet', 'drivers', 'locations', 'pricing', 'payments', 'website', 'notifications', 'users', 'account'];
         if (in_array($active_menu ?? '', $live_modules, true) || ($active_menu ?? '')==='settings'
-            && in_array($active_submenu ?? '',['company-profile','branding-theme','contact-support','seo-metadata','payment-settings','tax-invoice-settings'],true)) {
+            && in_array($active_submenu ?? '',['company-profile','branding-theme','contact-support','seo-metadata','payment-settings','tax-invoice-settings','email-configuration','whatsapp-configuration','booking-settings','integration-settings'],true)) {
             $footer_mode_label = 'Database-connected operations';
         } elseif (($active_menu ?? '') === 'dashboard') {
             $footer_mode_label = 'Live operations';

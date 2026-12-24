@@ -95,7 +95,7 @@ require __DIR__.'/includes/app-header.php';
       <?php billing_field('code','Expense',$input,'select',true,$types);
       billing_field('amount','Amount in '.$estimate['currency'],$input,'number',true);
       billing_field('remarks','Remarks',$input,'textarea',true); ?>
-      <label class="adm-field">Receipt or proof<input class="adm-input" type="file" name="receipt" accept="image/jpeg,image/png,image/webp,application/pdf"></label>
+      <label class="adm-field"><span class="adm-label">Receipt or proof</span><input class="adm-input" type="file" name="receipt" accept="image/jpeg,image/png,image/webp,application/pdf"></label>
     </div>
     <div><button class="adm-btn adm-btn--primary">Record Expense</button></div>
   </div></form>

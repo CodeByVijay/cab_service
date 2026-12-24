@@ -9,37 +9,55 @@ if ($billingKind==='invoice') {
 } elseif ($billingKind==='refund') {
     $title='Refund Acknowledgment '.$row['id'];
 } else {
-    $title=($receiptNames[$row['purpose']] ?? 'Payment Receipt').' '.$row['id'];
+    $title=($receiptNames[$row['purpose']] ?? 'Payment Receipt').' #'.$row['id'];
 }
 $identity = company_settings($db,'identity');
 $creator = $invoiceDetails['company']['brand'] ?? $identity['business_name'] ?? $site['business_name'];
+$brandColor = $invoiceDetails['company']['color'] ?? ($site['colors']['primary'] ?? '#0F3D3E');
+$companyLegal = $invoiceDetails['company']['name'] ?? ($identity['legal_name'] ?? $site['business_name']);
 ob_start();
 if ($billingKind==='invoice' && $document!=='correction') {
     require __DIR__.'/invoice-content.php';
 } else {
     ?>
-    <h1><?php echo e($creator ?: ($invoiceDetails['company']['name'] ?? $site['business_name'])); ?></h1>
-    <h2><?php echo e($title); ?></h2>
-    <p>Booking <?php echo e($row['booking_reference']); ?><br>
-      Customer <?php echo e($billingKind==='invoice' ? $invoiceDetails['customer']['name'] : $row['customer_name']); ?></p>
-    <?php if ($billingKind==='invoice'): ?>
-      <p>Original invoice <?php echo e($row['number']); ?><br>
-         Original invoice total <?php echo e($row['currency'].' '.$row['total']); ?><br>
-         Cancelled <?php echo e(crm_local($row['cancelled_at'])); ?><br>
-         Reason <?php echo e($row['cancellation_reason']); ?></p>
-    <?php elseif ($billingKind==='refund'): ?>
-      <p>Refund sent <?php echo e($row['currency'].' '.$row['amount']); ?><br>
-         Processed <?php echo e(crm_local($row['processed_at'])); ?><br>
-         Original payment <?php echo e($row['payment_reference'] ?: 'Receipt '.$row['payment_id']); ?><br>
-         Method <?php echo e(billing_methods()[$row['method']] ?? $row['method']); ?>
-         <?php $cancellation=json_decode($row['cancellation_finance'] ?? 'null',true,512,JSON_THROW_ON_ERROR); ?>
-         <?php if ($cancellation): ?><br>Cancellation charge <?php echo e(billing_amount($cancellation['fee'],$row['currency'])); ?><?php endif; ?>
-         <?php if ($row['reference']): ?><br>Reference <?php echo e($row['reference']); ?><?php endif; ?></p>
-    <?php else: ?>
-      <p><?php echo e($row['currency'].' '.$row['amount']); ?> · <?php echo e(billing_methods()[$row['method']] ?? $row['method']); ?><br>
-        Received <?php echo e(crm_local($row['credited_at'] ?? $row['paid_at'])); ?>
-        <?php if ($row['reference']): ?><br>Reference <?php echo e($row['reference']); ?><?php endif; ?>
-      </p>
+    <table width="100%" cellpadding="0" cellspacing="0" style="border-bottom:2px solid <?php echo e($brandColor); ?>;padding-bottom:10px;margin-bottom:12px;">
+      <tr>
+        <td width="58%" valign="top">
+          <div style="font-size:18px;font-weight:bold;color:<?php echo e($brandColor); ?>;"><?php echo e($creator ?: $companyLegal); ?></div>
+          <div style="font-size:9px;color:#4f5f5e;"><?php echo e($companyLegal); ?></div>
+        </td>
+        <td width="42%" align="right" valign="top">
+          <div style="font-size:14px;font-weight:bold;color:#182423;"><?php echo e($title); ?></div>
+          <div style="font-size:9px;color:#4f5f5e;">Booking Ref: <?php echo e($row['booking_reference']); ?></div>
+        </td>
+      </tr>
+    </table>
+    <table width="100%" cellpadding="6" cellspacing="0" style="border-collapse:collapse;border:1px solid #d9e2e1;margin-bottom:12px;font-size:9.5px;">
+      <tr style="background-color:#f6f9f9;"><td width="40%" style="border-bottom:1px solid #e6eceb;"><strong>Received From / Customer</strong></td><td width="60%" style="border-bottom:1px solid #e6eceb;"><?php echo e($billingKind==='invoice' ? $invoiceDetails['customer']['name'] : $row['customer_name']); ?></td></tr>
+      <?php if ($billingKind==='invoice'): ?>
+        <tr><td style="border-bottom:1px solid #e6eceb;"><strong>Original Invoice No.</strong></td><td style="border-bottom:1px solid #e6eceb;"><?php echo e($row['number']); ?></td></tr>
+        <tr><td style="border-bottom:1px solid #e6eceb;"><strong>Original Invoice Total</strong></td><td style="border-bottom:1px solid #e6eceb;"><?php echo e($row['currency'].' '.$row['total']); ?></td></tr>
+        <tr><td style="border-bottom:1px solid #e6eceb;"><strong>Cancelled At</strong></td><td style="border-bottom:1px solid #e6eceb;"><?php echo e(crm_local($row['cancelled_at'])); ?></td></tr>
+        <tr><td><strong>Reason</strong></td><td><?php echo e($row['cancellation_reason']); ?></td></tr>
+      <?php elseif ($billingKind==='refund'): ?>
+        <tr style="background-color:#edf3f2;"><td style="border-bottom:1px solid #e6eceb;"><strong>Refund Amount Processed</strong></td><td style="border-bottom:1px solid #e6eceb;"><strong><?php echo e($row['currency'].' '.$row['amount']); ?></strong></td></tr>
+        <tr><td style="border-bottom:1px solid #e6eceb;"><strong>Processed Date</strong></td><td style="border-bottom:1px solid #e6eceb;"><?php echo e(crm_local($row['processed_at'])); ?></td></tr>
+        <tr><td style="border-bottom:1px solid #e6eceb;"><strong>Original Payment</strong></td><td style="border-bottom:1px solid #e6eceb;"><?php echo e($row['payment_reference'] ?: 'Receipt #'.$row['payment_id']); ?></td></tr>
+        <tr><td style="border-bottom:1px solid #e6eceb;"><strong>Method</strong></td><td style="border-bottom:1px solid #e6eceb;"><?php echo e(billing_methods()[$row['method']] ?? $row['method']); ?></td></tr>
+        <?php $cancellation=json_decode($row['cancellation_finance'] ?? 'null',true,512,JSON_THROW_ON_ERROR); ?>
+        <?php if ($cancellation): ?><tr><td style="border-bottom:1px solid #e6eceb;"><strong>Cancellation Charge</strong></td><td style="border-bottom:1px solid #e6eceb;"><?php echo e(billing_amount($cancellation['fee'],$row['currency'])); ?></td></tr><?php endif; ?>
+        <?php if (!empty($row['reference'])): ?><tr><td><strong>Refund Reference</strong></td><td><?php echo e($row['reference']); ?></td></tr><?php endif; ?>
+      <?php else: ?>
+        <tr style="background-color:#edf3f2;"><td style="border-bottom:1px solid #e6eceb;"><strong>Verified Payment Amount</strong></td><td style="border-bottom:1px solid #e6eceb;"><strong><?php echo e($row['currency'].' '.$row['amount']); ?></strong></td></tr>
+        <tr><td style="border-bottom:1px solid #e6eceb;"><strong>Payment Purpose</strong></td><td style="border-bottom:1px solid #e6eceb;"><?php echo e(ucfirst($row['purpose'])); ?></td></tr>
+        <tr><td style="border-bottom:1px solid #e6eceb;"><strong>Payment Method</strong></td><td style="border-bottom:1px solid #e6eceb;"><?php echo e(billing_methods()[$row['method']] ?? $row['method']); ?></td></tr>
+        <tr><td style="border-bottom:1px solid #e6eceb;"><strong>Verified / Received Date</strong></td><td style="border-bottom:1px solid #e6eceb;"><?php echo e(crm_local($row['credited_at'] ?? $row['paid_at'])); ?></td></tr>
+        <?php if (!empty($row['reference'])): ?><tr><td style="border-bottom:1px solid #e6eceb;"><strong>Transaction Reference</strong></td><td style="border-bottom:1px solid #e6eceb;"><?php echo e($row['reference']); ?></td></tr><?php endif; ?>
+        <tr><td><strong>Verification Status</strong></td><td><strong>Verified</strong></td></tr>
+      <?php endif; ?>
+    </table>
+    <?php if ($billingKind==='payment'): ?>
+      <p style="font-size:8.5px;color:#4f5f5e;border-top:1px solid #d9e2e1;padding-top:8px;">This payment receipt acknowledges receipt of verified payment only and is <strong>not a tax invoice</strong>. Please retain for reimbursement and accounting records.</p>
     <?php endif; ?>
     <?php
 }
@@ -48,21 +66,22 @@ if (in_array($document,['pdf','correction'],true)) {
     require_once __DIR__.'/../../app/pdf.php';
     $pdf = new TCPDF('P','mm','A4',true,'UTF-8',false);
     $pdf->SetTitle($title);
-    $pdf->SetCreator($creator ?: ($invoiceDetails['company']['name'] ?? $site['business_name']));
+    $pdf->SetCreator($creator ?: $companyLegal);
     $pdf->setPrintHeader(false);
     $pdf->setPrintFooter(true);
+    $pdf->SetFooterMargin(10);
     $pdf->SetMargins(13,14,13);
     $pdf->SetAutoPageBreak(true,17);
     $pdf->SetFont('dejavusans','',9);
     $pdf->AddPage();
     if (($invoiceDetails['company']['logo']['mime'] ?? '')==='image/jpeg') {
-        $pdf->Image('@'.base64_decode($invoiceDetails['company']['logo']['data']),13,14,35,0,'JPEG','','',false,150,'',false,false,0,'CM');
-        $pdf->SetY(30);
+        $pdf->Image('@'.base64_decode($invoiceDetails['company']['logo']['data']),13,14,32,0,'JPEG','','',false,150,'',false,false,0,'CM');
+        $pdf->SetY(28);
     }
     $pdf->writeHTML($content,true,false,true,false,'');
     cab_private_headers();
     header('Content-Type: application/pdf');
-    header('Content-Disposition: attachment; filename="'.$title.'.pdf"');
+    header('Content-Disposition: attachment; filename="'.preg_replace('/[^A-Za-z0-9._-]/','-',$title).'.pdf"');
     echo $pdf->Output('', 'S');
     return;
 }

@@ -132,24 +132,40 @@ require __DIR__.'/includes/app-header.php';
       billing_field('date','Submission date',$filters,'date'); billing_field('min','Minimum amount',$filters,'number'); billing_field('max','Maximum amount',$filters,'number'); ?>
       <button class="adm-btn adm-btn--primary">Filter</button>
     </div></form>
-    <section class="adm-card"><div class="adm-card__body mod-stack">
-      <?php if (!$list['rows']): ?><p>No payment proofs match.</p><?php endif; ?>
-      <?php foreach ($list['rows'] as $proof): ?>
-        <article class="mod-form-grid mod-form-grid--3">
-          <a class="adm-table-link" href="<?php echo e(admin_page_url('payment-proofs.php?id='.$proof['id'])); ?>">
-            <?php echo e($proof['booking_reference'].' · '.$proof['customer_name']); ?></a>
+    <?php if (!$list['rows']): ?>
+      <div class="adm-card mod-empty">No payment proofs match.</div>
+    <?php else: ?>
+      <div class="adm-card adm-table-wrap mod-desktop-view">
+        <table class="adm-table">
+          <thead><tr><th>Booking</th><th>Customer</th><th>Amount</th><th>Method</th><th>Reference</th><th>Status</th><th>Submitted</th><th>Action</th></tr></thead>
+          <tbody><?php foreach ($list['rows'] as $proof): ?><tr>
+            <td><a class="adm-table-link" href="<?php echo e(admin_page_url('payment-proofs.php?id='.$proof['id'])); ?>"><?php echo e($proof['booking_reference']); ?></a></td>
+            <td><?php echo e($proof['customer_name']); ?></td>
+            <td><?php echo e($proof['currency'].' '.$proof['amount']); ?></td>
+            <td><?php echo e(billing_methods()[$proof['method']] ?? $proof['method']); ?></td>
+            <td><?php echo e($proof['reference'] ?: '—'); ?></td>
+            <td><?php billing_status($proof['status']); ?></td>
+            <td><?php echo e(crm_local($proof['submitted_at'])); ?></td>
+            <td><a class="adm-btn adm-btn--soft adm-btn--sm" href="<?php echo e(admin_page_url('payment-proofs.php?id='.$proof['id'])); ?>">View</a></td>
+          </tr><?php endforeach; ?></tbody>
+        </table>
+      </div>
+      <div class="mod-mobile-view mod-stack"><?php foreach ($list['rows'] as $proof): ?>
+        <article class="adm-card"><div class="adm-card__body mod-stack">
+          <strong><?php echo e($proof['booking_reference'].' · '.$proof['customer_name']); ?></strong>
           <p><?php echo e($proof['currency'].' '.$proof['amount'].' · '.(billing_methods()[$proof['method']] ?? $proof['method']).($proof['reference']?' · '.$proof['reference']:'')); ?></p>
           <p><?php billing_status($proof['status']); ?> <?php echo e(crm_local($proof['submitted_at'])); ?></p>
-        </article>
+          <div><a class="adm-btn adm-btn--soft adm-btn--sm" href="<?php echo e(admin_page_url('payment-proofs.php?id='.$proof['id'])); ?>">View</a></div>
+        </div></article>
+      <?php endforeach; ?></div>
+    <?php endif; ?>
+    <nav class="mod-form-actions" aria-label="Payment proof pages">
+      <?php foreach (['Previous'=>$list['page']-1,'Next'=>$list['page']+1] as $label=>$page):
+        if ($page<1 || $page>$list['pages']) {continue;}
+        $link=$filters+['page'=>$page,'booking'=>$bookingId ?? null]; ?>
+        <a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url('payment-proofs.php?'.http_build_query($link))); ?>"><?php echo e($label); ?></a>
       <?php endforeach; ?>
-      <nav class="mod-form-actions">
-        <?php foreach (['Previous'=>$list['page']-1,'Next'=>$list['page']+1] as $label=>$page):
-          if ($page<1 || $page>$list['pages']) {continue;}
-          $link=$filters+['page'=>$page,'booking'=>$bookingId ?? null]; ?>
-          <a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url('payment-proofs.php?'.http_build_query($link))); ?>"><?php echo e($label); ?></a>
-        <?php endforeach; ?>
-      </nav>
-    </div></section>
+    </nav>
     <?php if (!empty($bookingId) && $canSubmit && !empty($methods) && ($booking=booking_detail($db,$bookingId))):
         $requirements=[];
         foreach ($methods as $code=>$label) {
@@ -170,7 +186,7 @@ require __DIR__.'/includes/app-header.php';
           billing_field('payer','Payer name',[],'text',true);
           billing_field('third_party','Third-party payer details');
           billing_field('remarks','Offline evidence notes',[],'textarea');
-      ?><label class="adm-field">Supporting image<input class="adm-input" type="file" name="proof" accept="image/jpeg,image/png,image/webp"></label></div>
+      ?><label class="adm-field"><span class="adm-label">Supporting image<span data-required-mark aria-hidden="true" hidden> *</span></span><input class="adm-input" type="file" name="proof" accept="image/jpeg,image/png,image/webp"></label></div>
       <button class="adm-btn adm-btn--primary">Submit for verification</button>
     </div></form>
     <?php endif; ?>

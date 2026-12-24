@@ -319,7 +319,6 @@ $formSubmitted = static function (array $ops) use ($submitted): array {
       <p><?php echo e('Started '.crm_local($actual['started_at']).($actual['ended_at']?' · Ended '.crm_local($actual['ended_at']).' · '.$actual['actual_km'].' km · '.$actual['minutes_total'].' min':'')); ?></p>
       <?php if ($actual['remarks']): ?><p><?php echo e($actual['remarks']); ?></p><?php endif; ?>
     <?php endif; ?>
-  </div></section>
 
   <section class="adm-card"><div class="adm-card__header"><h2 class="adm-card__title">Booking History</h2></div><div class="adm-card__body mod-stack">
     <h3>Status</h3><ul><?php foreach (booking_history_list($db,$id) as $event): ?><li><?php echo e(crm_local($event['created_at']).' · '.($event['previous_status']?$statusNames[$event['previous_status']].' → ':'').$statusNames[$event['status']].' · '.($event['display_name']??'Website').($event['reason']?' · '.$event['reason']:'')); ?></li><?php endforeach; ?></ul>

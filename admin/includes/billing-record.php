@@ -69,6 +69,60 @@ if ($billingKind==='payment') {
     <?php endif; ?>
   </div>
 </div></section>
+
+<?php if (($billingKind==='invoice' && $can('download')) || ($billingKind==='payment' && $displayStatus==='successful' && $can('receipt'))): ?>
+<details class="adm-card" data-send-document>
+  <summary class="adm-card__body" style="cursor:pointer;font-weight:700;">Send / Resend Document &amp; Delivery History <span class="adm-badge adm-badge--info">Delivery Pending E4</span></summary>
+  <div class="adm-card__body mod-stack" style="border-top:1px solid var(--adm-border-subtle);">
+    <p style="font-size:0.8125rem;color:var(--adm-muted);">Prepared UI reusing existing notification templates and queue. Automated email/WhatsApp sending is disabled until Codex E4 implements delivery adapters.</p>
+    <fieldset class="adm-field">
+      <legend class="adm-label">Recipient Email</legend>
+      <div class="vc-radio-group">
+        <label class="vc-radio-pill"><input type="radio" name="doc_recipient_type" value="registered" checked> Registered Customer Email</label>
+        <label class="vc-radio-pill"><input type="radio" name="doc_recipient_type" value="corporate"> Company Billing Email</label>
+        <label class="vc-radio-pill"><input type="radio" name="doc_recipient_type" value="alternate"> Alternate Email</label>
+      </div>
+    </fieldset>
+    <div class="mod-form-grid mod-form-grid--3">
+      <label class="adm-field" data-doc-email-field="corporate" hidden><span class="adm-label">Company Billing Email *</span><input type="email" class="adm-input" name="doc_corporate_email" placeholder="accounts@company.com" disabled></label>
+      <label class="adm-field" data-doc-email-field="alternate" hidden><span class="adm-label">Alternate Recipient Email *</span><input type="email" class="adm-input" name="doc_alternate_email" placeholder="recipient@example.com" disabled></label>
+      <label class="adm-field"><span class="adm-label">Subject</span><input type="text" class="adm-input" name="doc_subject" value="<?php echo e(($billingKind==='invoice' ? 'Invoice '.$row['number'] : 'Payment Receipt #'.$row['id']).' — '.$row['booking_reference']); ?>"></label>
+      <label class="adm-field"><span class="adm-label">Optional Message</span><input type="text" class="adm-input" name="doc_message" maxlength="400" placeholder="Add a short note"></label>
+    </div>
+    <fieldset class="adm-field" data-send-all-docs>
+      <legend class="adm-label">Documents to Include</legend>
+      <div style="display:flex;flex-wrap:wrap;gap:0.75rem;margin-top:0.25rem;">
+        <label class="adm-checkbox-label"><input type="checkbox" class="adm-checkbox js-doc-all" checked> <strong>Select All Available</strong></label>
+        <label class="adm-checkbox-label"><input type="checkbox" class="adm-checkbox js-doc-item" checked> <?php echo e($billingKind==='invoice' ? 'Invoice '.$row['number'] : 'Payment Receipt #'.$row['id']); ?></label>
+      </div>
+    </fieldset>
+    <div class="mod-form-actions">
+      <button type="button" class="adm-btn adm-btn--primary" disabled title="Automated delivery pending E4">Send via Email (Pending E4)</button>
+      <button type="button" class="adm-btn adm-btn--soft" disabled title="Automated delivery pending E4">Share via WhatsApp (Pending E4)</button>
+    </div>
+    <?php
+    $docHistory = [];
+    try {
+        $histStmt = $db->prepare('SELECT id, channel, recipient_contact, status, failure_reason, created_at FROM notification_queue WHERE reference_type = ? AND reference_id = ? ORDER BY created_at DESC LIMIT 10');
+        $histStmt->execute([$billingKind, (int)$row['id']]);
+        $docHistory = $histStmt->fetchAll();
+    } catch (PDOException $e) {
+        $docHistory = [];
+    }
+    ?>
+    <div>
+      <strong class="adm-label">Sending History</strong>
+      <?php if (!$docHistory): ?>
+        <p style="font-size:0.8125rem;color:var(--adm-muted);">No sending history recorded for this document yet.</p>
+      <?php else: ?>
+        <ul><?php foreach ($docHistory as $dh): ?>
+          <li style="font-size:0.8125rem;"><?php echo e(substr($dh['created_at'],0,16).' UTC · '.strtoupper($dh['channel']).' · '.$dh['recipient_contact'].' · '.ucfirst($dh['status']).($dh['failure_reason'] ? ' ('.$dh['failure_reason'].')' : '')); ?></li>
+        <?php endforeach; ?></ul>
+      <?php endif; ?>
+    </div>
+  </div>
+</details>
+<?php endif; ?>
 <?php foreach ($available as $action=>$label): if (!$can($actions[$action])) {continue;} ?>
   <details class="adm-card"><summary class="adm-card__body"><?php echo e($label); ?></summary>
     <form method="post" enctype="multipart/form-data" class="adm-card__body mod-stack" data-billing-transaction>

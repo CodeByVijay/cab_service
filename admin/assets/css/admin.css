@@ -599,6 +599,16 @@ select.mod-select:disabled {
   border-radius: var(--adm-radius-sm);
 }
 
+@media (max-width: 767.98px) {
+  .vc-select-trigger,
+  .vc-select-wrap--compact .vc-select-trigger,
+  .vc-select-wrap--xs .vc-select-trigger,
+  .mod-toolbar .mod-page-size .vc-select-trigger,
+  select.mod-select {
+    min-height: 44px;
+  }
+}
+
 .vc-select-trigger:hover:not(:disabled) {
   border-color: var(--adm-border-strong);
   background: #FFFFFF;

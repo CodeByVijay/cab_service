@@ -3,10 +3,17 @@
     var form = document.querySelector('[data-payment-proof]');
     if (form) {
         var method = form.elements.method;
+        var syncMark = function (input) {
+            var label = input.closest('label');
+            var mark = label && label.querySelector('[data-required-mark]');
+            if (mark) { mark.hidden = !input.required; }
+        };
         var update = function () {
             var selected = method.options[method.selectedIndex];
             form.elements.reference.required = selected.dataset.reference === '1';
             form.elements.proof.required = selected.dataset.image === '1';
+            syncMark(form.elements.reference);
+            syncMark(form.elements.proof);
         };
         method.addEventListener('change', update);
         form.addEventListener('reset', function () { window.setTimeout(update, 0); });

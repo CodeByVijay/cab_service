@@ -131,6 +131,25 @@
             if (cab_admin_can($db,$actor,'settings.tax-invoice-settings.edit')) {
                 billing_field('exemption','Approved exemption reason (optional)',$input);
             }
+            ?>
+            <fieldset class="adm-field mod-span-2" data-billing-type-group>
+              <legend class="adm-label">Billing Type (UI Foundation)</legend>
+              <div class="vc-radio-group">
+                <label class="vc-radio-pill"><input type="radio" name="billing_type" value="personal" checked> Personal Billing</label>
+                <label class="vc-radio-pill"><input type="radio" name="billing_type" value="company"> Company / Corporate Billing</label>
+              </div>
+              <p style="font-size:0.78rem;color:var(--adm-muted);margin-top:0.35rem;">Optional corporate metadata fields are prepared here; database persistence of extra corporate columns is pending Codex E3/E4.</p>
+              <div class="mod-form-grid mod-form-grid--3" data-corporate-billing-fields hidden style="margin-top:0.5rem;">
+                <label class="adm-field"><span class="adm-label">Company Legal Name</span><input type="text" class="adm-input" name="corp_company_name" disabled></label>
+                <label class="adm-field"><span class="adm-label">Accounts / Billing Email</span><input type="email" class="adm-input" name="corp_billing_email" disabled></label>
+                <label class="adm-field"><span class="adm-label">Employee Name</span><input type="text" class="adm-input" name="corp_employee_name" disabled></label>
+                <label class="adm-field"><span class="adm-label">Employee ID (optional)</span><input type="text" class="adm-input" name="corp_employee_id" disabled></label>
+                <label class="adm-field"><span class="adm-label">Department (optional)</span><input type="text" class="adm-input" name="corp_department" disabled></label>
+                <label class="adm-field"><span class="adm-label">Cost Centre (optional)</span><input type="text" class="adm-input" name="corp_cost_centre" disabled></label>
+                <label class="adm-field"><span class="adm-label">PO / Reference Number (optional)</span><input type="text" class="adm-input" name="corp_po_number" disabled></label>
+              </div>
+            </fieldset>
+            <?php
         endif; ?>
       </div>
       <?php if ($billingKind==='payment'): ?><p>Manual payments are recorded as pending until staff verify receipt.</p><?php endif; ?>
