@@ -10,11 +10,12 @@ $extra_js = isset($extra_js) && is_array($extra_js) ? $extra_js : [];
     <footer class="adm-app-footer">
       <span>&copy; <?php echo date('Y'); ?> <?php echo e($admin_brand['copyright_owner']); ?> · <?php echo e($admin_brand['portal_label']); ?></span>
       <?php
-        $live_modules = ['bookings', 'crm', 'fleet', 'drivers', 'locations', 'pricing'];
-        if (in_array($active_menu ?? '', $live_modules, true)) {
+        $live_modules = ['bookings', 'crm', 'fleet', 'drivers', 'locations', 'pricing', 'payments', 'website'];
+        if (in_array($active_menu ?? '', $live_modules, true) || ($active_menu ?? '')==='settings'
+            && in_array($active_submenu ?? '',['company-profile','branding-theme','contact-support','seo-metadata','payment-settings','tax-invoice-settings'],true)) {
             $footer_mode_label = 'Database-connected operations';
         } elseif (($active_menu ?? '') === 'dashboard') {
-            $footer_mode_label = 'Live operations · Billing metrics pending B6';
+            $footer_mode_label = 'Live operations';
         } else {
             $footer_mode_label = 'UI Preview Mode — Illustrative Sample Data';
         }

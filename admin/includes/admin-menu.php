@@ -105,6 +105,7 @@ $admin_menus = [
         'group' => 'finance',
         'items' => [
             ['id' => 'payment-transactions', 'label' => 'Payment Transactions', 'url' => 'payments.php',         'implemented' => true],
+            ['id' => 'payment-proofs',       'label' => 'Payment Proofs',       'url' => 'payment-proofs.php',   'implemented' => true],
             ['id' => 'pending-payments',     'label' => 'Pending Payments',     'url' => 'pending-payments.php', 'implemented' => true],
             ['id' => 'invoices',             'label' => 'Invoices',             'url' => 'invoices.php',         'implemented' => true],
             ['id' => 'refunds',              'label' => 'Refunds',              'url' => 'refunds.php',          'implemented' => true],
@@ -176,6 +177,7 @@ $admin_menus = [
             ['id' => 'contact-support',       'label' => 'Contact & Support',     'url' => 'contact-support.php',        'implemented' => true],
             ['id' => 'seo-metadata',          'label' => 'SEO & Metadata',        'url' => 'seo-metadata.php',           'implemented' => true],
             ['id' => 'booking-settings',      'label' => 'Booking Settings',      'url' => 'booking-settings.php',       'implemented' => true],
+            ['id' => 'booking-policies',      'label' => 'Booking Policies',      'url' => 'booking-policies.php', 'implemented' => true],
             ['id' => 'payment-settings',      'label' => 'Payment Settings',      'url' => 'payment-settings.php',       'implemented' => true],
             ['id' => 'tax-invoice-settings',  'label' => 'Tax & Invoice Settings','url' => 'tax-invoice-settings.php',   'implemented' => true],
             ['id' => 'email-configuration',   'label' => 'Email Configuration',   'url' => 'email-configuration.php',    'implemented' => true],
@@ -210,3 +212,21 @@ $admin_mobile_nav = [
     ['id' => 'crm',       'label' => 'CRM',      'icon' => 'users',           'url' => 'enquiries.php', 'implemented' => true],
     ['id' => 'more',      'label' => 'More',     'icon' => 'menu',            'action' => 'open-more'],
 ];
+
+if (isset($admin_account['id'])) {
+    $extensions = [
+        'bookings'=>[
+            ['id'=>'quotations','label'=>'Quotations & Offers','url'=>'quotations.php','implemented'=>true],
+            ['id'=>'special-services','label'=>'Special Services','url'=>'special-services.php','implemented'=>true],
+        ],
+        'pricing'=>[['id'=>'expense-responsibility','label'=>'Expense Responsibility','url'=>'fare-expenses.php','implemented'=>true]],
+    ];
+    foreach ($admin_menus as &$menu) {
+        foreach ($extensions[$menu['id']] ?? [] as $extension) {
+            if (cab_admin_can(cab_pdo(),(int)$admin_account['id'],$menu['id'].'.'.$extension['id'].'.view')) {
+                $menu['items'][] = $extension;
+            }
+        }
+    }
+    unset($menu);
+}

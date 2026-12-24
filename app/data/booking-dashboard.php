@@ -36,7 +36,7 @@ function dashboard_bookings(PDO $db,int $days): array
     $q->execute([$from,$to]);
     $now=gmdate('Y-m-d H:i:s');
     $states=['new'=>0,'confirmed'=>0,'ongoing'=>0,'completed'=>0,'cancelled'=>0];
-    $services=array_fill_keys(array_keys(booking_modes()),0);
+    $services=array_fill_keys(array_keys(booking_modes(true)),0);
     $labels=[];$series=[];$today=new DateTimeImmutable('today',cab_business_timezone());
     for ($n=$days-1;$n>=0;$n--) {
         $day=$today->modify('-'.$n.' days');
@@ -56,8 +56,8 @@ function dashboard_bookings(PDO $db,int $days): array
     $statusDist=[];$serviceDist=[];$i=0;
     foreach ($statuses as $key=>$label) {$statusDist[]=['label'=>$label,'value'=>$states[$key],'color'=>$colors[$i++]];}
     $i=0;
-    foreach (booking_modes() as $key=>$label) {
-        $serviceDist[]=['label'=>$label,'value'=>$services[$key],'pct'=>$count?round(100*$services[$key]/$count):0,'color'=>$colors[$i++]];
+    foreach (booking_modes(true) as $key=>$label) {
+        $serviceDist[]=['label'=>$label,'value'=>$services[$key],'pct'=>$count?round(100*$services[$key]/$count):0,'color'=>$colors[$i++ % count($colors)]];
     }
     return ['bookings'=>$count,'new'=>$states['new'],'pending_req'=>$states['new'],'confirmed'=>$states['confirmed'],'upcoming'=>$upcoming,
         'ongoing'=>$states['ongoing'],'completed'=>$states['completed'],'cancelled'=>$states['cancelled'],'status_dist'=>$statusDist,'service_dist'=>$serviceDist,
@@ -75,7 +75,7 @@ function dashboard_recent_bookings(PDO $db,string $bucket): array
        WHERE $where ORDER BY b.created_at DESC,b.id DESC LIMIT 5");
     $rows=[];
     foreach ($query as $r) {
-        $rows[]=['number'=>$r['reference'],'customer'=>$r['customer_name'],'service'=>booking_modes()[$r['service']],
+        $rows[]=['number'=>$r['reference'],'customer'=>$r['customer_name'],'service'=>booking_modes(true)[$r['service']],
             'pickup'=>$r['pickup_address'],'drop'=>$r['drop_address'] ?: 'As arranged','schedule'=>crm_local($r['starts_at']),
             'vehicle'=>$r['registration'] ?? 'Unassigned','driver'=>$r['driver'] ?? 'Unassigned','fare'=>$r['payable'],
             'status'=>$r['status']==='new'?'New Request':ucfirst($r['status']),'status_tone'=>'info','payment'=>'Pending','payment_tone'=>'neutral'];

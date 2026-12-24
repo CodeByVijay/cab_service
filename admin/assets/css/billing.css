@@ -1,0 +1,13 @@
+[data-billing-field][hidden], [data-billing-balance][hidden] { display: none; }
+.billing-document { overflow-wrap: anywhere; }
+.billing-document td, .billing-document th { padding: .45rem .6rem; vertical-align: top; }
+.billing-document table { width: 100%; border-collapse: collapse; }
+.billing-document .billing-items td, .billing-document .billing-items th { border-bottom: 1px solid #d9e2e1; }
+.billing-paper { max-width: 52rem; margin: 2rem auto; padding: 1rem; font: 1rem/1.5 system-ui, sans-serif; }
+@page { size: A4; margin: 13mm; }
+@media print {
+  .billing-print-actions { display: none; }
+  .billing-paper { margin: 0; padding: 0; max-width: none; }
+  .billing-items tr { break-inside: avoid; }
+  .billing-items thead { display: table-header-group; }
+}

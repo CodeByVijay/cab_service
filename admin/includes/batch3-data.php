@@ -60,7 +60,6 @@ $b3_activity_logs = [
     ['id' => 'ACT-301', 'user' => 'owner',     'action' => 'Login',  'module' => 'Authentication',     'record' => 'Session',     'desc' => 'Signed into admin operations console.',              'time' => '2026-12-23 02:15 PM', 'ip' => '127.0.0.1', 'result' => 'Success'],
     ['id' => 'ACT-300', 'user' => 'aarav.ops', 'action' => 'View',   'module' => 'Bookings',           'record' => 'VC-24108',    'desc' => 'Viewed new booking request details (demo).',         'time' => '2026-12-23 12:20 PM', 'ip' => '10.0.0.12', 'result' => 'Success'],
     ['id' => 'ACT-299', 'user' => 'nisha.crm', 'action' => 'Filter', 'module' => 'Customers & CRM',    'record' => 'ENQ-401',     'desc' => 'Reviewed Shirdi round-trip enquiry quote (demo).',   'time' => '2026-12-23 11:48 AM', 'ip' => '10.0.0.18', 'result' => 'Success'],
-    ['id' => 'ACT-298', 'user' => 'accounts',  'action' => 'Preview','module' => 'Payments & Billing', 'record' => 'INV-2026-1041','desc' => 'Opened print-friendly invoice preview (demo).',     'time' => '2026-12-23 10:30 AM', 'ip' => '10.0.0.21', 'result' => 'Success'],
 ];
 
 $b3_customer_pages = [

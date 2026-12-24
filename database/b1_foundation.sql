@@ -9,7 +9,7 @@ CREATE TABLE roles (
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     PRIMARY KEY (id),
     UNIQUE KEY uq_roles_code (code)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE permissions (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -17,7 +17,7 @@ CREATE TABLE permissions (
     description VARCHAR(255) NOT NULL,
     PRIMARY KEY (id),
     UNIQUE KEY uq_permissions_code (code)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE admin_users (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -38,7 +38,7 @@ CREATE TABLE admin_users (
     KEY ix_admin_role_status (role_id, status),
     CONSTRAINT ck_admin_owner_active CHECK (owner_slot IS NULL OR (owner_slot = 1 AND status = 'active')),
     CONSTRAINT fk_admin_role FOREIGN KEY (role_id) REFERENCES roles (id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE role_permissions (
     role_id BIGINT UNSIGNED NOT NULL,
@@ -47,7 +47,7 @@ CREATE TABLE role_permissions (
     KEY ix_role_permissions_permission (permission_id, role_id),
     CONSTRAINT fk_role_permissions_role FOREIGN KEY (role_id) REFERENCES roles (id) ON DELETE CASCADE,
     CONSTRAINT fk_role_permissions_permission FOREIGN KEY (permission_id) REFERENCES permissions (id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE password_resets (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -61,7 +61,7 @@ CREATE TABLE password_resets (
     KEY ix_reset_admin (admin_user_id, used_at, expires_at),
     KEY ix_reset_expires (expires_at),
     CONSTRAINT fk_reset_admin FOREIGN KEY (admin_user_id) REFERENCES admin_users (id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE rate_limits (
     action VARCHAR(40) COLLATE utf8mb4_bin NOT NULL,
@@ -71,7 +71,7 @@ CREATE TABLE rate_limits (
     attempts INT UNSIGNED NOT NULL DEFAULT 0,
     PRIMARY KEY (action, bucket_hash, window_start),
     KEY ix_rate_limits_expires (expires_at)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE activity_logs (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -85,7 +85,7 @@ CREATE TABLE activity_logs (
     KEY ix_activity_actor (actor_id, created_at),
     KEY ix_activity_action (action, created_at),
     CONSTRAINT fk_activity_actor FOREIGN KEY (actor_id) REFERENCES admin_users (id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 DELIMITER $$
 CREATE TRIGGER admin_users_protect_owner_update

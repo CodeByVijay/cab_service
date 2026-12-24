@@ -54,6 +54,40 @@ function pricing_validate_config(PDO $db, string $key, array $input, array $prev
     $values = pricing_validate_fields(pricing_catalog($key)['fields'], $input);
     if (isset(pricing_modes()[$key])) {
         $values['service'] = $key;
+        $values['package_code'] = $values['package_code']===null ? null : strtolower($values['package_code']);
+        if ($values['package_code']!==null && !preg_match('/\A[a-z0-9][a-z0-9-]{0,39}\z/',$values['package_code'])) {
+            throw new DomainException('Use letters, digits and hyphens for the package code.');
+        }
+        $values['package_style'] = $values['package_style'] ?? 'custom';
+        $values['season'] = $values['season'] ?? 'standard';
+        $values['distance_basis'] = $values['distance_basis'] ?? 'pickup-drop';
+        $days = $values['weekday_mask'];
+        $values['weekday_mask'] = 127;
+        if ($days!==null) {
+            if (!preg_match('/\A[1-7](?:,[1-7]){0,6}\z/',$days)) {
+                throw new DomainException('Use comma-separated weekday numbers from 1 to 7.');
+            }
+            $values['weekday_mask'] = 0;
+            foreach (explode(',',$days) as $day) {$values['weekday_mask'] |= 1 << ((int)$day-1);}
+        } elseif ($values['season']==='weekend') {
+            throw new DomainException('Select the applicable weekday numbers for this period.');
+        }
+        if (in_array($values['season'],['seasonal','festival'],true) && $values['ends_on']===null) {
+            throw new DomainException('Set an end date for a seasonal or festival fare.');
+        }
+        $values['free_wait_minutes'] = $values['free_wait_minutes'] ?? 0;
+        if ($values['distance_basis']==='garage') {
+            if (!isset($values['garage_out_km'],$values['garage_return_km']) || !empty($values['empty_return_km'])) {
+                throw new DomainException('Supply both garage legs. Configure empty return on a pickup-to-drop fare.');
+            }
+        } else {
+            $values['garage_out_km'] = $values['garage_return_km'] = null;
+        }
+        if (($values['distance_basis']==='garage' || !empty($values['empty_return_km'])) &&
+            $key!=='hourly' && $values['method']==='fixed' && $values['extra_km_rate']===null) {
+            throw new DomainException('Set an extra kilometre rate for a fixed fare that bills garage or empty return kilometres.');
+        }
+
         if (in_array($key, ['one-way','round-trip'], true) && $values['pickup_id'] === $values['drop_id']) {
             throw new DomainException('Select different pickup and destination locations.');
         }

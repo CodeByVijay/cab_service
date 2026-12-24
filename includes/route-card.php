@@ -1,8 +1,6 @@
 <?php
 $route_query = http_build_query(['service' => 'one_way', 'from' => $route['from'], 'to' => $route['to']]);
-$route_booking_url = !empty($route_prefill)
-    ? page_url('index.php?' . $route_query . '#booking-widget')
-    : page_url('search-results.php?' . $route_query . '&pickup_date=' . urlencode(date('Y-m-d', strtotime('+1 day'))));
+$route_booking_url = page_url('index.php?' . $route_query . '#booking-widget');
 
 $route_path_id = 'route-path-' . preg_replace('/[^a-z0-9_-]/i', '-', $route['slug']);
 $route_path_d  = $route['illustration'] ?? 'M50 109C88 109 91 34 154 40S224 113 330 35';
@@ -41,7 +39,7 @@ if (preg_match('/(-?\d+(?:\.\d+)?)[ ,](-?\d+(?:\.\d+)?)\s*$/', $route_path_d, $e
         </g>
       </svg>
     <?php endif; ?>
-    <span class="route-fare">From <?php echo e(format_price($route['starting'])); ?></span>
+    <span class="route-fare"><?php echo $route['starting']===null ? 'Check fare' : e('From '.format_price($route['starting'])); ?></span>
   </div>
   <div class="route-content">
     <h3 class="route-cities">

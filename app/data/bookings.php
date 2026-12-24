@@ -54,9 +54,15 @@ function booking_history_add(PDO $db,int $id,?int $actor,?string $before,string 
 
 function booking_snapshot(PDO $db,int $id,array $quote,array $estimate,?int $actor,string $kind,?string $reason=null): void
 {
-    $fareId=(int)$estimate['rule']['id'];
-    $rate=pricing_master($db,'fare_rules',$fareId);
-    $rate=array_intersect_key($rate,array_flip(['extra_km_rate','extra_hour_rate','waiting_hour_rate','km_rate','included_km','included_minutes','method']));
+    if (!empty($estimate['financial_terms']['advance']['required'])) {
+        $hours=$estimate['financial_terms']['advance']['window_hours'];
+        $pickup=cab_business_datetime($quote['pickup_at'],cab_business_timezone())->getTimestamp();
+        $estimate['financial_terms']['advance']['deadline']=gmdate('Y-m-d H:i:s',
+            $hours ? min($pickup,time()+3600*$hours) : $pickup);
+    }
+    $fareId=isset($estimate['rule']['id']) ? (int)$estimate['rule']['id'] : null;
+    $rate=$estimate['agreed_rates'] ?? (pricing_master($db,'fare_rules',$fareId) ?? []);
+    $rate=array_intersect_key($rate,array_flip(['extra_km_rate','extra_hour_rate','waiting_hour_rate','km_rate','included_km','included_minutes','method','free_wait_minutes','distance_basis','empty_return_km','daily_allowance','overnight_rate','min_km','min_daily_km']));
     $db->prepare('INSERT INTO booking_fare_snapshots(booking_id,fare_rule_id,discount_id,approved_by,kind,reason,currency,payable,breakdown,quote_input,agreed_rates)
                   VALUES(?,?,?,?,?,?,?,?,?,?,?)')->execute([
         $id,$fareId,$estimate['discount']['id'] ?? null,$actor,$kind,$reason,$estimate['currency'],$estimate['payable'],
@@ -100,31 +106,35 @@ function booking_redeem(PDO $db,int $booking,?int $discount,string $pickupDate):
     }
 }
 
-function booking_create(PDO $db,array $quote,array $contact,string $request,string $accepted,string $currency,?int $actor,?int $enquiry,?int $customer): array
+function booking_create(PDO $db,array $quote,array $contact,string $request,string $accepted,string $currency,?int $actor,?int $enquiry,?int $customer,?array $agreed=null): array
 {
     if (!preg_match('/\A[0-9a-f]{48}\z/',$request)) {throw new DomainException('Invalid booking request.');}
     $requestHash=hash('sha256',$request,true);
-    $db->beginTransaction();
+    $ownsTransaction=!$db->inTransaction();
+    if ($ownsTransaction) {$db->beginTransaction();}
     try {
         $previous=$db->prepare('SELECT id FROM bookings WHERE request_key=?');
         $previous->execute([$requestHash]);
         if ($previous->fetch()) {
             throw new DomainException('This request has already been received. Use your confirmation or contact support.');
         }
-        if ($actor===null) {
+        if ($actor===null && $agreed===null) {
             $quote=booking_quote_input($db,$quote,false);
             booking_public_scope($quote,booking_options($db));
         }
         $trip=pricing_context($db,$quote,cab_business_timezone());
         if ($trip['start']->getTimestamp() <= time()) {throw new DomainException('Select a future pickup time.');}
-        $category=pricing_active_master($db,'vehicle_categories',$trip['category_id']);
-        if ($actor===null && !(int)$category['visible']) {throw new DomainException('This category is no longer published.');}
-        if ($contact['passengers']>(int)$category['seats'] || $contact['luggage']>(int)$category['luggage']) {
+        $category=$trip['service']==='driver-only' && $agreed!==null ? null : pricing_active_master($db,'vehicle_categories',$trip['category_id']);
+        if ($actor===null && $category && !(int)$category['visible']) {throw new DomainException('This category is no longer published.');}
+        if ($category && ($contact['passengers']>(int)$category['seats'] || $contact['luggage']>(int)$category['luggage'])) {
             throw new DomainException('The selected category does not have enough passenger or luggage capacity.');
         }
-        $estimate=booking_estimate($db,$quote,$currency);
+        $estimate=$agreed ?? booking_estimate($db,$quote,$currency);
+        if ($agreed===null) {
+            $estimate['financial_terms']=booking_policy_preview($db,$quote,$estimate,$actor===null ? null : $customer);
+        }
         if (!hash_equals(booking_fare_fingerprint($estimate),$accepted)) {
-            $db->rollBack();
+            if ($ownsTransaction) {$db->rollBack();}
             return ['changed'=>true,'estimate'=>$estimate];
         }
         if ($enquiry!==null) {
@@ -154,10 +164,13 @@ function booking_create(PDO $db,array $quote,array $contact,string $request,stri
             $quotedEnd,$contact['name'],$contact['mobile'],$contact['email'],
             $contact['pickup_address'],$contact['drop_address'],$contact['passengers'],$contact['luggage'],$contact['flight'],$contact['requirements']]);
         $id=(int)$db->lastInsertId();
+        if (isset($agreed['quotation']['group_code'])) {
+            $db->prepare('UPDATE bookings SET group_code=? WHERE id=?')->execute([$agreed['quotation']['group_code'],$id]);
+        }
         if (isset($estimate['discount']['id'])) {
             booking_redeem($db,$id,(int)$estimate['discount']['id'],$estimate['pickup_date']);
         }
-        booking_snapshot($db,$id,$quote,$estimate,$actor,'original');
+        booking_snapshot($db,$id,$quote,$estimate,$actor,$agreed===null ? 'original' : 'quotation');
         booking_history_add($db,$id,$actor,null,'new');
         if ($enquiry!==null) {
             $db->prepare("UPDATE enquiries SET status='converted' WHERE id=?")->execute([$enquiry]);
@@ -165,10 +178,10 @@ function booking_create(PDO $db,array $quote,array $contact,string $request,stri
             cab_record_activity($db,$actor,'crm.enquiries-leads.convert','success');
         }
         cab_record_activity($db,$actor,'bookings.create-booking.create','success');
-        $db->commit();
+        if ($ownsTransaction) {$db->commit();}
         return ['id'=>$id,'reference'=>$reference,'tracking'=>$tracking];
     } catch (Throwable $failure) {
-        if ($db->inTransaction()) {$db->rollBack();}
+        if ($ownsTransaction && $db->inTransaction()) {$db->rollBack();}
         throw $failure;
     }
 }
@@ -192,20 +205,33 @@ function booking_snapshot_latest(PDO $db,int $id): array
 function booking_tracking(PDO $db,string $reference,string $token): ?array
 {
     if (!preg_match('/\AVC-[A-F0-9]{24}\z/',$reference) || !preg_match('/\A[0-9a-f]{48}\z/',$token)) {return null;}
-    $q=$db->prepare("SELECT b.reference,b.service,b.starts_at,b.status,b.pickup_address,b.drop_address,c.name AS category,
+    return booking_tracking_record($db,$reference,$token);
+}
+
+function booking_tracking_record(PDO $db,string $reference,?string $token,?int $authorizedId=null): ?array
+{
+    if ($authorizedId===null && $token===null) {return null;}
+    $filter=$authorizedId!==null ? 'b.id=?' : 'b.reference=?';
+    $q=$db->prepare("SELECT b.id,b.reference,b.service,b.starts_at,b.status,b.pickup_address,b.drop_address,c.name AS category,
               p.name AS pickup_label,d.name AS drop_label,l.name AS city_label,a.name AS airport_name,t.name AS terminal_name,
-              v.name AS vehicle_name, v.registration, dr.name AS driver_name,s.payable,s.currency,b.tracking_hash
-       FROM bookings b JOIN vehicle_categories c ON c.id=b.category_id
+              x.starts_at AS dispatch_at,v.name AS vehicle_name, v.registration, dr.name AS driver_name,s.payable,s.currency,s.breakdown,b.tracking_hash
+       FROM bookings b LEFT JOIN vehicle_categories c ON c.id=b.category_id
        LEFT JOIN locations p ON p.id=b.pickup_id LEFT JOIN locations d ON d.id=b.drop_id LEFT JOIN locations l ON l.id=b.location_id
        LEFT JOIN airports a ON a.id=b.airport_id LEFT JOIN airport_terminals t ON t.id=b.terminal_id
        LEFT JOIN trip_assignments x ON x.booking_id=b.id AND x.active_slot=1
        LEFT JOIN vehicles v ON v.id=x.vehicle_id LEFT JOIN drivers dr ON dr.id=x.driver_id
        JOIN booking_fare_snapshots s ON s.id=(SELECT MAX(z.id) FROM booking_fare_snapshots z WHERE z.booking_id=b.id)
-       WHERE b.reference=?");
-    $q->execute([$reference]);
+       WHERE ".$filter);
+    $q->execute([$authorizedId ?? $reference]);
     $row=$q->fetch();
-    if (!$row || !hash_equals($row['tracking_hash'],hash('sha256',$token,true))) {return null;}
-    unset($row['tracking_hash']);
+    if (!$row || ($authorizedId===null && !hash_equals($row['tracking_hash'],hash('sha256',$token,true)))) {return null;}
+    $estimate=json_decode($row['breakdown'],true,512,JSON_THROW_ON_ERROR);
+    $row['stops']=$estimate['quotation']['stops'] ?? [];
+    $row['advance']=isset($estimate['financial_terms']['advance'])
+        ? pricing_money($estimate['financial_terms']['advance']['required']) : ($estimate['quotation']['advance'] ?? null);
+    $row['advance_deadline']=$estimate['financial_terms']['advance']['deadline'] ?? null;
+    $row['special']=$estimate['quotation']['special']['label'] ?? null;
+    unset($row['tracking_hash'],$row['breakdown']);
     return $row;
 }
 
@@ -230,6 +256,7 @@ function booking_category_has_photo(PDO $db,int $category): bool
 function booking_admin_options(PDO $db): array
 {
     $options=booking_options($db,false);
+    $options['fare_choices']=$db->query("SELECT id,name,category_id,service FROM fare_rules WHERE status='active' AND service<>'hourly' ORDER BY name,id")->fetchAll();
     $options['customers']=$db->query("SELECT id,name,mobile,email FROM customers WHERE status='active' ORDER BY name,id")->fetchAll();
     return $options;
 }
@@ -275,7 +302,7 @@ function booking_list(PDO $db,string $view,array $filters,int $page,int $size,st
     $dir=$direction==='asc'?'ASC':'DESC';
     $q=$db->prepare("SELECT b.id,b.reference,b.service,b.status,b.starts_at,b.customer_name,b.customer_mobile,c.name AS category,
         s.payable,s.currency,x.id AS assignment_id,v.registration,d.name AS driver
-        FROM bookings b JOIN vehicle_categories c ON c.id=b.category_id
+        FROM bookings b LEFT JOIN vehicle_categories c ON c.id=b.category_id
         LEFT JOIN booking_fare_snapshots s ON s.id=(SELECT MAX(z.id) FROM booking_fare_snapshots z WHERE z.booking_id=b.id)
         LEFT JOIN trip_assignments x ON x.booking_id=b.id AND x.active_slot=1
         LEFT JOIN vehicles v ON v.id=x.vehicle_id LEFT JOIN drivers d ON d.id=x.driver_id
@@ -303,4 +330,54 @@ function booking_rows_for_customer(PDO $db,int $customer): array
     $q=$db->prepare('SELECT id,reference,service,status,starts_at FROM bookings WHERE customer_id=? ORDER BY id DESC LIMIT 10');
     $q->execute([$customer]);
     return $q->fetchAll();
+}
+
+function booking_accept_revision(PDO $db,array $booking,array $quote,array $contact,array $estimate,int $actor): array
+{
+    $id=(int)$booking['id'];
+    if (!$db->inTransaction() || !in_array($booking['status'],['new','confirmed'],true)) {
+        throw new DomainException('This booking can no longer be revised.');
+    }
+    $request=json_decode($booking['cancellation_request'] ?? 'null',true,512,JSON_THROW_ON_ERROR);
+    if (($request['status'] ?? '')==='pending') {
+        throw new DomainException('Resolve the requested cancellation before revising this booking.');
+    }
+    $query=$db->prepare('SELECT id FROM trip_assignments WHERE booking_id=? AND active_slot=1 FOR UPDATE');
+    $query->execute([$id]);
+    if ($query->fetchColumn()) {
+        throw new DomainException('Release the existing assignment before accepting a changed trip.');
+    }
+    $trip=pricing_context($db,$quote,cab_business_timezone());
+    if ($trip['start']->getTimestamp()<=time()) {
+        throw new DomainException('The revised pickup time must be in the future.');
+    }
+    $category=$trip['service']==='driver-only' ? null : pricing_active_master($db,'vehicle_categories',$trip['category_id']);
+    if ($category && ($contact['passengers']>(int)$category['seats'] || $contact['luggage']>(int)$category['luggage'])) {
+        throw new DomainException('The selected category no longer meets passenger or luggage requirements.');
+    }
+    $snapshot=booking_snapshot_latest($db,$id);
+    if ($snapshot['currency']!==$estimate['currency']) {
+        throw new DomainException('A booking revision must use the original booking currency.');
+    }
+    $utc=new DateTimeZone('UTC');
+    $start=$trip['start']->setTimezone($utc)->format('Y-m-d H:i:s');
+    $return=$trip['end'] ? $trip['end']->setTimezone($utc)->format('Y-m-d H:i:s') : null;
+    $end=$return ?? ($trip['minutes']===null ? null : gmdate('Y-m-d H:i:s',$trip['start']->getTimestamp()+60*$trip['minutes']));
+    booking_redeem($db,$id,$estimate['discount']['id'] ?? null,$estimate['pickup_date']);
+    booking_snapshot($db,$id,$quote,$estimate,$actor,'quotation','Customer accepted revised trip terms.');
+    $query=$db->prepare("UPDATE bookings SET status='new',service=?,category_id=?,pickup_id=?,drop_id=?,location_id=?,
+        area_id=?,airport_id=?,terminal_id=?,package_id=?,direction=?,starts_at=?,return_at=?,quoted_end_at=?,
+        pickup_address=?,drop_address=?,passengers=?,luggage=?,flight=?,requirements=?,terms_accepted_at=UTC_TIMESTAMP() WHERE id=?");
+    $query->execute([$trip['service'],$trip['category_id'],$trip['pickup_id'],$trip['drop_id'],$trip['location_id'],$trip['area_id'],
+        $trip['airport_id'],$trip['terminal_id'],$trip['package_id'],$trip['direction'] ?: null,$start,$return,$end,
+        $contact['pickup_address'],$contact['drop_address'],$contact['passengers'],$contact['luggage'],$contact['flight'],$contact['requirements'],$id]);
+    booking_history_add($db,$id,$actor,$booking['status'],'new','Customer accepted revised trip terms.');
+    return ['id'=>$id,'reference'=>$booking['reference']];
+}
+
+function booking_group_rows(PDO $db,string $group): array
+{
+    $query=$db->prepare('SELECT id,reference,status,starts_at FROM bookings WHERE group_code=? ORDER BY starts_at,id');
+    $query->execute([$group]);
+    return $query->fetchAll();
 }

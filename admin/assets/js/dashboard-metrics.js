@@ -9,5 +9,15 @@
     $('#crm-converted-pending').text(range.converted + ' / ' + range.pending_enquiries);
     $('#live-completed').text(range.completed);
     $('#live-cancelled').text(range.cancelled);
+    if (range.finance) {
+      ['net', 'collected', 'refunds', 'invoices', 'pending', 'methods', 'agreed', 'advance-due', 'advance-received',
+        'advance-remaining', 'verification', 'final-due', 'retained'].forEach(function (key) {
+        $('#finance-' + key).text(range.finance[key] || '—');
+      });
+      var list = $('#finance-trend').empty();
+      $.each(range.finance.trend, function (date, values) {
+        $('<li>').text(date + ' · ' + values.join(' · ')).appendTo(list);
+      });
+    }
   });
 })(jQuery);

@@ -61,7 +61,8 @@ function pricing_catalog(string $key): array
                 'amount' => $amount('Amount or percentage', true),
                 'minimum_fare' => $amount('Minimum eligible subtotal'),
                 'maximum_discount' => $amount('Maximum discount'),
-                'usage_limit' => ['Usage limit (enforced when booking is integrated)', 'int', false, [1, 1000000000]],
+                'usage_limit' => ['Booking usage limit', 'int', false, [1, 1000000000]],
+                'customer_id' => ['Specific customer (staff quotes)', 'ref', false, ['customers','name']],
             ] + $scope + $period,
             'columns' => ['name', 'coupon', 'kind', 'amount', 'minimum_fare', 'maximum_discount', 'service', 'starts_on', 'ends_on', 'status'],
             'filters' => ['kind', 'service', 'status'],
@@ -106,6 +107,18 @@ function pricing_catalog(string $key): array
     } elseif ($key === 'in-city') {
         $fields['waiting_hour_rate'] = $amount('Waiting rate per hour');
     }
+    $fields += [
+        'package_code'=>['Package code (blank uses standard fare)', 'text', false, 40],
+        'package_style'=>['Package presentation','select',false,['custom'=>'Custom inclusions','inclusive'=>'All inclusive','cab-only'=>'Cab only'],'custom'],
+        'season'=>['Pricing period','select',false,['standard'=>'Standard','weekend'=>'Weekend / selected weekdays','seasonal'=>'Seasonal','festival'=>'Festival'],'standard'],
+        'weekday_mask'=>['Days of week (1 Mon to 7 Sun, comma separated)','text',false,13],
+        'free_wait_minutes'=>['Free waiting minutes','int',false,[1,525600]],
+        'waiting_hour_rate'=>$amount('Waiting rate per hour'),
+        'distance_basis'=>['Distance basis','select',false,['pickup-drop'=>'Pickup to drop','garage'=>'Garage to garage'],'pickup-drop'],
+        'garage_out_km'=>$km('Garage to pickup (km)'),
+        'garage_return_km'=>$km('Drop to garage (km)'),
+    ];
+    if ($key==='one-way') {$fields['empty_return_km']=$km('Chargeable empty return (km)');}
     $columns = ['name', 'category_id'];
     foreach ($fields as $field => $definition) {
         if ($definition[1] === 'ref' && $field !== 'category_id') {

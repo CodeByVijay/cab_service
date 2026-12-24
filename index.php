@@ -6,13 +6,20 @@ $active_nav       = 'home';
 $is_homepage      = true;
 include __DIR__ . '/includes/header.php';
 
-$service_summaries = [
-    'one_way'       => 'Single-direction intercity drops with clear sample fares.',
-    'round_trip'    => 'Keep one dedicated cab for multi-day return journeys.',
-    'local_cab'     => 'Point-to-point AC city rides for offices and stations.',
-    'hourly_rental' => 'Flexible 4h, 8h, and 12h packages for multiple stops.',
-    'airport'       => 'Terminal pickups and drop-offs with luggage-ready cabs.',
-];
+$sections = $websiteContent['section'] ?? [];
+$sectionHtml = [];
+$hero = [];
+$now = gmdate('Y-m-d H:i:s');
+foreach ($websiteContent['hero'] ?? [] as $banner) {
+    if ((!empty($banner['starts']) && $banner['starts']>$now) || (!empty($banner['ends']) && $banner['ends']<=$now)) {continue;}
+    $hero = $banner;
+    break;
+}
+$heroDesktop = website_image($websiteDb,$hero['image_id'] ?? null,$site['hero_image']);
+$heroMobile = website_image($websiteDb,$hero['mobile_id'] ?? null,$heroDesktop===$site['hero_image'] ? $site['hero_image_small'] : $heroDesktop);
+$destinations = website_destinations($websiteDb);
+$why_choose_us = $websiteContent['benefit'] ?? [];
+$testimonials = $websiteContent['review'] ?? [];
 ?>
 
 <!-- 1–3. Cinematic 2.5D Automotive Hero + Integrated Booking Console -->
@@ -27,15 +34,15 @@ $service_summaries = [
     <div class="hero-copy">
       <p class="hero-eyebrow hero-animate">
         <span class="pulse-dot" aria-hidden="true"></span>
-        <span>Local · Airport · Outstation Cabs</span>
+        <span><?php echo e($hero['kicker'] ?? $site['tagline']); ?></span>
       </p>
       <h1 id="hero-title" class="hero-animate">
-        Crafted for the road.<br>
-        <span class="hero-highlight">Built for every trip.</span>
+        <?php echo e($hero['title'] ?? $site['business_name']); ?>
+        <?php if (!empty($hero['highlight'])): ?><br><span class="hero-highlight"><?php echo e($hero['highlight']); ?></span><?php endif; ?>
       </h1>
       <p class="hero-intro hero-animate">
-        <span class="desktop-copy">Compare sedans, SUVs, luxury cars, and group vans with clear illustrative fares across India. Check estimates and book in three straightforward steps.</span>
-        <span class="mobile-copy">Compare cabs, check sample fares, and book your ride in seconds.</span>
+        <span class="desktop-copy"><?php echo e($hero['description'] ?? 'Check availability and request a cab.'); ?></span>
+        <span class="mobile-copy"><?php echo e(($hero['mobile_description'] ?? '') ?: ($hero['description'] ?? 'Check availability and request a cab.')); ?></span>
       </p>
       <div class="hero-meta-row hero-animate">
         <a href="tel:<?php echo e($site['phone_raw']); ?>" class="hero-support">
@@ -47,22 +54,21 @@ $service_summaries = [
           <span>WhatsApp Inquiry</span>
         </a>
       </div>
-      <div class="hero-pills hero-animate" aria-label="Service highlights">
-        <span class="hero-pill"><i data-lucide="check-circle-2" aria-hidden="true"></i> Upfront sample fares</span>
-        <span class="hero-pill"><i data-lucide="check-circle-2" aria-hidden="true"></i> All-AC fleet options</span>
-        <span class="hero-pill"><i data-lucide="check-circle-2" aria-hidden="true"></i> Direct phone &amp; WhatsApp support</span>
-      </div>
+      <?php if (!empty($hero['badges'])): ?><div class="hero-pills hero-animate" aria-label="Service highlights">
+        <?php foreach (preg_split('/\R/u',$hero['badges'],-1,PREG_SPLIT_NO_EMPTY) as $badge): ?>
+          <span class="hero-pill"><i data-lucide="check-circle-2" aria-hidden="true"></i> <?php echo e($badge); ?></span>
+        <?php endforeach; ?>
+      </div><?php endif; ?>
+      <?php if (!empty($hero['cta'])): ?><a class="text-action hero-animate" href="<?php echo e(website_link($hero['url'] ?? '','#booking-widget')); ?>"><?php echo e($hero['cta']); ?></a><?php endif; ?>
     </div>
 
     <!-- Genuine 2.5D Layered Automotive Stage -->
     <div class="hero-stage" data-motion-zone aria-hidden="true">
-      <img src="<?php echo e(asset_url($site['hero_image'])); ?>"
-           <?php if (!empty($site['hero_image_small'])): ?>
-           srcset="<?php echo e(asset_url($site['hero_image_small'])); ?> 720w, <?php echo e(asset_url($site['hero_image'])); ?> 1344w"
-           sizes="(max-width: 1024px) 100vw, 55vw"
-           <?php endif; ?>
-           width="1344" height="756" alt="" class="hero-bg-image" fetchpriority="high">
-      <?php if ($site['hero_image'] === 'assets/images/banners/hero-bg.webp'): ?>
+      <picture>
+        <?php if (!empty($heroMobile)): ?><source media="(max-width: 767px)" srcset="<?php echo e(asset_url($heroMobile)); ?>"><?php endif; ?>
+        <img src="<?php echo e(asset_url($heroDesktop)); ?>" width="1344" height="756" alt="" class="hero-bg-image" fetchpriority="high">
+      </picture>
+      <?php if ($heroDesktop === 'assets/images/banners/hero-bg.webp'): ?>
       <template id="hero-motion-template">
         <svg class="hero-motion" viewBox="0 100 1344 656" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
           <defs>
@@ -138,7 +144,7 @@ $service_summaries = [
       <div class="hero-stage-overlay"></div>
       <div class="hero-stage-badge">
         <i data-lucide="sparkles" aria-hidden="true"></i>
-        <span>Intercity &amp; Airport Fleet</span>
+        <span><?php echo e($hero['kicker'] ?? $site['business_name']); ?></span>
       </div>
     </div>
 
@@ -148,61 +154,56 @@ $service_summaries = [
   </div>
 </section>
 
-<!-- 4. Trust & Reassurance Highlights -->
-<section class="reassurance-strip" aria-label="Booking assurances">
+<?php if (isset($sections['reassurance'])): $section=$sections['reassurance']; ob_start(); ?>
+<section class="reassurance-strip" aria-label="<?php echo e($section['title']); ?>">
   <div class="site-shell">
     <ul class="reassurance-grid">
-      <li class="reassurance-item">
-        <span class="reassurance-icon"><i data-lucide="receipt" aria-hidden="true"></i></span>
-        <span><strong>Clear Fare Details</strong><small>Inclusions &amp; exclusions listed</small></span>
-      </li>
-      <li class="reassurance-item">
-        <span class="reassurance-icon"><i data-lucide="snowflake" aria-hidden="true"></i></span>
-        <span><strong>AC Vehicles</strong><small>City &amp; highway ready</small></span>
-      </li>
-      <li class="reassurance-item">
-        <span class="reassurance-icon"><i data-lucide="headphones" aria-hidden="true"></i></span>
-        <span><strong>Direct Support</strong><small>Call or WhatsApp anytime</small></span>
-      </li>
-      <li class="reassurance-item">
-        <span class="reassurance-icon"><i data-lucide="zap" aria-hidden="true"></i></span>
-        <span><strong>No Sign-Up Needed</strong><small>Fast 3-step booking flow</small></span>
-      </li>
+      <?php foreach (preg_split('/\R/u',$section['items'] ?? '',-1,PREG_SPLIT_NO_EMPTY) as $entry):
+          [$title,$description,$icon]=array_pad(array_map('trim',explode('|',$entry)),3,''); ?>
+        <li class="reassurance-item">
+          <span class="reassurance-icon"><i data-lucide="<?php echo e($icon ?: 'info'); ?>" aria-hidden="true"></i></span>
+          <span><strong><?php echo e($title); ?></strong><small><?php echo e($description); ?></small></span>
+        </li>
+      <?php endforeach; ?>
     </ul>
   </div>
 </section>
 
-<!-- 5. Popular City-to-City Routes -->
+<?php $sectionHtml['reassurance']=ob_get_clean(); endif; ?>
+<?php if (isset($sections['routes']) && $popular_routes): $section=$sections['routes']; ob_start(); ?>
 <section class="home-section" aria-labelledby="routes-title">
   <div class="site-shell">
     <div class="section-heading">
       <div>
-        <p class="section-kicker">Outstation travel</p>
-        <h2 id="routes-title">Popular city-to-city routes</h2>
-        <p>Tap any route to prefill your pickup and destination cities immediately.</p>
+        <p class="section-kicker"><?php echo e($section['kicker'] ?? ''); ?></p>
+        <h2 id="routes-title"><?php echo e($section['title']); ?></h2>
+        <?php if (!empty($section['image_id'])): ?><img class="cms-section-image" src="<?php echo e(asset_url(website_image($websiteDb,$section['image_id']))); ?>" alt="" loading="lazy"><?php endif; ?>
+        <?php if (!empty($section['description'])): ?><p><?php echo e($section['description']); ?></p><?php endif; ?>
       </div>
-      <a class="text-action" href="<?php echo e(page_url('routes.php')); ?>">All routes <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
+      <a class="text-action" href="<?php echo e(website_link($section['url'] ?? '','routes.php')); ?>"><?php echo e(($section['cta'] ?? '') ?: 'All routes'); ?> <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
     </div>
     <div class="route-grid">
       <?php $route_prefill = true; foreach ($popular_routes as $route): ?>
         <?php include __DIR__ . '/includes/route-card.php'; ?>
       <?php endforeach; ?>
     </div>
-    <p class="section-note">Starting fares are illustrative INR demonstration rates. Distances and travel times are approximate; tolls, parking, and state taxes are listed separately.</p>
+
   </div>
 </section>
 
-<!-- 6. Vehicle Fleet & Categories -->
+<?php $sectionHtml['routes']=ob_get_clean(); endif; ?>
+<?php if (isset($sections['fleet']) && $vehicles): $section=$sections['fleet']; ob_start(); ?>
 <section class="home-section home-section-alt" aria-labelledby="fleet-title">
   <div class="site-shell">
     <div class="section-heading">
       <div>
-        <p class="section-kicker">The fleet</p>
-        <h2 id="fleet-title">Find the right cab for your group</h2>
-        <p>Compare seating capacity, luggage space, and illustrative starting fares.</p>
+        <p class="section-kicker"><?php echo e($section['kicker'] ?? ''); ?></p>
+        <h2 id="fleet-title"><?php echo e($section['title']); ?></h2>
+        <?php if (!empty($section['image_id'])): ?><img class="cms-section-image" src="<?php echo e(asset_url(website_image($websiteDb,$section['image_id']))); ?>" alt="" loading="lazy"><?php endif; ?>
+        <?php if (!empty($section['description'])): ?><p><?php echo e($section['description']); ?></p><?php endif; ?>
       </div>
       <div class="fleet-header-actions">
-        <a class="text-action" href="<?php echo e(page_url('fleet.php')); ?>">View all vehicles <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
+        <a class="text-action" href="<?php echo e(website_link($section['url'] ?? '','fleet.php')); ?>"><?php echo e(($section['cta'] ?? '') ?: 'View all vehicles'); ?> <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
         <div class="fleet-controls">
           <button type="button" class="fleet-prev" aria-label="Previous vehicle"><i data-lucide="arrow-left" aria-hidden="true"></i></button>
           <button type="button" class="fleet-next" aria-label="Next vehicle"><i data-lucide="arrow-right" aria-hidden="true"></i></button>
@@ -222,16 +223,18 @@ $service_summaries = [
   </div>
 </section>
 
-<!-- 7. Cab Services -->
+<?php $sectionHtml['fleet']=ob_get_clean(); endif; ?>
+<?php if (isset($sections['services'])): $section=$sections['services']; ob_start(); ?>
 <section class="home-section" aria-labelledby="services-title">
   <div class="site-shell">
     <div class="section-heading">
       <div>
-        <p class="section-kicker">Our services</p>
-        <h2 id="services-title">A cab for every kind of trip</h2>
-        <p>Choose the trip format that fits your schedule, stops, and budget.</p>
+        <p class="section-kicker"><?php echo e($section['kicker'] ?? ''); ?></p>
+        <h2 id="services-title"><?php echo e($section['title']); ?></h2>
+        <?php if (!empty($section['image_id'])): ?><img class="cms-section-image" src="<?php echo e(asset_url(website_image($websiteDb,$section['image_id']))); ?>" alt="" loading="lazy"><?php endif; ?>
+        <?php if (!empty($section['description'])): ?><p><?php echo e($section['description']); ?></p><?php endif; ?>
       </div>
-      <a class="text-action" href="<?php echo e(page_url('services.php')); ?>">All services <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
+      <a class="text-action" href="<?php echo e(website_link($section['url'] ?? '','services.php')); ?>"><?php echo e(($section['cta'] ?? '') ?: 'All services'); ?> <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
     </div>
     <div class="service-grid">
       <?php foreach ($services as $srv): ?>
@@ -239,9 +242,9 @@ $service_summaries = [
         <article class="service-card scroll-reveal" data-service="<?php echo e($srv['key']); ?>">
           <div class="service-icon-wrap"><i data-lucide="<?php echo e($srv['icon']); ?>" aria-hidden="true"></i></div>
           <h3><?php echo e($srv['title']); ?></h3>
-          <p><span class="desktop-copy"><?php echo e($srv['short_desc']); ?></span><span class="mobile-copy"><?php echo e($service_summaries[$srv['key']] ?? $srv['short_desc']); ?></span></p>
+          <p><span class="desktop-copy"><?php echo e($srv['short_desc']); ?></span><span class="mobile-copy"><?php echo e($srv['short_desc']); ?></span></p>
           <div class="service-actions">
-            <a class="text-action" href="<?php echo e(page_url('index.php?service=' . urlencode($srv['key']) . '#booking-widget')); ?>" data-select-service="<?php echo e($srv['key']); ?>">Book <i data-lucide="arrow-right" aria-hidden="true"></i></a>
+            <a class="text-action" href="<?php echo e(page_url('index.php?service=' . urlencode($srv['key']) . '#booking-widget')); ?>" data-select-service="<?php echo e($srv['key']); ?>"><?php echo e($srv['cta'] ?: 'Book'); ?> <i data-lucide="arrow-right" aria-hidden="true"></i></a>
             <a href="<?php echo e(page_url($srv['url'])); ?>">Details</a>
           </div>
         </article>
@@ -250,40 +253,32 @@ $service_summaries = [
   </div>
 </section>
 
-<!-- 8. Local Rental Packages -->
+<?php $sectionHtml['services']=ob_get_clean(); endif; ?>
+<?php if (isset($sections['packages']) && $rental_packages && in_array('hourly_rental',$site['enabled_services'],true)): $section=$sections['packages']; ob_start(); ?>
 <section class="home-section home-section-mist" aria-labelledby="packages-title">
   <div class="site-shell">
     <div class="section-heading">
       <div>
-        <p class="section-kicker">Hourly rentals</p>
-        <h2 id="packages-title">Flexible local rental packages</h2>
-        <p>Keep a cab at your disposal for meetings, shopping, errands, and city sightseeing.</p>
+        <p class="section-kicker"><?php echo e($section['kicker'] ?? ''); ?></p>
+        <h2 id="packages-title"><?php echo e($section['title']); ?></h2>
+        <?php if (!empty($section['image_id'])): ?><img class="cms-section-image" src="<?php echo e(asset_url(website_image($websiteDb,$section['image_id']))); ?>" alt="" loading="lazy"><?php endif; ?>
+        <?php if (!empty($section['description'])): ?><p><?php echo e($section['description']); ?></p><?php endif; ?>
       </div>
-      <a class="text-action" href="<?php echo e(page_url('local-rental.php')); ?>">Explore rentals <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
+      <a class="text-action" href="<?php echo e(website_link($section['url'] ?? '','local-rental.php')); ?>"><?php echo e(($section['cta'] ?? '') ?: 'Explore rentals'); ?> <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
     </div>
     <div class="packages-grid">
-      <?php foreach ($rental_packages as $pkg): $is_popular = ($pkg['id'] === '8h_80km'); ?>
+      <?php foreach ($rental_packages as $pkg): $is_popular = false; ?>
         <article class="package-card<?php echo $is_popular ? ' is-popular' : ''; ?> scroll-reveal">
           <div>
             <span class="package-badge">
               <i data-lucide="clock" aria-hidden="true"></i>
-              <?php echo $is_popular ? 'Most Flexible' : e($pkg['hours'] . ' Hours'); ?>
+              <?php echo $is_popular ? 'Most Flexible' : e((string)($pkg['included_minutes']/60) . ' Hours'); ?>
             </span>
-            <h3><?php echo e($pkg['label']); ?></h3>
-            <p><?php echo e($pkg['best_for']); ?></p>
+            <h3><?php echo e($pkg['name']); ?></h3>
+            <p><?php echo e($pkg['included_km'].' km included'); ?></p>
           </div>
           <div>
-            <div class="package-prices">
-              <div>
-                <span>Hatchback from</span>
-                <strong><?php echo e(format_price($vehicles['hatchback']['hourly_rates'][$pkg['id']])); ?></strong>
-              </div>
-              <div>
-                <span>Sedan from</span>
-                <strong><?php echo e(format_price($vehicles['sedan']['hourly_rates'][$pkg['id']])); ?></strong>
-              </div>
-            </div>
-            <a href="<?php echo e(page_url('search-results.php?service=hourly_rental&package=' . urlencode($pkg['id']) . '&city=' . urlencode($site['default_city']) . '&pickup_date=' . urlencode(date('Y-m-d', strtotime('+1 day'))))); ?>"
+            <a href="<?php echo e(page_url('local-rental.php#booking-widget')); ?>"
                class="<?php echo $is_popular ? 'btn-accent' : 'btn-primary'; ?> w-full">
               Check Package Fares <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i>
             </a>
@@ -295,36 +290,41 @@ $service_summaries = [
   </div>
 </section>
 
-<!-- 9. Why Choose Us -->
+<?php $sectionHtml['packages']=ob_get_clean(); endif; ?>
+<?php if (isset($sections['benefits']) && $why_choose_us): $section=$sections['benefits']; ob_start(); ?>
 <section class="home-section benefits-section" aria-labelledby="benefits-title">
   <div class="site-shell benefits-grid">
     <div class="benefits-intro">
-      <p class="section-kicker">Why ride with <?php echo e($site['business_name']); ?>?</p>
-      <h2 id="benefits-title">Know what to expect before you book.</h2>
-      <p>Every screen is built around clear fare breakdowns, practical cab categories, and easy access to direct support.</p>
-      <a href="#booking-widget" class="btn-accent">Plan your trip <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i></a>
+      <p class="section-kicker"><?php echo e($section['kicker'] ?? ''); ?></p>
+      <h2 id="benefits-title"><?php echo e($section['title']); ?></h2>
+        <?php if (!empty($section['image_id'])): ?><img class="cms-section-image" src="<?php echo e(asset_url(website_image($websiteDb,$section['image_id']))); ?>" alt="" loading="lazy"><?php endif; ?>
+        <?php if (!empty($section['description'])): ?><p><?php echo e($section['description']); ?></p><?php endif; ?>
+      <a href="<?php echo e(website_link($section['url'] ?? '','#booking-widget')); ?>" class="btn-accent"><?php echo e(($section['cta'] ?? '') ?: 'Plan your trip'); ?> <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i></a>
     </div>
     <div class="benefits-list">
       <?php foreach ($why_choose_us as $item): ?>
         <div class="benefit-row scroll-reveal">
           <div class="benefit-icon"><i data-lucide="<?php echo e($item['icon']); ?>" aria-hidden="true"></i></div>
           <h3><?php echo e($item['title']); ?></h3>
-          <p><?php echo e($item['desc']); ?></p>
+          <p><?php echo e($item['description']); ?></p>
         </div>
       <?php endforeach; ?>
     </div>
   </div>
 </section>
 
-<!-- 10. Animated Booking Journey -->
+<?php $sectionHtml['benefits']=ob_get_clean(); endif; ?>
+<?php if (isset($sections['journey'])): $section=$sections['journey']; ob_start(); ?>
 <section class="home-section" aria-labelledby="journey-title">
   <div class="site-shell">
     <div class="section-heading">
       <div>
-        <p class="section-kicker">How it works</p>
-        <h2 id="journey-title">Your journey in three easy steps</h2>
+        <p class="section-kicker"><?php echo e($section['kicker'] ?? ''); ?></p>
+        <h2 id="journey-title"><?php echo e($section['title']); ?></h2>
+        <?php if (!empty($section['image_id'])): ?><img class="cms-section-image" src="<?php echo e(asset_url(website_image($websiteDb,$section['image_id']))); ?>" alt="" loading="lazy"><?php endif; ?>
+        <?php if (!empty($section['description'])): ?><p><?php echo e($section['description']); ?></p><?php endif; ?>
       </div>
-      <a href="#booking-widget" class="text-action">Start booking <i data-lucide="arrow-right" aria-hidden="true"></i></a>
+      <a href="<?php echo e(website_link($section['url'] ?? '','#booking-widget')); ?>" class="text-action"><?php echo e(($section['cta'] ?? '') ?: 'Start booking'); ?> <i data-lucide="arrow-right" aria-hidden="true"></i></a>
     </div>
     <div class="booking-journey" data-motion-zone>
       <div class="journey-road" aria-hidden="true">
@@ -334,73 +334,58 @@ $service_summaries = [
         </span>
       </div>
       <ol class="journey-steps">
-        <li class="journey-step">
-          <div class="journey-marker"><i data-lucide="map-pin" aria-hidden="true"></i></div>
-          <div>
-            <p class="section-kicker">Step 1</p>
-            <h3>Enter trip details</h3>
-            <p>Choose your service type, pickup city or address, schedule, and return date if applicable.</p>
-          </div>
-        </li>
-        <li class="journey-step">
-          <div class="journey-marker"><i data-lucide="car-front" aria-hidden="true"></i></div>
-          <div>
-            <p class="section-kicker">Step 2</p>
-            <h3>Compare &amp; select a cab</h3>
-            <p>Review seating, luggage room, inclusions, and illustrative INR fares across available categories.</p>
-          </div>
-        </li>
-        <li class="journey-step">
-          <div class="journey-marker"><i data-lucide="clipboard-check" aria-hidden="true"></i></div>
-          <div>
-            <p class="section-kicker">Step 3</p>
-            <h3>Confirm demo request</h3>
-            <p>Enter your pickup address and contact details to receive an instant demonstration reference.</p>
-          </div>
-        </li>
+        <?php foreach (preg_split('/\R/u',$section['items'] ?? '',-1,PREG_SPLIT_NO_EMPTY) as $index=>$entry):
+            [$title,$description,$icon]=array_pad(array_map('trim',explode('|',$entry)),3,''); ?>
+          <li class="journey-step">
+            <div class="journey-marker"><i data-lucide="<?php echo e($icon ?: 'info'); ?>" aria-hidden="true"></i></div>
+            <div>
+              <p class="section-kicker">Step <?php echo $index+1; ?></p>
+              <h3><?php echo e($title); ?></h3>
+              <p><?php echo e($description); ?></p>
+            </div>
+          </li>
+        <?php endforeach; ?>
       </ol>
     </div>
   </div>
 </section>
 
-<!-- 11. Travel Occasions -->
+<?php $sectionHtml['journey']=ob_get_clean(); endif; ?>
+<?php if (isset($sections['occasions']) && $occasions): $section=$sections['occasions']; ob_start(); ?>
 <section class="home-section home-section-alt" aria-labelledby="occasions-title">
   <div class="site-shell">
     <div class="section-heading">
       <div>
-        <p class="section-kicker">Every occasion</p>
-        <h2 id="occasions-title">Built for Indian travel needs</h2>
-        <p>From family weekend escapes to corporate travel and group events.</p>
+        <p class="section-kicker"><?php echo e($section['kicker'] ?? ''); ?></p>
+        <h2 id="occasions-title"><?php echo e($section['title']); ?></h2>
+        <?php if (!empty($section['image_id'])): ?><img class="cms-section-image" src="<?php echo e(asset_url(website_image($websiteDb,$section['image_id']))); ?>" alt="" loading="lazy"><?php endif; ?>
+        <?php if (!empty($section['description'])): ?><p><?php echo e($section['description']); ?></p><?php endif; ?>
       </div>
     </div>
     <div class="occasions-grid">
-      <?php
-      $occasions = [
-          ['icon' => 'palmtree',  'title' => 'Family Holidays',   'desc' => 'Spacious SUVs and Innova-class cabs for comfortable getaways.'],
-          ['icon' => 'sparkles',  'title' => 'Pilgrimage Tours',  'desc' => 'Flexible round trips for Shirdi, Tirupati, and temple visits.'],
-          ['icon' => 'briefcase', 'title' => 'Corporate Travel',  'desc' => 'Executive sedans and punctual terminal pickups for work trips.'],
-          ['icon' => 'heart',     'title' => 'Weddings & Events', 'desc' => 'Luxury cars and guest shuttles coordinated via support.'],
-          ['icon' => 'users',     'title' => 'Group Travel',      'desc' => '12-seater Tempo Travellers so everyone travels together.'],
-      ];
-      foreach ($occasions as $occ):
-      ?>
+      <?php foreach ($occasions as $occ): ?>
         <article class="occasion-card scroll-reveal">
           <span class="occasion-icon"><i data-lucide="<?php echo e($occ['icon']); ?>" aria-hidden="true"></i></span>
+          <?php if (!empty($occ['image_id'])): ?><img src="<?php echo e(asset_url(website_image($websiteDb,$occ['image_id']))); ?>" alt="" loading="lazy"><?php endif; ?>
           <h3><?php echo e($occ['title']); ?></h3>
-          <p><?php echo e($occ['desc']); ?></p>
+          <p><?php echo e($occ['description']); ?></p>
+          <?php if (!empty($occ['cta']) && !empty($occ['url'])): ?><a class="text-action" href="<?php echo e(website_link($occ['url'])); ?>"><?php echo e($occ['cta']); ?></a><?php endif; ?>
         </article>
       <?php endforeach; ?>
     </div>
   </div>
 </section>
 
-<!-- 12. Popular Travel Destinations & Service Stories -->
+<?php $sectionHtml['occasions']=ob_get_clean(); endif; ?>
+<?php if (isset($sections['travel'])): $section=$sections['travel']; ob_start(); ?>
 <section class="home-section" aria-labelledby="travel-title">
   <div class="site-shell">
     <div class="section-heading">
       <div>
-        <p class="section-kicker">Explore</p>
-        <h2 id="travel-title">Plan your next destination</h2>
+        <p class="section-kicker"><?php echo e($section['kicker'] ?? ''); ?></p>
+        <h2 id="travel-title"><?php echo e($section['title']); ?></h2>
+        <?php if (!empty($section['image_id'])): ?><img class="cms-section-image" src="<?php echo e(asset_url(website_image($websiteDb,$section['image_id']))); ?>" alt="" loading="lazy"><?php endif; ?>
+        <?php if (!empty($section['description'])): ?><p><?php echo e($section['description']); ?></p><?php endif; ?>
       </div>
     </div>
     <div class="travel-grid">
@@ -428,27 +413,39 @@ $service_summaries = [
             <img src="<?php echo e(asset_url($srv['image'])); ?>" alt="" width="1000" height="563" loading="lazy" decoding="async">
             <div>
               <h3><?php echo e($srv['title']); ?></h3>
-              <p><?php echo e($service_summaries[$srv['key']] ?? $srv['short_desc']); ?></p>
+              <p><?php echo e($srv['short_desc']); ?></p>
               <a class="text-action" href="<?php echo e(page_url($srv['url'])); ?>">Explore <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
             </div>
           </article>
         <?php endforeach; ?>
       </div>
+      <?php foreach ($destinations as $destination): ?>
+        <article class="travel-story scroll-reveal">
+          <?php if ($destination['image_id']): ?><img src="<?php echo e(asset_url('catalog-image.php?type=destination&id='.$destination['id'])); ?>" alt="" loading="lazy"><?php endif; ?>
+          <div><h3><?php echo e($destination['title']); ?></h3><p><?php echo e($destination['description']); ?></p>
+            <a class="text-action" href="<?php echo e(page_url('contact.php')); ?>">Enquire</a>
+          </div>
+        </article>
+      <?php endforeach; ?>
     </div>
   </div>
 </section>
 
-<!-- 13. Genuine Customer Reviews (shown only when real testimonials are configured) -->
+<?php $sectionHtml['travel']=ob_get_clean(); endif; ?>
+<?php if (isset($sections['reviews']) && $testimonials): $section=$sections['reviews']; ob_start(); ?>
 <?php if (!empty($testimonials)): ?>
 <section class="home-section home-section-alt">
   <div class="site-shell">
-    <div class="section-heading"><div><h2>What travellers say</h2></div></div>
+    <div class="section-heading"><div><h2><?php echo e($section['title']); ?></h2>
+        <?php if (!empty($section['image_id'])): ?><img class="cms-section-image" src="<?php echo e(asset_url(website_image($websiteDb,$section['image_id']))); ?>" alt="" loading="lazy"><?php endif; ?>
+        <?php if (!empty($section['description'])): ?><p><?php echo e($section['description']); ?></p><?php endif; ?></div></div>
     <div class="swiper testimonials-swiper">
       <div class="swiper-wrapper">
         <?php foreach ($testimonials as $review): ?>
           <blockquote class="swiper-slide p-6 rounded-2xl bg-white border border-slate-200">
-            <p class="text-sm text-slate-700 leading-relaxed">“<?php echo e($review['quote']); ?>”</p>
-            <footer class="mt-3 text-xs font-bold text-slate-900"><?php echo e($review['name']); ?><?php if (!empty($review['route'])): ?> · <?php echo e($review['route']); ?><?php endif; ?></footer>
+            <?php if (!empty($review['image_id'])): ?><img src="<?php echo e(asset_url(website_image($websiteDb,$review['image_id']))); ?>" alt="" loading="lazy" width="64" height="64"><?php endif; ?>
+            <p class="text-sm text-slate-700 leading-relaxed">“<?php echo e($review['description']); ?>”</p>
+            <footer class="mt-3 text-xs font-bold text-slate-900"><?php echo e($review['title']); ?> · <?php echo e($review['rating'].'/5 · '.$review['review_date'].($review['source']==='testimonial' ? ' · Testimonial' : '')); ?></footer>
           </blockquote>
         <?php endforeach; ?>
       </div>
@@ -458,54 +455,60 @@ $service_summaries = [
 </section>
 <?php endif; ?>
 
-<!-- 14. Service Coverage & Available Cities -->
+<?php $sectionHtml['reviews']=ob_get_clean(); endif; ?>
+<?php if (isset($sections['coverage']) && $coverage_cities): $section=$sections['coverage']; ob_start(); ?>
 <section class="home-section home-section-mist" aria-labelledby="coverage-title">
   <div class="site-shell">
     <div class="section-heading">
       <div>
-        <p class="section-kicker">Coverage</p>
-        <h2 id="coverage-title">Cities available in this demo</h2>
-        <p>Select any city below to prefill your local cab or outstation pickup.</p>
+        <p class="section-kicker"><?php echo e($section['kicker'] ?? ''); ?></p>
+        <h2 id="coverage-title"><?php echo e($section['title']); ?></h2>
+        <?php if (!empty($section['image_id'])): ?><img class="cms-section-image" src="<?php echo e(asset_url(website_image($websiteDb,$section['image_id']))); ?>" alt="" loading="lazy"><?php endif; ?>
+        <?php if (!empty($section['description'])): ?><p><?php echo e($section['description']); ?></p><?php endif; ?>
       </div>
     </div>
     <div class="coverage-chips">
-      <?php foreach ($sample_cities as $city_name): ?>
-        <a href="<?php echo e(page_url('index.php?service=one_way&from=' . urlencode($city_name) . '#booking-widget')); ?>" class="coverage-chip">
+      <?php foreach ($coverage_cities as $city): ?>
+        <a href="<?php echo e(page_url('index.php?service='.$city['mode'].'&'.(in_array($city['mode'],['one_way','round_trip'],true) ? 'from' : 'city').'=' . urlencode($city['label']) . '#booking-widget')); ?>" class="coverage-chip">
           <i data-lucide="map-pin" aria-hidden="true"></i>
-          <span><?php echo e($city_name); ?></span>
+          <span><?php echo e($city['label']); ?></span>
         </a>
       <?php endforeach; ?>
     </div>
   </div>
 </section>
 
-<!-- 15. Frequently Asked Questions -->
+<?php $sectionHtml['coverage']=ob_get_clean(); endif; ?>
+<?php if (isset($sections['faq']) && $faq_items): $section=$sections['faq']; ob_start(); ?>
 <section class="home-section home-section-alt" aria-labelledby="faq-title">
   <div class="site-shell faq-layout">
     <div class="section-heading">
       <div>
-        <p class="section-kicker">Help &amp; support</p>
-        <h2 id="faq-title">Frequently asked questions</h2>
-        <p>Clear answers on fares, tolls, luggage capacity, driver allowance, and demo cancellation terms.</p>
+        <p class="section-kicker"><?php echo e($section['kicker'] ?? ''); ?></p>
+        <h2 id="faq-title"><?php echo e($section['title']); ?></h2>
+        <?php if (!empty($section['image_id'])): ?><img class="cms-section-image" src="<?php echo e(asset_url(website_image($websiteDb,$section['image_id']))); ?>" alt="" loading="lazy"><?php endif; ?>
+        <?php if (!empty($section['description'])): ?><p><?php echo e($section['description']); ?></p><?php endif; ?>
         <div class="faq-links">
-          <a class="text-action" href="<?php echo e(page_url('faq.php')); ?>">View all FAQs <i data-lucide="arrow-right" aria-hidden="true"></i></a>
+          <a class="text-action" href="<?php echo e(website_link($section['url'] ?? '','faq.php')); ?>"><?php echo e(($section['cta'] ?? '') ?: 'View all FAQs'); ?> <i data-lucide="arrow-right" aria-hidden="true"></i></a>
           <a class="text-action" href="<?php echo e(page_url('contact.php')); ?>">Contact support <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
         </div>
       </div>
     </div>
-    <?php $faq_items = array_slice($faqs, 0, 6); include __DIR__ . '/includes/faq-list.php'; ?>
+    <?php include __DIR__ . '/includes/faq-list.php'; ?>
   </div>
 </section>
 
-<!-- 16. Final Booking & Support CTA -->
+<?php $sectionHtml['faq']=ob_get_clean(); endif; ?>
+<?php if (isset($sections['closing'])): $section=$sections['closing']; ob_start(); ?>
 <section class="closing-cta" aria-labelledby="closing-title">
   <div class="site-shell closing-layout">
     <div>
-      <h2 id="closing-title">Ready for your next ride?</h2>
-      <p>Compare cabs and check illustrative fares, or speak directly with our support desk.</p>
+      <h2 id="closing-title"><?php echo e($section['title']); ?></h2>
+        <?php if (!empty($section['image_id'])): ?><img class="cms-section-image" src="<?php echo e(asset_url(website_image($websiteDb,$section['image_id']))); ?>" alt="" loading="lazy"><?php endif; ?>
+        <?php if (!empty($section['description'])): ?><p><?php echo e($section['description']); ?></p><?php endif; ?>
     </div>
     <div class="closing-actions">
-      <a href="#booking-widget" class="btn-accent">Book a cab <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i></a>
+      <a href="<?php echo e(website_link($section['url'] ?? '','#booking-widget')); ?>" class="btn-accent"><?php echo e(($section['cta'] ?? '') ?: 'Book a cab'); ?> <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i></a>
       <a href="tel:<?php echo e($site['phone_raw']); ?>" class="closing-secondary"><i data-lucide="phone" class="w-4 h-4" aria-hidden="true"></i> Call support</a>
       <a href="<?php echo e(whatsapp_url()); ?>" target="_blank" rel="noopener" class="closing-secondary">
         <img src="<?php echo e(asset_url('assets/images/icons/whatsapp.svg')); ?>" width="18" height="18" alt=""> WhatsApp
@@ -513,5 +516,8 @@ $service_summaries = [
     </div>
   </div>
 </section>
+
+<?php $sectionHtml['closing']=ob_get_clean(); endif; ?>
+<?php foreach ($sections as $code=>$section) {echo $sectionHtml[$code] ?? '';} ?>
 
 <?php include __DIR__ . '/includes/footer.php'; ?>

@@ -1,7 +1,7 @@
 <IfModule mod_headers.c>
     # HTML must revalidate so pages receive the latest asset versions.
     <FilesMatch "\.php$">
-        Header set Cache-Control "no-cache, must-revalidate"
+        Header setifempty Cache-Control "no-cache, must-revalidate"
         Header set Pragma "no-cache"
     </FilesMatch>
 

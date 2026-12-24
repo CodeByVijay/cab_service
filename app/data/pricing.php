@@ -45,7 +45,7 @@ function pricing_master(PDO $db, string $table, ?int $id): ?array
     if ($id === null) {
         return null;
     }
-    if (!in_array($table, ['locations','routes','service_areas','vehicle_categories','airports','airport_terminals','fare_rules'], true)) {
+    if (!in_array($table, ['locations','routes','service_areas','vehicle_categories','airports','airport_terminals','fare_rules','customers'], true)) {
         throw new LogicException('Unsupported pricing reference.');
     }
     $query = $db->prepare("SELECT * FROM $table WHERE id = ?");
@@ -135,7 +135,11 @@ function pricing_check_overlap(PDO $db, string $table, array $row, ?int $id): vo
     $keys = $table === 'fare_rules'
         ? ['service','category_id','pickup_id','drop_id','location_id','area_id','airport_id','terminal_id','direction']
         : ['code','service','category_id','location_id','route_id','fare_rule_id'];
-    if ($table === 'fare_rules' && $row['service'] === 'hourly') {
+    if ($table==='fare_rules') {
+        $keys[]='package_code';
+        $keys[]='season';
+    }
+    if ($table === 'fare_rules' && $row['service'] === 'hourly' && empty($row['package_code'])) {
         $keys[] = 'name';
     }
     $where = [];
@@ -143,6 +147,10 @@ function pricing_check_overlap(PDO $db, string $table, array $row, ?int $id): vo
     foreach ($keys as $key) {
         $where[] = "$key <=> ?";
         $values[] = $row[$key] ?? null;
+    }
+    if ($table==='fare_rules') {
+        $where[]='(weekday_mask & ?)<>0';
+        $values[]=$row['weekday_mask'];
     }
     $values[] = $id ?? 0;
     $values[] = $row['ends_on'] ?? '9999-12-31';

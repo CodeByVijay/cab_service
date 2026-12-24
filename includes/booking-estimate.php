@@ -11,6 +11,12 @@
 </dl>
 <?php if ($estimate['separate_charges']): ?>
   <p class="text-xs font-semibold mt-3">Payable separately or calculated after the trip</p>
-  <ul class="text-xs text-slate-600"><?php foreach ($estimate['separate_charges'] as $item): ?><li><?php echo e($item['name'].' · '.($item['amount'] ?? 'amount pending')); ?></li><?php endforeach; ?></ul>
+  <ul class="text-xs text-slate-600"><?php foreach ($estimate['separate_charges'] as $item): ?><li><?php echo e($item['name'].' · '.(($item['treatment'] ?? '')==='separate' && isset($estimate['expense_responsibility'][$item['code']]) ? 'customer pays directly' : ($item['amount'] ?? 'amount pending'))); ?></li><?php endforeach; ?></ul>
 <?php endif; ?>
 <?php foreach ($estimate['warnings'] as $warning): ?><p class="text-xs text-slate-600 mt-2"><?php echo e($warning); ?></p><?php endforeach; ?>
+<?php if (isset($estimate['financial_terms'])): $advanceTerms=$estimate['financial_terms']['advance']; ?>
+  <p>Required advance <?php echo e($estimate['currency'].' '.pricing_money($advanceTerms['required'])); ?>
+    <?php if ($advanceTerms['required']): ?> · <?php echo e($advanceTerms['window_hours'] ? 'Due within '.$advanceTerms['window_hours'].' hours of acceptance or before pickup, whichever comes first' : 'Due before pickup'); ?><?php endif; ?>
+  </p>
+  <p><?php echo e(booking_policy_terms($estimate['financial_terms']['cancellation'],$estimate['currency'])); ?></p>
+<?php endif; ?>

@@ -933,3 +933,890 @@ INSERT INTO permissions (code,description) VALUES
     ('bookings.ongoing-trips.adjust-actuals','Approve manual trip charges');
 INSERT INTO role_permissions (role_id,permission_id)
     SELECT r.id,p.id FROM roles r JOIN permissions p ON p.code IN ('bookings.all-bookings.reprice','bookings.ongoing-trips.adjust-actuals') WHERE r.code='owner';
+
+-- Payments, billing and shared company settings. Apply once after b5_bookings.sql.
+CREATE TABLE company_settings (
+    code VARCHAR(32) COLLATE utf8mb4_bin NOT NULL,
+    details JSON NOT NULL,
+    PRIMARY KEY (code)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO company_settings (code,details) VALUES
+    ('identity','{}'),('branding','{}'),('contact','{}'),('seo','{}'),('tax','{}'),('payments','{}');
+
+CREATE TABLE payments (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    booking_id BIGINT UNSIGNED NOT NULL,
+    request_key BINARY(32) NOT NULL,
+    amount DECIMAL(12,2) NOT NULL,
+    currency CHAR(3) NOT NULL,
+    method VARCHAR(32) COLLATE utf8mb4_bin NOT NULL,
+    reference VARCHAR(120) DEFAULT NULL,
+    status VARCHAR(12) NOT NULL,
+    purpose VARCHAR(12) NOT NULL,
+    paid_at DATETIME NOT NULL,
+    remarks VARCHAR(400) DEFAULT NULL,
+    recorded_by BIGINT UNSIGNED NOT NULL,
+    verified_by BIGINT UNSIGNED DEFAULT NULL,
+    verified_at DATETIME DEFAULT NULL,
+    reversed_by BIGINT UNSIGNED DEFAULT NULL,
+    reversed_at DATETIME DEFAULT NULL,
+    reversal_reason VARCHAR(400) DEFAULT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), UNIQUE KEY uq_payment_request (request_key),
+    UNIQUE KEY uq_payment_reference (method,reference),
+    KEY ix_payment_booking (booking_id,status), KEY ix_payment_date (paid_at,id),
+    KEY ix_payment_verified (verified_at,id), KEY ix_payment_reversed (reversed_at,id),
+    CHECK (amount > 0),
+    FOREIGN KEY (booking_id) REFERENCES bookings (id),
+    FOREIGN KEY (recorded_by) REFERENCES admin_users (id),
+    FOREIGN KEY (verified_by) REFERENCES admin_users (id),
+    FOREIGN KEY (reversed_by) REFERENCES admin_users (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE refunds (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    payment_id BIGINT UNSIGNED NOT NULL,
+    request_key BINARY(32) NOT NULL,
+    amount DECIMAL(12,2) NOT NULL,
+    reason VARCHAR(400) NOT NULL,
+    status VARCHAR(12) NOT NULL,
+    method VARCHAR(32) COLLATE utf8mb4_bin DEFAULT NULL,
+    reference VARCHAR(120) DEFAULT NULL,
+    requested_by BIGINT UNSIGNED NOT NULL,
+    approved_by BIGINT UNSIGNED DEFAULT NULL,
+    processed_by BIGINT UNSIGNED DEFAULT NULL,
+    requested_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    approved_at DATETIME DEFAULT NULL,
+    processed_at DATETIME DEFAULT NULL,
+    history JSON NOT NULL,
+    PRIMARY KEY (id), UNIQUE KEY uq_refund_request (request_key),
+    UNIQUE KEY uq_refund_reference (method,reference),
+    KEY ix_refund_payment (payment_id,status), KEY ix_refund_processed (processed_at,id),
+    CHECK (amount > 0),
+    FOREIGN KEY (payment_id) REFERENCES payments (id),
+    FOREIGN KEY (requested_by) REFERENCES admin_users (id),
+    FOREIGN KEY (approved_by) REFERENCES admin_users (id),
+    FOREIGN KEY (processed_by) REFERENCES admin_users (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE invoice_sequences (
+    series VARCHAR(48) COLLATE utf8mb4_bin NOT NULL,
+    last_number BIGINT UNSIGNED NOT NULL,
+    PRIMARY KEY (series)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE invoices (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    booking_id BIGINT UNSIGNED NOT NULL,
+    request_key BINARY(32) NOT NULL,
+    number VARCHAR(70) COLLATE utf8mb4_bin NOT NULL,
+    active_slot TINYINT UNSIGNED DEFAULT 1,
+    snapshot JSON NOT NULL,
+    total DECIMAL(12,2) NOT NULL,
+    currency CHAR(3) NOT NULL,
+    issued_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    issued_by BIGINT UNSIGNED NOT NULL,
+    cancelled_at DATETIME DEFAULT NULL,
+    cancelled_by BIGINT UNSIGNED DEFAULT NULL,
+    cancellation_reason VARCHAR(400) DEFAULT NULL,
+    PRIMARY KEY (id), UNIQUE KEY uq_invoice_number (number),
+    UNIQUE KEY uq_invoice_request (request_key),
+    UNIQUE KEY uq_invoice_current (booking_id,active_slot),
+    KEY ix_invoice_issued (issued_at,id),
+    FOREIGN KEY (booking_id) REFERENCES bookings (id),
+    FOREIGN KEY (issued_by) REFERENCES admin_users (id),
+    FOREIGN KEY (cancelled_by) REFERENCES admin_users (id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO permissions (code,description) VALUES
+    ('payments.payment-transactions.reverse','Reverse an erroneous payment'),
+    ('payments.invoices.cancel','Cancel an issued invoice');
+INSERT INTO role_permissions (role_id,permission_id)
+SELECT r.id,p.id FROM roles r CROSS JOIN permissions p
+WHERE r.code='owner' AND p.code IN ('payments.payment-transactions.reverse','payments.invoices.cancel');
+
+-- Website publishing and public media. Apply once after b6_billing.sql.
+CREATE TABLE cms_media (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    public_key CHAR(32) COLLATE utf8mb4_bin NOT NULL,
+    original_name VARCHAR(180) NOT NULL,
+    mime VARCHAR(24) NOT NULL,
+    size_bytes INT UNSIGNED NOT NULL,
+    width INT UNSIGNED NOT NULL,
+    height INT UNSIGNED NOT NULL,
+    file_path VARCHAR(80) COLLATE utf8mb4_bin NOT NULL,
+    alt VARCHAR(180) NOT NULL DEFAULT '',
+    caption VARCHAR(400) NOT NULL DEFAULT '',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    created_by BIGINT UNSIGNED NOT NULL,
+    PRIMARY KEY (id), UNIQUE KEY uq_cms_media_key (public_key),
+    UNIQUE KEY uq_cms_media_file (file_path),
+    KEY ix_cms_media_listing (created_at,id),
+    FOREIGN KEY (created_by) REFERENCES admin_users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE cms_content (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    kind VARCHAR(24) COLLATE utf8mb4_bin NOT NULL,
+    code VARCHAR(80) COLLATE utf8mb4_bin NOT NULL,
+    title VARCHAR(180) NOT NULL,
+    draft JSON NOT NULL,
+    published JSON DEFAULT NULL,
+    visible TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    sort_order INT UNSIGNED NOT NULL DEFAULT 0,
+    revision INT UNSIGNED NOT NULL DEFAULT 1,
+    published_at DATETIME DEFAULT NULL,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    updated_by BIGINT UNSIGNED DEFAULT NULL,
+    PRIMARY KEY (id), UNIQUE KEY uq_cms_content_code (kind,code),
+    KEY ix_cms_public_order (kind,visible,sort_order,id),
+    FOREIGN KEY (updated_by) REFERENCES admin_users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO company_settings (code,details) VALUES ('website','{}');
+
+-- JSON_OBJECT encodes line breaks in multiline seed fields. Legal pages start as hidden drafts.
+INSERT INTO cms_content (kind,code,title,draft,published,visible,sort_order,published_at) VALUES
+    ('section','reassurance','Booking assurances',
+        JSON_OBJECT(
+            'title', 'Booking assurances',
+            'kicker', '',
+            'description', '',
+            'cta', '',
+            'url', '',
+            'order', 10,
+            'items', 'Clear Fare Details | Inclusions and exclusions listed | receipt
+Direct Support | Call or message customer support | headphones
+No Sign-Up Needed | Submit a booking request online | zap'
+        ),
+        JSON_OBJECT(
+            'title', 'Booking assurances',
+            'kicker', '',
+            'description', '',
+            'cta', '',
+            'url', '',
+            'order', 10,
+            'items', 'Clear Fare Details | Inclusions and exclusions listed | receipt
+Direct Support | Call or message customer support | headphones
+No Sign-Up Needed | Submit a booking request online | zap'
+        ),1,10,UTC_TIMESTAMP()),
+    ('section','routes','Popular city-to-city routes',
+        '{"title":"Popular city-to-city routes","kicker":"Outstation travel","description":"Choose a route to prefill your pickup and destination.","cta":"All routes","url":"routes.php","order":20}',
+        '{"title":"Popular city-to-city routes","kicker":"Outstation travel","description":"Choose a route to prefill your pickup and destination.","cta":"All routes","url":"routes.php","order":20}',1,20,UTC_TIMESTAMP()),
+    ('section','fleet','Find the right cab for your group',
+        '{"title":"Find the right cab for your group","kicker":"The fleet","description":"Compare seating capacity and luggage space.","cta":"View all vehicles","url":"fleet.php","order":30}',
+        '{"title":"Find the right cab for your group","kicker":"The fleet","description":"Compare seating capacity and luggage space.","cta":"View all vehicles","url":"fleet.php","order":30}',1,30,UTC_TIMESTAMP()),
+    ('section','services','A cab for every kind of trip',
+        '{"title":"A cab for every kind of trip","kicker":"Our services","description":"Choose the trip format that fits your schedule, stops, and budget.","cta":"All services","url":"services.php","order":40}',
+        '{"title":"A cab for every kind of trip","kicker":"Our services","description":"Choose the trip format that fits your schedule, stops, and budget.","cta":"All services","url":"services.php","order":40}',1,40,UTC_TIMESTAMP()),
+    ('section','packages','Flexible local rental packages',
+        '{"title":"Flexible local rental packages","kicker":"Hourly rentals","description":"Keep a cab at your disposal for meetings, shopping, errands, and sightseeing.","cta":"Explore rentals","url":"local-rental.php","order":50}',
+        '{"title":"Flexible local rental packages","kicker":"Hourly rentals","description":"Keep a cab at your disposal for meetings, shopping, errands, and sightseeing.","cta":"Explore rentals","url":"local-rental.php","order":50}',1,50,UTC_TIMESTAMP()),
+    ('section','benefits','Know what to expect before you book.',
+        '{"title":"Know what to expect before you book.","kicker":"Why choose us?","description":"Review fare details, compare cab categories, and reach customer support.","cta":"Plan your trip","url":"#booking-widget","order":60}',
+        '{"title":"Know what to expect before you book.","kicker":"Why choose us?","description":"Review fare details, compare cab categories, and reach customer support.","cta":"Plan your trip","url":"#booking-widget","order":60}',1,60,UTC_TIMESTAMP()),
+    ('section','journey','Book your cab in three steps',
+        JSON_OBJECT(
+            'title', 'Book your cab in three steps',
+            'kicker', 'How it works',
+            'description', 'Choose your trip, review options and submit a booking request.',
+            'cta', '',
+            'url', '',
+            'order', 70,
+            'items', 'Enter trip details | Choose your service, pickup, and schedule. | map-pin
+Compare and select a cab | Review capacity and fare estimates. | car
+Submit a booking request | Receive a booking reference and private tracking code. | receipt'
+        ),
+        JSON_OBJECT(
+            'title', 'Book your cab in three steps',
+            'kicker', 'How it works',
+            'description', 'Choose your trip, review options and submit a booking request.',
+            'cta', '',
+            'url', '',
+            'order', 70,
+            'items', 'Enter trip details | Choose your service, pickup, and schedule. | map-pin
+Compare and select a cab | Review capacity and fare estimates. | car
+Submit a booking request | Receive a booking reference and private tracking code. | receipt'
+        ),1,70,UTC_TIMESTAMP()),
+    ('section','occasions','Built for your travel needs',
+        '{"title":"Built for your travel needs","kicker":"Every occasion","description":"From family weekend escapes to corporate travel and group events.","cta":"","url":"","order":80}',
+        '{"title":"Built for your travel needs","kicker":"Every occasion","description":"From family weekend escapes to corporate travel and group events.","cta":"","url":"","order":80}',1,80,UTC_TIMESTAMP()),
+    ('section','travel','Plan your next destination',
+        '{"title":"Plan your next destination","kicker":"Explore","description":"","cta":"","url":"","order":90}',
+        '{"title":"Plan your next destination","kicker":"Explore","description":"","cta":"","url":"","order":90}',1,90,UTC_TIMESTAMP()),
+    ('section','reviews','What travellers say',
+        '{"title":"What travellers say","kicker":"","description":"","cta":"","url":"","order":100}',
+        '{"title":"What travellers say","kicker":"","description":"","cta":"","url":"","order":100}',1,100,UTC_TIMESTAMP()),
+    ('section','coverage','Service areas',
+        '{"title":"Service areas","kicker":"Coverage","description":"Select a city to begin planning a trip.","cta":"","url":"","order":110}',
+        '{"title":"Service areas","kicker":"Coverage","description":"Select a city to begin planning a trip.","cta":"","url":"","order":110}',1,110,UTC_TIMESTAMP()),
+    ('section','faq','Frequently asked questions',
+        '{"title":"Frequently asked questions","kicker":"Help & support","description":"Find answers about fares, luggage, and booking.","cta":"View all FAQs","url":"faq.php","order":120}',
+        '{"title":"Frequently asked questions","kicker":"Help & support","description":"Find answers about fares, luggage, and booking.","cta":"View all FAQs","url":"faq.php","order":120}',1,120,UTC_TIMESTAMP()),
+    ('section','closing','Ready for your next ride?',
+        '{"title":"Ready for your next ride?","kicker":"","description":"Compare cabs and check fares, or speak with our support desk.","cta":"Book a cab","url":"#booking-widget","order":130}',
+        '{"title":"Ready for your next ride?","kicker":"","description":"Compare cabs and check fares, or speak with our support desk.","cta":"Book a cab","url":"#booking-widget","order":130}',1,130,UTC_TIMESTAMP()),
+    ('hero','main','Crafted for the road.',
+        JSON_OBJECT(
+            'title', 'Crafted for the road.',
+            'highlight', 'Built for every trip.',
+            'kicker', 'Local · Airport · Outstation Cabs',
+            'description', 'Compare cab categories, check a trip estimate and submit your booking request in three straightforward steps.',
+            'mobile_description', 'Compare cabs, check fares, and book your ride.',
+            'badges', 'Fare breakdown before booking
+Direct phone and WhatsApp support',
+            'cta', 'Check fare',
+            'url', '#booking-widget',
+            'order', 10
+        ),
+        JSON_OBJECT(
+            'title', 'Crafted for the road.',
+            'highlight', 'Built for every trip.',
+            'kicker', 'Local · Airport · Outstation Cabs',
+            'description', 'Compare cab categories, check a trip estimate and submit your booking request in three straightforward steps.',
+            'mobile_description', 'Compare cabs, check fares, and book your ride.',
+            'badges', 'Fare breakdown before booking
+Direct phone and WhatsApp support',
+            'cta', 'Check fare',
+            'url', '#booking-widget',
+            'order', 10
+        ),1,10,UTC_TIMESTAMP()),
+    ('service','one_way','Outstation One Way',
+        JSON_OBJECT(
+            'title', 'Outstation One Way',
+            'description', 'Convenient single-direction intercity travel between major cities without paying for an unused return leg. Ideal for business trips, relocations, and point-to-point family travel.',
+            'short_desc', 'Pay only for the distance you travel to your destination city with clear fare estimates.',
+            'features', 'Doorstep pickup and drop-off
+Single-direction fare
+Multiple cab categories available
+Transparent inclusions and exclusions',
+            'icon', 'arrow-right-left',
+            'asset', 'assets/images/destinations/highway-outstation.webp',
+            'cta', 'View Service & Book',
+            'order', 10
+        ),
+        JSON_OBJECT(
+            'title', 'Outstation One Way',
+            'description', 'Convenient single-direction intercity travel between major cities without paying for an unused return leg. Ideal for business trips, relocations, and point-to-point family travel.',
+            'short_desc', 'Pay only for the distance you travel to your destination city with clear fare estimates.',
+            'features', 'Doorstep pickup and drop-off
+Single-direction fare
+Multiple cab categories available
+Transparent inclusions and exclusions',
+            'icon', 'arrow-right-left',
+            'asset', 'assets/images/destinations/highway-outstation.webp',
+            'cta', 'View Service & Book',
+            'order', 10
+        ),1,10,UTC_TIMESTAMP()),
+    ('service','round_trip','Outstation Round Trip',
+        JSON_OBJECT(
+            'title', 'Outstation Round Trip',
+            'description', 'Plan flexible outstation itineraries with a dedicated vehicle for your entire journey. Travel at your own pace with planned stops and convenient return scheduling.',
+            'short_desc', 'Keep the same cab and chauffeur for multi-day road trips, weekend getaways, and return journeys.',
+            'features', 'Dedicated vehicle for the full itinerary
+Flexible return date selection
+Suitable for family and group trips
+Clear per-km pricing',
+            'icon', 'repeat',
+            'asset', 'assets/images/destinations/highway-outstation.webp',
+            'cta', 'View Service & Book',
+            'order', 20
+        ),
+        JSON_OBJECT(
+            'title', 'Outstation Round Trip',
+            'description', 'Plan flexible outstation itineraries with a dedicated vehicle for your entire journey. Travel at your own pace with planned stops and convenient return scheduling.',
+            'short_desc', 'Keep the same cab and chauffeur for multi-day road trips, weekend getaways, and return journeys.',
+            'features', 'Dedicated vehicle for the full itinerary
+Flexible return date selection
+Suitable for family and group trips
+Clear per-km pricing',
+            'icon', 'repeat',
+            'asset', 'assets/images/destinations/highway-outstation.webp',
+            'cta', 'View Service & Book',
+            'order', 20
+        ),1,20,UTC_TIMESTAMP()),
+    ('service','local_cab','In-City Pickup & Drop',
+        JSON_OBJECT(
+            'title', 'In-City Pickup & Drop',
+            'description', 'Simple intra-city transfers designed for predictable pickups and comfortable urban travel across key neighborhoods, business hubs, and transit stations.',
+            'short_desc', 'Quick point-to-point rides within the city for offices, stations, shopping, and daily errands.',
+            'features', 'Pickup and drop within city limits
+AC vehicles for comfortable commuting
+Straightforward address selection
+Quick fare check',
+            'icon', 'map-pin',
+            'asset', 'assets/images/destinations/city-drive.webp',
+            'cta', 'View Service & Book',
+            'order', 30
+        ),
+        JSON_OBJECT(
+            'title', 'In-City Pickup & Drop',
+            'description', 'Simple intra-city transfers designed for predictable pickups and comfortable urban travel across key neighborhoods, business hubs, and transit stations.',
+            'short_desc', 'Quick point-to-point rides within the city for offices, stations, shopping, and daily errands.',
+            'features', 'Pickup and drop within city limits
+AC vehicles for comfortable commuting
+Straightforward address selection
+Quick fare check',
+            'icon', 'map-pin',
+            'asset', 'assets/images/destinations/city-drive.webp',
+            'cta', 'View Service & Book',
+            'order', 30
+        ),1,30,UTC_TIMESTAMP()),
+    ('service','hourly_rental','Local Hourly Rental',
+        JSON_OBJECT(
+            'title', 'Local Hourly Rental',
+            'description', 'Ideal when your day includes multiple stops, client meetings, shopping visits, or local sightseeing. Select a simple hourly package and travel without rebooking.',
+            'short_desc', 'Flexible multi-stop packages (where configured) with a cab at your disposal.',
+            'features', 'Flexible hourly packages
+Options for multiple stops
+Ideal for meetings and city errands
+Simple extra hour and km terms',
+            'icon', 'clock',
+            'asset', 'assets/images/destinations/city-drive.webp',
+            'cta', 'View Service & Book',
+            'order', 40
+        ),
+        JSON_OBJECT(
+            'title', 'Local Hourly Rental',
+            'description', 'Ideal when your day includes multiple stops, client meetings, shopping visits, or local sightseeing. Select a simple hourly package and travel without rebooking.',
+            'short_desc', 'Flexible multi-stop packages (where configured) with a cab at your disposal.',
+            'features', 'Flexible hourly packages
+Options for multiple stops
+Ideal for meetings and city errands
+Simple extra hour and km terms',
+            'icon', 'clock',
+            'asset', 'assets/images/destinations/city-drive.webp',
+            'cta', 'View Service & Book',
+            'order', 40
+        ),1,40,UTC_TIMESTAMP()),
+    ('service','airport','Airport Transfer',
+        JSON_OBJECT(
+            'title', 'Airport Transfer',
+            'description', 'Travel smoothly to and from the terminal with ample luggage space, pickup or drop mode selection, and clear vehicle choices for solo flyers or groups.',
+            'short_desc', 'Planned airport pickups and drop-offs with luggage-friendly sedans, SUVs, and executive cars.',
+            'features', 'Dedicated airport pickup or drop option
+Luggage-ready vehicle recommendations
+Flight note field during booking
+Early morning and late night scheduling',
+            'icon', 'plane',
+            'asset', 'assets/images/destinations/airport-terminal.webp',
+            'cta', 'View Service & Book',
+            'order', 50
+        ),
+        JSON_OBJECT(
+            'title', 'Airport Transfer',
+            'description', 'Travel smoothly to and from the terminal with ample luggage space, pickup or drop mode selection, and clear vehicle choices for solo flyers or groups.',
+            'short_desc', 'Planned airport pickups and drop-offs with luggage-friendly sedans, SUVs, and executive cars.',
+            'features', 'Dedicated airport pickup or drop option
+Luggage-ready vehicle recommendations
+Flight note field during booking
+Early morning and late night scheduling',
+            'icon', 'plane',
+            'asset', 'assets/images/destinations/airport-terminal.webp',
+            'cta', 'View Service & Book',
+            'order', 50
+        ),1,50,UTC_TIMESTAMP()),
+    ('benefit','benefit-1','Transparent Fare Details',
+        '{"title":"Transparent Fare Details","description":"Review base fares, inclusions, and potential extra charges clearly before submitting your booking request.","icon":"shield-check","order":10}',
+        '{"title":"Transparent Fare Details","description":"Review base fares, inclusions, and potential extra charges clearly before submitting your booking request.","icon":"shield-check","order":10}',1,10,UTC_TIMESTAMP()),
+    ('benefit','benefit-2','Cab options for every group',
+        '{"title":"Cab options for every group","description":"Choose from compact hatchbacks, comfortable sedans, spacious SUVs, luxury cars, and group vans suited to your trip.","icon":"sparkles","order":20}',
+        '{"title":"Cab options for every group","description":"Choose from compact hatchbacks, comfortable sedans, spacious SUVs, luxury cars, and group vans suited to your trip.","icon":"sparkles","order":20}',1,20,UTC_TIMESTAMP()),
+    ('benefit','benefit-3','Quick & Simple Booking',
+        '{"title":"Quick & Simple Booking","description":"Enter your route, compare available cab categories, and submit your trip details in a few straightforward steps.","icon":"mouse-pointer-click","order":30}',
+        '{"title":"Quick & Simple Booking","description":"Enter your route, compare available cab categories, and submit your trip details in a few straightforward steps.","icon":"mouse-pointer-click","order":30}',1,30,UTC_TIMESTAMP()),
+    ('benefit','benefit-4','Direct access to support',
+        '{"title":"Direct access to support","description":"Call or message customer support directly from any page whenever you need help with routes or custom requests.","icon":"headphones","order":40}',
+        '{"title":"Direct access to support","description":"Call or message customer support directly from any page whenever you need help with routes or custom requests.","icon":"headphones","order":40}',1,40,UTC_TIMESTAMP()),
+    ('occasion','occasion-1','Family Holidays',
+        '{"title":"Family Holidays","description":"Plan a cab for a family getaway.","icon":"palmtree","scope":"index.php","order":10}',
+        '{"title":"Family Holidays","description":"Plan a cab for a family getaway.","icon":"palmtree","scope":"index.php","order":10}',1,10,UTC_TIMESTAMP()),
+    ('occasion','occasion-2','Pilgrimage Tours',
+        '{"title":"Pilgrimage Tours","description":"Plan a return trip with stops along the way.","icon":"sparkles","scope":"index.php","order":20}',
+        '{"title":"Pilgrimage Tours","description":"Plan a return trip with stops along the way.","icon":"sparkles","scope":"index.php","order":20}',1,20,UTC_TIMESTAMP()),
+    ('occasion','occasion-3','Corporate Travel',
+        '{"title":"Corporate Travel","description":"Find options for work trips and airport transfers.","icon":"briefcase","scope":"index.php","order":30}',
+        '{"title":"Corporate Travel","description":"Find options for work trips and airport transfers.","icon":"briefcase","scope":"index.php","order":30}',1,30,UTC_TIMESTAMP()),
+    ('occasion','occasion-4','Weddings & Events',
+        '{"title":"Weddings & Events","description":"Contact support to discuss guest transport.","icon":"heart","scope":"index.php","order":40}',
+        '{"title":"Weddings & Events","description":"Contact support to discuss guest transport.","icon":"heart","scope":"index.php","order":40}',1,40,UTC_TIMESTAMP()),
+    ('occasion','occasion-5','Group Travel',
+        '{"title":"Group Travel","description":"Compare capacities for your group.","icon":"users","scope":"index.php","order":50}',
+        '{"title":"Group Travel","description":"Compare capacities for your group.","icon":"users","scope":"index.php","order":50}',1,50,UTC_TIMESTAMP()),
+    ('faq','faq-1','How do I book a cab on this website?',
+        '{"title":"How do I book a cab on this website?","description":"Choose a trip type, enter trip details, check available fares, and submit a booking request.","category":"Booking","scope":"all","order":10}',
+        '{"title":"How do I book a cab on this website?","description":"Choose a trip type, enter trip details, check available fares, and submit a booking request.","category":"Booking","scope":"all","order":10}',1,10,UTC_TIMESTAMP()),
+    ('faq','faq-2','How are cab fares calculated?',
+        '{"title":"How are cab fares calculated?","description":"Fares depend on the trip information and applicable fare rules. Review the breakdown before submitting your booking.","category":"Fares","scope":"all","order":20}',
+        '{"title":"How are cab fares calculated?","description":"Fares depend on the trip information and applicable fare rules. Review the breakdown before submitting your booking.","category":"Fares","scope":"all","order":20}',1,20,UTC_TIMESTAMP()),
+    ('faq','faq-3','What is the difference between one-way and round-trip outstation cabs?',
+        '{
+            "title": "What is the difference between one-way and round-trip outstation cabs?",
+            "description": "One-way bookings cover a single drop from your pickup city to your destination city. Round-trip bookings keep a dedicated cab available for your stay and return journey on your selected return date.",
+            "category": "Services",
+            "scope": "all",
+            "order": 30
+        }',
+        '{
+            "title": "What is the difference between one-way and round-trip outstation cabs?",
+            "description": "One-way bookings cover a single drop from your pickup city to your destination city. Round-trip bookings keep a dedicated cab available for your stay and return journey on your selected return date.",
+            "category": "Services",
+            "scope": "all",
+            "order": 30
+        }',1,30,UTC_TIMESTAMP()),
+    ('faq','faq-4','Are toll charges, parking fees, and state taxes included?',
+        '{
+            "title": "Are toll charges, parking fees, and state taxes included?",
+            "description": "Review the fare breakdown and exclusions for your trip. Separate or actual charges are shown where applicable.",
+            "category": "Charges",
+            "scope": "all",
+            "order": 40
+        }',
+        '{
+            "title": "Are toll charges, parking fees, and state taxes included?",
+            "description": "Review the fare breakdown and exclusions for your trip. Separate or actual charges are shown where applicable.",
+            "category": "Charges",
+            "scope": "all",
+            "order": 40
+        }',1,40,UTC_TIMESTAMP()),
+    ('faq','faq-5','Are driver charges included in the estimate?',
+        '{"title":"Are driver charges included in the estimate?","description":"Review the driver allowance in the fare breakdown for your trip.","category":"Charges","scope":"all","order":50}',
+        '{"title":"Are driver charges included in the estimate?","description":"Review the driver allowance in the fare breakdown for your trip.","category":"Charges","scope":"all","order":50}',1,50,UTC_TIMESTAMP()),
+    ('faq','faq-6','How do I know how much luggage fits in a cab?',
+        '{"title":"How do I know how much luggage fits in a cab?","description":"Vehicle categories list passenger and luggage capacity. Contact support about oversized items.","category":"Fleet","scope":"all","order":60}',
+        '{"title":"How do I know how much luggage fits in a cab?","description":"Vehicle categories list passenger and luggage capacity. Contact support about oversized items.","category":"Fleet","scope":"all","order":60}',1,60,UTC_TIMESTAMP()),
+    ('faq','faq-7','What is the cancellation policy?',
+        '{"title":"What is the cancellation policy?","description":"See the published cancellation policy or contact support about your booking.","category":"Cancellation","scope":"all","order":70}',
+        '{"title":"What is the cancellation policy?","description":"See the published cancellation policy or contact support about your booking.","category":"Cancellation","scope":"all","order":70}',1,70,UTC_TIMESTAMP()),
+    ('faq','faq-8','What payment options are available?',
+        '{"title":"What payment options are available?","description":"Contact support to confirm payment methods for your booking.","category":"Payments","scope":"all","order":80}',
+        '{"title":"What payment options are available?","description":"Contact support to confirm payment methods for your booking.","category":"Payments","scope":"all","order":80}',1,80,UTC_TIMESTAMP()),
+    ('faq','faq-9','How do I receive booking confirmation?',
+        '{"title":"How do I receive booking confirmation?","description":"The booking request displays a reference and a private tracking code. Use them to check confirmation and trip status.","category":"Confirmation","scope":"all","order":90}',
+        '{"title":"How do I receive booking confirmation?","description":"The booking request displays a reference and a private tracking code. Use them to check confirmation and trip status.","category":"Confirmation","scope":"all","order":90}',1,90,UTC_TIMESTAMP()),
+    ('page','about.php','About Us',
+        '{"title":"About Us","body":"<p>Compare cab categories, review trip estimates and submit booking requests for local, airport and outstation travel.</p>","order":10}',
+        '{"title":"About Us","body":"<p>Compare cab categories, review trip estimates and submit booking requests for local, airport and outstation travel.</p>","order":10}',1,10,UTC_TIMESTAMP()),
+    ('page','contact.php','Contact Us',
+        '{"title":"Contact Us","body":"","order":10}',
+        '{"title":"Contact Us","body":"","order":10}',1,10,UTC_TIMESTAMP()),
+    ('page','terms.php','Terms & Conditions',
+        JSON_OBJECT(
+            'title', 'Terms & Conditions',
+            'body', '<h2>1. Booking Requests</h2>
+<p>Submitting a booking creates a request for review. The operator confirms requests separately. Use your booking reference and private tracking code to check the status.</p>
+<h2>2. Fare Estimates &amp; Extra Charges</h2>
+<p>Your booking estimate shows the selected fare, discounts, and any charges payable separately. Any trip charges that depend on actual usage are determined after the trip under the agreed pricing.</p>
+<h2>3. Passenger Responsibilities</h2>
+<p>Passengers are expected to provide accurate pickup details, arrive on time for scheduled pickups, and choose a vehicle category suitable for their passenger count and luggage.</p>
+<h2>4. Support</h2>
+<p>For questions about booking terms, use the contact details on the Contact page.</p>',
+            'order', 10
+        ),NULL,0,10,NULL),
+    ('page','privacy-policy.php','Privacy Policy',
+        JSON_OBJECT(
+            'title', 'Privacy Policy',
+            'body', '<h2>1. Information Collection</h2>
+<p>The operator may collect your name, phone number, email address and trip details to process booking requests and provide support.</p>
+<h2>2. Use of Information</h2>
+<p>Collected trip information is used strictly for confirming rides, coordinating pickup logistics, sharing booking status updates, and responding to customer inquiries.</p>
+<h2>3. Data Security &amp; Retention</h2>
+<p>Contact the operator for details about how booking records are protected and how long they are kept.</p>
+<h2>4. Contact</h2>
+<p>For privacy questions, use the contact details on the Contact page.</p>',
+            'order', 10
+        ),NULL,0,10,NULL),
+    ('page','cancellation-policy.php','Cancellation & Refund Policy',
+        JSON_OBJECT(
+            'title', 'Cancellation & Refund Policy',
+            'body', '<h2>1. Cancellation Requests</h2>
+<p>To request a cancellation or schedule change before pickup, contact support with your booking reference.</p>
+<h2>2. Refund Eligibility</h2>
+<p>The operator reviews refund eligibility against the applicable booking terms and verified payments.</p>
+<h2>3. Rescheduling</h2>
+<p>Changes to pickup time, date, or vehicle category are subject to vehicle availability and any applicable fare difference.</p>
+<h2>4. Contact Support</h2>
+<p>To discuss a booking change, use the contact details on the Contact page.</p>',
+            'order', 10
+        ),NULL,0,10,NULL),
+    ('page','services.php','Our Cab Services',
+        '{"title":"Our Cab Services","body":"","order":10}',
+        '{"title":"Our Cab Services","body":"","order":10}',1,10,UTC_TIMESTAMP()),
+    ('page','routes.php','Popular Routes',
+        '{"title":"Popular Routes","body":"","order":10}',
+        '{"title":"Popular Routes","body":"","order":10}',1,10,UTC_TIMESTAMP()),
+    ('page','fleet.php','Our Fleet',
+        '{"title":"Our Fleet","body":"","order":10}',
+        '{"title":"Our Fleet","body":"","order":10}',1,10,UTC_TIMESTAMP()),
+    ('page','faq.php','Frequently Asked Questions',
+        '{"title":"Frequently Asked Questions","body":"","order":10}',
+        '{"title":"Frequently Asked Questions","body":"","order":10}',1,10,UTC_TIMESTAMP()),
+    ('layout','site','Header & Footer',
+        '{
+            "title": "Header & Footer",
+            "book_label": "Book a Cab",
+            "support_label": "Call Support",
+            "description": "Explore local, airport, hourly rental, and outstation cabs. Check fares and send a booking request.",
+            "services_heading": "Services",
+            "links_heading": "Quick Links",
+            "contact_heading": "Contact Support",
+            "order": 10
+        }',
+        '{
+            "title": "Header & Footer",
+            "book_label": "Book a Cab",
+            "support_label": "Call Support",
+            "description": "Explore local, airport, hourly rental, and outstation cabs. Check fares and send a booking request.",
+            "services_heading": "Services",
+            "links_heading": "Quick Links",
+            "contact_heading": "Contact Support",
+            "order": 10
+        }',1,10,UTC_TIMESTAMP()),
+    ('menu','header-home','Home',
+        '{"title":"Home","placement":"header","link_type":"internal","route":"index.php","parent_id":0,"new_tab":"no","order":10}',
+        '{"title":"Home","placement":"header","link_type":"internal","route":"index.php","parent_id":0,"new_tab":"no","order":10}',1,10,UTC_TIMESTAMP()),
+    ('menu','header-services','Services',
+        '{"title":"Services","placement":"header","link_type":"internal","route":"services.php","parent_id":0,"new_tab":"no","order":20}',
+        '{"title":"Services","placement":"header","link_type":"internal","route":"services.php","parent_id":0,"new_tab":"no","order":20}',1,20,UTC_TIMESTAMP()),
+    ('menu','header-fleet','Our Fleet',
+        '{"title":"Our Fleet","placement":"header","link_type":"internal","route":"fleet.php","parent_id":0,"new_tab":"no","order":30}',
+        '{"title":"Our Fleet","placement":"header","link_type":"internal","route":"fleet.php","parent_id":0,"new_tab":"no","order":30}',1,30,UTC_TIMESTAMP()),
+    ('menu','header-routes','Popular Routes',
+        '{"title":"Popular Routes","placement":"header","link_type":"internal","route":"routes.php","parent_id":0,"new_tab":"no","order":40}',
+        '{"title":"Popular Routes","placement":"header","link_type":"internal","route":"routes.php","parent_id":0,"new_tab":"no","order":40}',1,40,UTC_TIMESTAMP()),
+    ('menu','header-about','About',
+        '{"title":"About","placement":"header","link_type":"internal","route":"about.php","parent_id":0,"new_tab":"no","order":50}',
+        '{"title":"About","placement":"header","link_type":"internal","route":"about.php","parent_id":0,"new_tab":"no","order":50}',1,50,UTC_TIMESTAMP()),
+    ('menu','header-contact','Contact',
+        '{"title":"Contact","placement":"header","link_type":"internal","route":"contact.php","parent_id":0,"new_tab":"no","order":60}',
+        '{"title":"Contact","placement":"header","link_type":"internal","route":"contact.php","parent_id":0,"new_tab":"no","order":60}',1,60,UTC_TIMESTAMP()),
+    ('menu','footer-6','Our Fleet',
+        '{"title":"Our Fleet","placement":"footer","link_type":"internal","route":"fleet.php","parent_id":0,"new_tab":"no","order":60}',
+        '{"title":"Our Fleet","placement":"footer","link_type":"internal","route":"fleet.php","parent_id":0,"new_tab":"no","order":60}',1,60,UTC_TIMESTAMP()),
+    ('menu','footer-7','Popular Routes',
+        '{"title":"Popular Routes","placement":"footer","link_type":"internal","route":"routes.php","parent_id":0,"new_tab":"no","order":70}',
+        '{"title":"Popular Routes","placement":"footer","link_type":"internal","route":"routes.php","parent_id":0,"new_tab":"no","order":70}',1,70,UTC_TIMESTAMP()),
+    ('menu','footer-track','Track Booking',
+        '{"title":"Track Booking","placement":"footer","link_type":"internal","route":"track-booking.php","parent_id":0,"new_tab":"no","order":80}',
+        '{"title":"Track Booking","placement":"footer","link_type":"internal","route":"track-booking.php","parent_id":0,"new_tab":"no","order":80}',1,80,UTC_TIMESTAMP()),
+    ('menu','footer-9','About Us',
+        '{"title":"About Us","placement":"footer","link_type":"internal","route":"about.php","parent_id":0,"new_tab":"no","order":90}',
+        '{"title":"About Us","placement":"footer","link_type":"internal","route":"about.php","parent_id":0,"new_tab":"no","order":90}',1,90,UTC_TIMESTAMP()),
+    ('menu','footer-10','FAQ',
+        '{"title":"FAQ","placement":"footer","link_type":"internal","route":"faq.php","parent_id":0,"new_tab":"no","order":100}',
+        '{"title":"FAQ","placement":"footer","link_type":"internal","route":"faq.php","parent_id":0,"new_tab":"no","order":100}',1,100,UTC_TIMESTAMP()),
+    ('menu','footer-11','Contact Us',
+        '{"title":"Contact Us","placement":"footer","link_type":"internal","route":"contact.php","parent_id":0,"new_tab":"no","order":110}',
+        '{"title":"Contact Us","placement":"footer","link_type":"internal","route":"contact.php","parent_id":0,"new_tab":"no","order":110}',1,110,UTC_TIMESTAMP()),
+    ('menu','legal-12','Privacy Policy',
+        '{"title":"Privacy Policy","placement":"legal","link_type":"internal","route":"privacy-policy.php","parent_id":0,"new_tab":"no","order":120}',
+        '{"title":"Privacy Policy","placement":"legal","link_type":"internal","route":"privacy-policy.php","parent_id":0,"new_tab":"no","order":120}',1,120,UTC_TIMESTAMP()),
+    ('menu','legal-13','Terms & Conditions',
+        '{"title":"Terms & Conditions","placement":"legal","link_type":"internal","route":"terms.php","parent_id":0,"new_tab":"no","order":130}',
+        '{"title":"Terms & Conditions","placement":"legal","link_type":"internal","route":"terms.php","parent_id":0,"new_tab":"no","order":130}',1,130,UTC_TIMESTAMP()),
+    ('menu','legal-14','Cancellation Policy',
+        '{"title":"Cancellation Policy","placement":"legal","link_type":"internal","route":"cancellation-policy.php","parent_id":0,"new_tab":"no","order":140}',
+        '{"title":"Cancellation Policy","placement":"legal","link_type":"internal","route":"cancellation-policy.php","parent_id":0,"new_tab":"no","order":140}',1,140,UTC_TIMESTAMP());
+
+-- Quotation records and version history. Apply once after b7_website_cms.sql.
+CREATE TABLE quotations (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    reference CHAR(27) COLLATE utf8mb4_bin NOT NULL,
+    customer_id BIGINT UNSIGNED NOT NULL,
+    enquiry_id BIGINT UNSIGNED DEFAULT NULL,
+    source_booking_id BIGINT UNSIGNED DEFAULT NULL,
+    previous_id BIGINT UNSIGNED DEFAULT NULL,
+    booking_id BIGINT UNSIGNED DEFAULT NULL,
+    fare_rule_id BIGINT UNSIGNED NOT NULL,
+    currency CHAR(3) COLLATE utf8mb4_bin NOT NULL,
+    standard_fare DECIMAL(12,2) NOT NULL,
+    offered_fare DECIMAL(12,2) NOT NULL,
+    advance DECIMAL(12,2) NOT NULL DEFAULT 0,
+    status VARCHAR(16) COLLATE utf8mb4_bin NOT NULL DEFAULT 'draft',
+    valid_until DATETIME NOT NULL,
+    details JSON NOT NULL,
+    internal_reason VARCHAR(400) DEFAULT NULL,
+    token_hash BINARY(32) DEFAULT NULL,
+    verification_hash VARCHAR(255) COLLATE utf8mb4_bin DEFAULT NULL,
+    issued_at DATETIME DEFAULT NULL,
+    issued_by BIGINT UNSIGNED DEFAULT NULL,
+    responded_at DATETIME DEFAULT NULL,
+    acceptance JSON DEFAULT NULL,
+    created_by BIGINT UNSIGNED NOT NULL,
+    updated_by BIGINT UNSIGNED NOT NULL,
+    revision INT UNSIGNED NOT NULL DEFAULT 1,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), UNIQUE KEY uq_quotation_reference (reference),
+    UNIQUE KEY uq_quotation_token (token_hash), UNIQUE KEY uq_quotation_previous (previous_id),
+    KEY ix_quotation_status_validity (status,valid_until,id),
+    KEY ix_quotation_customer (customer_id,created_at,id),
+    KEY ix_quotation_source_booking (source_booking_id,id),
+    CHECK (standard_fare>=0 AND offered_fare>=0 AND advance>=0 AND advance<=offered_fare),
+    FOREIGN KEY (customer_id) REFERENCES customers(id),
+    FOREIGN KEY (enquiry_id) REFERENCES enquiries(id),
+    FOREIGN KEY (source_booking_id) REFERENCES bookings(id),
+    FOREIGN KEY (booking_id) REFERENCES bookings(id),
+    FOREIGN KEY (previous_id) REFERENCES quotations(id),
+    FOREIGN KEY (fare_rule_id) REFERENCES fare_rules(id),
+    FOREIGN KEY (created_by) REFERENCES admin_users(id),
+    FOREIGN KEY (updated_by) REFERENCES admin_users(id),
+    FOREIGN KEY (issued_by) REFERENCES admin_users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO permissions (code,description) VALUES
+    ('bookings.quotations.view','View quotations and history'),
+    ('bookings.quotations.create','Create quotation drafts'),
+    ('bookings.quotations.edit','Edit quotation drafts'),
+    ('bookings.quotations.issue','Issue quotations to customers'),
+    ('bookings.quotations.revise','Revise quotations'),
+    ('bookings.quotations.withdraw','Withdraw quotations'),
+    ('bookings.quotations.negotiate','Approve negotiated quotation fares'),
+    ('bookings.quotations.discount','Apply booking-specific quotation discounts'),
+    ('bookings.quotations.advance','Set booking-specific quotation advances'),
+    ('bookings.quotations.offline','Record offline quotation acceptance');
+INSERT INTO role_permissions (role_id,permission_id)
+SELECT r.id,p.id FROM roles r CROSS JOIN permissions p
+WHERE r.code='owner' AND p.code LIKE 'bookings.quotations.%';
+
+CREATE TABLE expense_types (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    code VARCHAR(40) COLLATE utf8mb4_bin NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    treatments JSON NOT NULL,
+    active TINYINT UNSIGNED NOT NULL DEFAULT 1,
+    PRIMARY KEY (id), UNIQUE KEY uq_expense_type_code (code),
+    KEY ix_expense_type_active (active,name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE fare_expense_rules (
+    fare_rule_id BIGINT UNSIGNED NOT NULL,
+    expense_type_id BIGINT UNSIGNED NOT NULL,
+    treatment VARCHAR(16) COLLATE utf8mb4_bin NOT NULL,
+    amount DECIMAL(12,2) DEFAULT NULL,
+    remarks VARCHAR(400) DEFAULT NULL,
+    updated_by BIGINT UNSIGNED NOT NULL,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (fare_rule_id,expense_type_id),
+    CHECK ((treatment='fixed' AND amount IS NOT NULL AND amount>0) OR (treatment<>'fixed' AND amount IS NULL)),
+    FOREIGN KEY (fare_rule_id) REFERENCES fare_rules(id),
+    FOREIGN KEY (expense_type_id) REFERENCES expense_types(id),
+    FOREIGN KEY (updated_by) REFERENCES admin_users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO expense_types (code,name,treatments) VALUES
+    ('petrol','Petrol','["included","direct","actual","fixed","na"]'),
+    ('diesel','Diesel','["included","direct","actual","fixed","na"]'),
+    ('cng','CNG','["included","direct","actual","fixed","na"]'),
+    ('ev-charging','EV charging','["included","direct","actual","fixed","na"]'),
+    ('toll','Toll / FASTag','["included","direct","actual","fixed","na"]'),
+    ('parking','Parking','["included","direct","actual","fixed","na"]'),
+    ('driver-food','Driver food','["included","direct","actual","fixed","na"]'),
+    ('driver-accommodation','Driver accommodation','["included","direct","actual","fixed","na"]'),
+    ('driver-allowance','Driver allowance','["included","fixed","na"]'),
+    ('night-halt','Night halt','["included","fixed","na"]'),
+    ('night-charge','Night-time charge','["included","fixed","na"]'),
+    ('state-entry-tax','State entry tax','["included","direct","actual","fixed","na"]'),
+    ('permit','Permit charge','["included","direct","actual","fixed","na"]');
+
+INSERT INTO permissions (code,description) VALUES
+    ('pricing.expense-responsibility.view','View configurable trip expense responsibilities'),
+    ('pricing.expense-responsibility.edit','Manage expense types and fare package expense responsibilities');
+INSERT INTO role_permissions (role_id,permission_id)
+SELECT r.id,p.id FROM roles r CROSS JOIN permissions p
+WHERE r.code='owner' AND p.code LIKE 'pricing.expense-responsibility.%';
+
+INSERT INTO permissions (code,description) VALUES
+    ('bookings.quotations.modify-booking','Issue revisions to existing bookings');
+INSERT INTO role_permissions (role_id,permission_id)
+SELECT r.id,p.id FROM roles r CROSS JOIN permissions p
+WHERE r.code='owner' AND p.code='bookings.quotations.modify-booking';
+
+ALTER TABLE fare_rules
+    ADD COLUMN package_code VARCHAR(40) COLLATE utf8mb4_bin DEFAULT NULL,
+    ADD COLUMN package_style VARCHAR(14) NOT NULL DEFAULT 'custom',
+    ADD COLUMN season VARCHAR(12) NOT NULL DEFAULT 'standard',
+    ADD COLUMN weekday_mask TINYINT UNSIGNED NOT NULL DEFAULT 127,
+    ADD COLUMN distance_basis VARCHAR(16) NOT NULL DEFAULT 'pickup-drop',
+    ADD COLUMN garage_out_km DECIMAL(8,2) DEFAULT NULL,
+    ADD COLUMN garage_return_km DECIMAL(8,2) DEFAULT NULL,
+    ADD COLUMN empty_return_km DECIMAL(8,2) DEFAULT NULL,
+    ADD COLUMN free_wait_minutes INT UNSIGNED NOT NULL DEFAULT 0;
+
+ALTER TABLE pricing_discounts
+    ADD COLUMN customer_id BIGINT UNSIGNED DEFAULT NULL,
+    ADD CONSTRAINT fk_discount_customer FOREIGN KEY (customer_id) REFERENCES customers(id),
+    ADD KEY ix_discount_customer (customer_id,status);
+
+CREATE TABLE trip_expenses (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    booking_id BIGINT UNSIGNED NOT NULL,
+    expense_code VARCHAR(40) COLLATE utf8mb4_bin NOT NULL,
+    expense_label VARCHAR(100) NOT NULL,
+    payer VARCHAR(10) NOT NULL,
+    amount DECIMAL(12,2) NOT NULL,
+    receipt_file_id BIGINT UNSIGNED DEFAULT NULL,
+    request_key BINARY(32) NOT NULL,
+    remarks VARCHAR(400) NOT NULL,
+    status VARCHAR(12) NOT NULL,
+    recorded_by BIGINT UNSIGNED NOT NULL,
+    reviewed_by BIGINT UNSIGNED DEFAULT NULL,
+    reviewed_at DATETIME DEFAULT NULL,
+    recorded_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (id), UNIQUE KEY uq_trip_expense_request (request_key),
+    KEY ix_trip_expense_booking (booking_id,status,id),
+    CHECK (amount>0),
+    FOREIGN KEY (booking_id) REFERENCES bookings(id),
+    FOREIGN KEY (receipt_file_id) REFERENCES b2_files(id),
+    FOREIGN KEY (recorded_by) REFERENCES admin_users(id),
+    FOREIGN KEY (reviewed_by) REFERENCES admin_users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO permissions (code,description) VALUES
+    ('bookings.trip-expenses.view','View trip expenses and proof'),
+    ('bookings.trip-expenses.record','Record trip expenses and upload proof'),
+    ('bookings.trip-expenses.approve','Approve or reject operator-paid expenses');
+INSERT INTO role_permissions (role_id,permission_id)
+SELECT r.id,p.id FROM roles r CROSS JOIN permissions p
+WHERE r.code='owner' AND p.code LIKE 'bookings.trip-expenses.%';
+
+ALTER TABLE trip_actuals
+    ADD COLUMN carried_km DECIMAL(10,2) NOT NULL DEFAULT 0,
+    ADD COLUMN segment_odometer DECIMAL(12,2) DEFAULT NULL,
+    ADD COLUMN vehicle_changes INT UNSIGNED NOT NULL DEFAULT 0;
+
+INSERT INTO permissions (code,description) VALUES
+    ('bookings.ongoing-trips.replace','Replace a driver or vehicle and record the handover'),
+    ('bookings.ongoing-trips.extend','Extend a trip using agreed pricing and availability'),
+    ('bookings.upcoming-trips.delay','Record flight or train delays and recheck availability'),
+    ('bookings.ongoing-trips.upgrade','Authorize a free capacity upgrade');
+INSERT INTO role_permissions (role_id,permission_id)
+SELECT r.id,p.id FROM roles r CROSS JOIN permissions p WHERE r.code='owner'
+    AND p.code IN ('bookings.ongoing-trips.replace','bookings.ongoing-trips.extend','bookings.upcoming-trips.delay','bookings.ongoing-trips.upgrade');
+
+ALTER TABLE quotations MODIFY COLUMN fare_rule_id BIGINT UNSIGNED DEFAULT NULL;
+ALTER TABLE bookings
+    MODIFY COLUMN category_id BIGINT UNSIGNED DEFAULT NULL,
+    ADD COLUMN group_code CHAR(24) COLLATE utf8mb4_bin DEFAULT NULL,
+    ADD KEY ix_booking_group (group_code,id);
+ALTER TABLE booking_fare_snapshots MODIFY COLUMN fare_rule_id BIGINT UNSIGNED DEFAULT NULL;
+ALTER TABLE trip_assignments MODIFY COLUMN vehicle_id BIGINT UNSIGNED DEFAULT NULL;
+INSERT INTO company_settings(code,details) VALUES('special-trips','{}');
+INSERT INTO permissions(code,description) VALUES
+    ('bookings.special-services.view','View special service configuration'),
+    ('bookings.special-services.edit','Enable special services and configure their requirements');
+INSERT INTO role_permissions (role_id,permission_id)
+SELECT r.id,p.id FROM roles r CROSS JOIN permissions p
+WHERE r.code='owner' AND p.code LIKE 'bookings.special-services.%';
+
+INSERT INTO permissions (code,description) VALUES
+    ('bookings.quotations.expense-override','Change expense responsibility for a negotiated booking');
+INSERT INTO role_permissions (role_id,permission_id)
+SELECT r.id,p.id FROM roles r CROSS JOIN permissions p
+WHERE r.code='owner' AND p.code='bookings.quotations.expense-override';
+-- Booking financial policies and payment evidence. Apply once after E1.
+INSERT INTO company_settings(code,details) VALUES ('booking-finance','{}');
+
+ALTER TABLE bookings
+    ADD advance_override JSON DEFAULT NULL,
+    ADD cancellation_finance JSON DEFAULT NULL,
+    ADD cancellation_request JSON DEFAULT NULL;
+
+ALTER TABLE payments
+    ADD channel VARCHAR(20) NOT NULL DEFAULT 'staff',
+    ADD decision_reason VARCHAR(400) DEFAULT NULL,
+    ADD credited_at DATETIME DEFAULT NULL,
+    ADD collection_stage VARCHAR(20) DEFAULT NULL,
+    ADD collected_by BIGINT UNSIGNED DEFAULT NULL,
+    ADD cash_independent TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    ADD reference_checked TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    ADD verified_reference VARCHAR(120) GENERATED ALWAYS AS (
+        CASE WHEN reference_checked=1 AND status='successful' AND reversed_at IS NULL THEN NULLIF(TRIM(reference),'') END
+    ) STORED,
+    ADD reference_scope VARCHAR(32) COLLATE utf8mb4_bin GENERATED ALWAYS AS (
+        CASE WHEN method IN ('upi','upi-qr') THEN 'upi'
+             WHEN method IN ('bank','imps','neft','rtgs') THEN 'bank'
+             ELSE method END
+    ) STORED,
+    ADD UNIQUE KEY uq_verified_payment_reference (reference_scope,verified_reference),
+    ADD FOREIGN KEY (collected_by) REFERENCES admin_users(id),
+    DROP INDEX uq_payment_reference;
+
+ALTER TABLE refunds
+    ADD kind VARCHAR(20) NOT NULL DEFAULT 'other',
+    ADD reference_checked TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    ADD reference_scope VARCHAR(32) COLLATE utf8mb4_bin GENERATED ALWAYS AS (
+        CASE WHEN method IN ('upi','upi-qr') THEN 'upi'
+             WHEN method IN ('bank','imps','neft','rtgs') THEN 'bank'
+             ELSE method END
+    ) STORED,
+    ADD processed_reference VARCHAR(120) GENERATED ALWAYS AS (
+        CASE WHEN reference_checked=1 AND status='processed' THEN NULLIF(TRIM(reference),'') END
+    ) STORED,
+    ADD UNIQUE KEY uq_refund_processed_reference (reference_scope,processed_reference),
+    ADD proof_mime VARCHAR(24) DEFAULT NULL,
+    ADD proof_path VARCHAR(80) COLLATE utf8mb4_bin DEFAULT NULL;
+
+CREATE TABLE payment_proofs (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    booking_id BIGINT UNSIGNED NOT NULL,
+    request_key BINARY(32) NOT NULL,
+    method VARCHAR(32) COLLATE utf8mb4_bin NOT NULL,
+    reference VARCHAR(120) DEFAULT NULL,
+    amount DECIMAL(12,2) NOT NULL,
+    currency CHAR(3) NOT NULL,
+    purpose VARCHAR(12) NOT NULL,
+    paid_at DATETIME NOT NULL,
+    payer VARCHAR(120) NOT NULL,
+    third_party VARCHAR(200) DEFAULT NULL,
+    remarks VARCHAR(400) DEFAULT NULL,
+    destination JSON DEFAULT NULL,
+    proof_mime VARCHAR(24) DEFAULT NULL,
+    proof_path VARCHAR(80) COLLATE utf8mb4_bin DEFAULT NULL,
+    status VARCHAR(12) NOT NULL DEFAULT 'pending',
+    submitted_by BIGINT UNSIGNED DEFAULT NULL,
+    submitted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    resolved_by BIGINT UNSIGNED DEFAULT NULL,
+    resolved_at DATETIME DEFAULT NULL,
+    decision_reason VARCHAR(400) DEFAULT NULL,
+    payment_id BIGINT UNSIGNED DEFAULT NULL,
+    PRIMARY KEY (id),
+    UNIQUE KEY uq_proof_request (request_key),
+    UNIQUE KEY uq_proof_payment (payment_id),
+    KEY ix_proof_booking (booking_id,status),
+    KEY ix_proof_status (status,submitted_at,id),
+    KEY ix_proof_reference (reference),
+    CHECK (amount > 0),
+    FOREIGN KEY (booking_id) REFERENCES bookings(id),
+    FOREIGN KEY (submitted_by) REFERENCES admin_users(id),
+    FOREIGN KEY (resolved_by) REFERENCES admin_users(id),
+    FOREIGN KEY (payment_id) REFERENCES payments(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO permissions(code,description) VALUES
+    ('settings.booking-policies.view','View booking financial policies'),
+    ('settings.booking-policies.edit','Manage advance and cancellation policies'),
+    ('settings.payment-settings.destinations','Manage published UPI and bank destination details'),
+    ('bookings.all-bookings.advance-view','View booking advance requirements'),
+    ('bookings.all-bookings.waive-advance','Waive an advance or review a late payment'),
+    ('bookings.all-bookings.waive-cancellation','Waive a cancellation charge'),
+    ('payments.payment-proofs.view','View payment proofs and their files'),
+    ('payments.payment-proofs.submit','Record offline payment proof'),
+    ('payments.payment-proofs.verify','Approve payment evidence'),
+    ('payments.payment-proofs.reject','Reject or request corrected evidence'),
+    ('payments.payment-transactions.cash-record','Record booking cash collections'),
+    ('payments.payment-transactions.cash-direct','Verify own cash collection when permitted'),
+    ('payments.payment-transactions.cash-approve','Approve pending cash collections'),
+    ('payments.payment-transactions.excess','Record verified excess funds'),
+    ('payments.payment-transactions.receipt','Generate payment receipts'),
+    ('payments.refunds.download','Download private refund documents');
+
+INSERT INTO role_permissions(role_id,permission_id)
+SELECT r.id,p.id FROM roles r CROSS JOIN permissions p WHERE r.code='owner' AND p.code IN (
+    'settings.booking-policies.view','settings.booking-policies.edit','settings.payment-settings.destinations','bookings.all-bookings.advance-view',
+    'bookings.all-bookings.waive-advance','bookings.all-bookings.waive-cancellation',
+    'payments.payment-proofs.view','payments.payment-proofs.submit','payments.payment-proofs.verify','payments.payment-proofs.reject',
+    'payments.payment-transactions.cash-record','payments.payment-transactions.cash-direct','payments.payment-transactions.cash-approve',
+    'payments.payment-transactions.excess','payments.payment-transactions.receipt','payments.refunds.download'
+);

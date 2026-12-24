@@ -19,15 +19,57 @@ require __DIR__ . '/includes/app-header.php';
 require_once __DIR__ . '/../app/data/b2-masters.php';
 require_once __DIR__ . '/../app/bookings.php';
 require_once __DIR__ . '/../app/data/booking-dashboard.php';
+require_once __DIR__ . '/../app/data/billing-lists.php';
+require_once __DIR__ . '/includes/billing-fields.php';
 
 $db = cab_pdo();
 $resources = dashboard_resources($db);
+$showFinance = cab_admin_can($db,(int)$admin_account['id'],'payments.payment-transactions.view') && company_settings_available($db);
+$financeLabel = static function (array $amounts): string {
+    $labels = [];
+    foreach ($amounts as $code=>$amount) {$labels[] = billing_amount((int)$amount,$code);}
+    return $labels ? implode(' · ',$labels) : '0';
+};
 foreach (['today'=>1,'7d'=>7,'30d'=>30] as $rangeKey=>$days) {
     $dashboard_date_ranges[$rangeKey] = ['label'=>$dashboard_date_ranges[$rangeKey]['label'],
         'bookings_dir'=>'neutral','avail_vehicles'=>$resources['vehicles_free'],'total_vehicles'=>$resources['vehicles_total'],
         'avail_drivers'=>$resources['drivers_free'],'total_drivers'=>$resources['drivers_total'],
         'revenue'=>0,'pending_pay'=>0,'collected_pay'=>0,'revenue_trend'=>'','revenue_dir'=>'neutral','revenue_series'=>[]]
         + dashboard_bookings($db,$days) + crm_summary($db,$days);
+    if ($showFinance) {
+        $finance = billing_dashboard($db,$days);
+        $collected = [];
+        $methods = [];
+        foreach ($finance['methods'] as $method) {
+            $code = $method['currency'];
+            $collected[$code] = ($collected[$code] ?? 0) + (int)$method['amount'];
+            $methods[] = (billing_methods()[$method['method']] ?? $method['method']).' · '.billing_amount((int)$method['amount'],$code);
+        }
+        $net = $collected;
+        foreach ($finance['refunds'] as $refund) {
+            $net[$refund['currency']] = ($net[$refund['currency']] ?? 0) - (int)$refund['amount'];
+        }
+        $trend = [];
+        foreach ($finance['series'] as $code=>$dates) {
+            foreach ($dates as $date=>$amount) {$trend[$date][] = billing_amount($amount,$code);}
+        }
+        ksort($trend);
+        $dashboard_date_ranges[$rangeKey]['finance'] = [
+            'net'=>$financeLabel($net),'collected'=>$financeLabel($collected),
+            'refunds'=>$financeLabel(array_column($finance['refunds'],'amount','currency')),
+            'invoices'=>$financeLabel(array_column($finance['invoices'],'amount','currency')),
+            'pending'=>$financeLabel(array_column($finance['pending'],'amount','currency')),
+            'methods'=>implode(' · ',$methods),'trend'=>$trend,
+            'verification'=>(string)$finance['verification'],
+            'agreed'=>$financeLabel(array_column($finance['balances'],'agreed','currency')),
+            'advance-due'=>$financeLabel(array_column($finance['balances'],'advance_due','currency')),
+            'advance-received'=>$financeLabel(array_column($finance['balances'],'advance_received','currency')),
+            'advance-remaining'=>$financeLabel(array_column($finance['balances'],'advance_remaining','currency')),
+            'final-due'=>$financeLabel(array_column($finance['balances'],'final_due','currency')),
+            'retained'=>$financeLabel(array_column($finance['balances'],'retained','currency'))
+        ];
+    }
+
 }
 $dashboard_crm_summary=$dashboard_date_ranges['today'];
 $dashboard_crm_summary['recent_activity']=crm_recent_activity($db);
@@ -41,6 +83,11 @@ $dashboard_fleet_summary=[
 $dashboard_bookings=[];
 foreach (['requests','upcoming','ongoing','completed'] as $bucket) {
     $dashboard_bookings[$bucket]=cab_admin_can($db,(int)$admin_account['id'],'bookings.all-bookings.view') ? dashboard_recent_bookings($db,$bucket) : [];
+    foreach ($dashboard_bookings[$bucket] as &$recent) {
+        $recent['payment'] = $showFinance ? billing_booking_status($db,$recent['number']) : '—';
+        $recent['payment_tone'] = $recent['payment']==='Settled' ? 'success' : 'neutral';
+    }
+    unset($recent);
 }
 $today_label   = (new DateTimeImmutable('now',cab_business_timezone()))->format('l, d M Y');
 $currency      = isset($site['currency_symbol']) ? $site['currency_symbol'] : '₹';
@@ -114,18 +161,18 @@ $booking_tabs = [
 
       <article class="dash-kpi-card">
         <div class="dash-kpi-card__top">
-          <span class="dash-kpi-card__label">Collected Revenue</span>
+          <span class="dash-kpi-card__label">Net Collections</span>
           <span class="dash-kpi-icon dash-kpi-icon--accent">
             <i data-lucide="indian-rupee" aria-hidden="true"></i>
           </span>
         </div>
-        <div class="dash-kpi-card__value">Pending</div>
+        <div class="dash-kpi-card__value" id="finance-net"><?php echo e($default_range['finance']['net'] ?? '—'); ?></div>
         <div class="dash-kpi-card__foot">
           <span class="dash-trend">
             <i data-lucide="trending-up" style="width:13px;height:13px;" aria-hidden="true"></i>
-            <?php echo e($default_range['revenue_trend']); ?>
+            <?php echo $showFinance ? 'After processed refunds' : 'Billing access required'; ?>
           </span>
-          <span>vs previous period</span>
+          <span>Selected dates</span>
         </div>
       </article>
 
@@ -239,17 +286,21 @@ $booking_tabs = [
       </div>
     </article>
 
-    <!-- Revenue Trend -->
     <article class="adm-card">
-      <div class="adm-card__header">
-        <div>
-          <h2 class="adm-card__title">Revenue Trend</h2>
-          <p class="adm-card__subtitle">Collected revenue will be available after billing is integrated.</p>
-        </div>
-        <span class="adm-badge adm-badge--neutral">Pending</span>
-      </div>
+      <div class="adm-card__header"><div><h2 class="adm-card__title">Billing &amp; Collections</h2>
+        <p class="adm-card__subtitle">Company-local dates · Outstanding reflects current balances</p></div></div>
       <div class="adm-card__body">
-        <div class="mod-empty">No payment data yet</div>
+        <?php if ($showFinance): ?>
+        <?php foreach (['agreed'=>'Agreed booking value','advance-due'=>'Required advances','advance-received'=>'Verified advances',
+            'advance-remaining'=>'Outstanding advances','verification'=>'Pending verification','collected'=>'Gross verified collections',
+            'refunds'=>'Processed refunds','net'=>'Net collections','invoices'=>'Invoiced total','pending'=>'Outstanding',
+            'final-due'=>'Outstanding final balances','retained'=>'Retained cancellation charges','methods'=>'Payment methods'] as $key=>$label): ?>
+          <div class="dash-metric-row__head"><span><?php echo e($label); ?></span><strong id="finance-<?php echo e($key); ?>"><?php echo e($default_range['finance'][$key] ?: '—'); ?></strong></div>
+        <?php endforeach; ?>
+        <details><summary>Daily net collections</summary><ul id="finance-trend">
+          <?php foreach ($default_range['finance']['trend'] as $date=>$amounts): ?><li><?php echo e($date.' · '.implode(' · ',$amounts)); ?></li><?php endforeach; ?>
+        </ul></details>
+        <?php else: ?><p>Billing access required.</p><?php endif; ?>
       </div>
     </article>
 

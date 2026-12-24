@@ -59,7 +59,7 @@
     var $form = $('#booking-request-form');
     if (!$form.length) { return; }
     var $mode = $form.find('[name=service]');
-    var names = ['area_id','terminal_id','package_id'];
+    var names = ['area_id','terminal_id','package_id','fare_rule_id'];
     var source = {};
     $.each(names, function (_, name) {
       source[name] = $form.find('[name='+name+'] option').clone();
@@ -104,6 +104,9 @@
           && (($o.attr('data-area') !== '0' && $o.attr('data-area') === field('area_id').val())
             || ($o.attr('data-area') === '0' && $o.attr('data-city') === location));
       });
+      options('fare_rule_id', function ($o) {
+        return $o.attr('data-service') === mode && $o.attr('data-category') === field('category_id').val();
+      });
       $.each(['pickup_at','category_id','pickup_id','drop_id','return_at','airport_id','direction','package_id','name','mobile','pickup_address','drop_address','passengers','terms'], function (_, name) {
         var $field = field(name);
         $field.prop('required', !$field.prop('disabled'));
@@ -119,7 +122,7 @@
         $.each(contact, function (name, value) { field(name).val(value || ''); });
       }
     });
-    var quoteFields = '[name=service],[name=category_id],[name=pickup_id],[name=drop_id],[name=location_id],[name=area_id],[name=airport_id],[name=terminal_id],[name=direction],[name=package_id],[name=pickup_at],[name=return_at],[name=distance_km],[name=duration_minutes],[name=waiting_minutes],[name=coupon]';
+    var quoteFields = '[name=service],[name=category_id],[name=pickup_id],[name=drop_id],[name=location_id],[name=area_id],[name=airport_id],[name=terminal_id],[name=direction],[name=package_id],[name=fare_rule_id],[name=pickup_at],[name=return_at],[name=distance_km],[name=duration_minutes],[name=waiting_minutes],[name=coupon]';
     $form.on('input change', quoteFields, function () { $('#submit-booking-request').prop('disabled', true); });
     $form.on('reset', function () {
       window.setTimeout(function () { sync(); $('#submit-booking-request').prop('disabled', true); }, 0);

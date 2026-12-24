@@ -71,6 +71,11 @@ try {
             $choices[$field] = array_column(pricing_options($db, $definition[3]), null, 'id');
         }
         $input[$field] = (string) ($record[$field] ?? $definition[4] ?? '');
+        if ($field==='weekday_mask' && $record) {
+            $days=[];
+            for ($day=1;$day<=7;$day++) {if ((int)$record['weekday_mask'] & (1 << ($day-1))) {$days[]=$day;}}
+            $input[$field]=implode(',',$days);
+        }
         if ($definition[1] === 'time') {
             $input[$field] = substr($input[$field], 0, 5);
         }

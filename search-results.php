@@ -32,15 +32,33 @@ try {
     $_SESSION['booking_quotes']=array_slice($previousQuotes,-25,null,true);
     $reason='';
     foreach ($masters['categories'] as $category) {
-        if ($input['service']==='hourly' && !array_filter($masters['packages'],static function ($package) use ($input,$category) {
-            return (string)$package['id']===$input['package_id'] && (int)$package['category_id']===(int)$category['id'];
-        })) {continue;}
-        try {
-            $quote=booking_issue_quote($db,$input+['category_id'=>(string)$category['id']],$site['currency_code'],false);
-            $_SESSION['booking_quotes'][$quote['token']]['hint']=booking_public_hint($params,$input['service']);
-            $results[]=['quote'=>$quote,'category'=>$category,'photo'=>booking_category_has_photo($db,(int)$category['id'])];
-        } catch (DomainException $failure) {
-            $reason=$failure->getMessage();
+        $draft=$input+['category_id'=>(string)$category['id']];
+        $drafts=[$draft];
+        if ($input['service']==='hourly') {
+            $drafts=[];
+            foreach ($masters['packages'] as $package) {
+                if ((int)$package['category_id']===(int)$category['id']) {
+                    $drafts[]=array_replace($draft,['package_id'=>(string)$package['id']]);
+                }
+            }
+        }
+        foreach ($drafts as $candidate) {
+            try {
+                $trip=pricing_context($db,$candidate,cab_business_timezone());
+                $rules=pricing_rule_choices(pricing_fares($db,$trip['service'],$trip['category_id'],$trip['date']),$trip);
+                foreach ($rules as $rule) {
+                    try {
+                        $selected=$candidate+['fare_rule_id'=>(string)$rule['id']];
+                        $quote=booking_issue_quote($db,$selected,$site['currency_code'],false);
+                        $_SESSION['booking_quotes'][$quote['token']]['hint']=booking_public_hint($params,$input['service']);
+                        $results[]=['quote'=>$quote,'category'=>$category,'photo'=>booking_category_has_photo($db,(int)$category['id'])];
+                    } catch (DomainException $failure) {
+                        $reason=$failure->getMessage();
+                    }
+                }
+            } catch (DomainException $failure) {
+                $reason=$failure->getMessage();
+            }
         }
     }
     if (!$results) {$error=$reason ?: 'No published category has a fare for this trip.';}
@@ -64,10 +82,11 @@ include __DIR__.'/includes/header.php';
     <article class="bg-white border border-slate-200 rounded-2xl p-5 space-y-3">
       <?php if ($result['photo']): ?><img class="w-full h-40 object-cover rounded-xl" src="<?php echo e(page_url('category-photo.php?category='.$category['id'])); ?>" alt="<?php echo e($category['name']); ?>" loading="lazy"><?php endif; ?>
       <h2 class="text-xl font-extrabold"><?php echo e($category['name']); ?></h2>
+      <p class="font-bold"><?php echo e($estimate['rule']['name']); ?><?php if (!empty($estimate['package_code'])): ?> · <?php echo e(['custom'=>'Custom package','inclusive'=>'All inclusive','cab-only'=>'Cab only'][$estimate['package_style']]); ?><?php endif; ?></p>
       <p class="text-sm text-slate-600"><?php echo (int)$category['seats']; ?> seats · <?php echo (int)$category['luggage']; ?> bags</p>
       <?php include __DIR__.'/includes/booking-estimate.php'; ?>
       <p class="font-extrabold"><?php echo e($estimate['currency'].' '.$estimate['payable']); ?> estimated payable</p>
-      <a class="btn-accent inline-flex" href="<?php echo e(page_url('booking.php?quote='.$quote['token'])); ?>">Select Cab</a>
+      <a class="btn-accent inline-flex" href="<?php echo e(page_url('booking.php?quote='.$quote['token'])); ?>">Select Package</a>
     </article>
   <?php endforeach; ?>
   </div>

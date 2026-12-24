@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/config/site.php';
 $page_title       = 'Outstation One-Way Cab — ' . $site['business_name'];
-$page_description = 'Check illustrative fares for single-direction intercity one-way cab travel across major cities.';
+$page_description = 'Check fares for single-direction intercity one-way cab travel across major cities.';
 $active_nav       = 'services';
 include __DIR__ . '/includes/header.php';
 $srv = $services['one_way'];
@@ -38,7 +38,7 @@ $srv = $services['one_way'];
         </ul>
       </div>
       <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6">
-        <h2 class="text-lg font-bold text-slate-900 mb-4">Popular One-Way Routes (Sample)</h2>
+        <h2 class="text-lg font-bold text-slate-900 mb-4">Popular One-Way Routes</h2>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <?php foreach (array_slice($popular_routes, 0, 4) as $r): ?>
             <div class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
@@ -46,9 +46,9 @@ $srv = $services['one_way'];
                 <div class="text-sm font-bold text-slate-900"><?php echo e($r['from'] . ' → ' . $r['to']); ?></div>
                 <div class="text-xs text-slate-500"><?php echo e((string) $r['distance_km']); ?> km · <?php echo e($r['duration']); ?></div>
               </div>
-              <a href="<?php echo e(page_url('search-results.php?service=one_way&from=' . urlencode($r['from']) . '&to=' . urlencode($r['to']) . '&pickup_date=' . urlencode(date('Y-m-d', strtotime('+1 day'))))); ?>"
+              <a href="<?php echo e(page_url('index.php?service=one_way&from=' . urlencode($r['from']) . '&to=' . urlencode($r['to']) . '#booking-widget')); ?>"
                  class="card-book-action text-xs font-bold text-amber-700 hover:text-amber-800 whitespace-nowrap">
-                From <?php echo e(format_price($r['starting'])); ?>
+                Check fare
               </a>
             </div>
           <?php endforeach; ?>
@@ -58,4 +58,12 @@ $srv = $services['one_way'];
   </div>
 </section>
 
+<?php if ($faq_items || $occasions): ?><section class="site-shell py-10 space-y-8">
+  <?php if ($occasions): ?><div class="occasions-grid"><?php foreach ($occasions as $occasion): ?>
+    <article class="occasion-card"><h3><?php echo e($occasion['title']); ?></h3><p><?php echo e($occasion['description']); ?></p>
+      <?php if (!empty($occasion['cta']) && !empty($occasion['url'])): ?><a class="text-action" href="<?php echo e(website_link($occasion['url'])); ?>"><?php echo e($occasion['cta']); ?></a><?php endif; ?>
+    </article>
+  <?php endforeach; ?></div><?php endif; ?>
+  <?php if ($faq_items): include __DIR__.'/includes/faq-list.php'; endif; ?>
+</section><?php endif; ?>
 <?php include __DIR__ . '/includes/footer.php'; ?>

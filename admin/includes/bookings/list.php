@@ -31,7 +31,7 @@ $size=in_array($size,[10,25,50,100],true)?$size:10;
 $error='';
 $statuses=['new'=>'New Request','confirmed'=>'Confirmed','ongoing'=>'Ongoing','completed'=>'Completed','cancelled'=>'Cancelled'];
 try {
-    $filter=['q'=>$search,'service'=>isset(booking_modes()[$service])?$service:'','status'=>isset($statuses[$status])?$status:''];
+    $filter=['q'=>$search,'service'=>isset(booking_modes(true)[$service])?$service:'','status'=>isset($statuses[$status])?$status:''];
     if ($from!=='') {$filter['from']=crm_utc($from.'T00:00');}
     if ($through!=='') {
         $last=cab_business_datetime($through.'T00:00',cab_business_timezone())->modify('+1 day');
@@ -64,7 +64,7 @@ require __DIR__.'/../app-header.php';
       <input type="hidden" name="view" value="<?php echo e($view); ?>">
       <div class="mod-search"><input type="search" name="q" value="<?php echo e($search); ?>" placeholder="Search reference or customer" aria-label="Search bookings"></div>
       <div class="mod-filters">
-        <select class="mod-select" name="service" aria-label="Service"><option value="">All services</option><?php foreach (booking_modes() as $key=>$label): ?><option value="<?php echo e($key); ?>" <?php echo $service===$key?'selected':''; ?>><?php echo e($label); ?></option><?php endforeach; ?></select>
+        <select class="mod-select" name="service" aria-label="Service"><option value="">All services</option><?php foreach (booking_modes(true) as $key=>$label): ?><option value="<?php echo e($key); ?>" <?php echo $service===$key?'selected':''; ?>><?php echo e($label); ?></option><?php endforeach; ?></select>
         <select class="mod-select" name="status" aria-label="Status"><option value="">All statuses</option><?php foreach ($statuses as $key=>$label): ?><option value="<?php echo e($key); ?>" <?php echo $status===$key?'selected':''; ?>><?php echo e($label); ?></option><?php endforeach; ?></select>
         <label>From <input type="date" class="mod-select" name="from" value="<?php echo e($from); ?>"></label>
         <label>Through <input type="date" class="mod-select" name="through" value="<?php echo e($through); ?>"></label>
@@ -74,7 +74,7 @@ require __DIR__.'/../app-header.php';
         <button class="adm-btn adm-btn--soft">Apply</button><a class="adm-btn adm-btn--ghost" href="<?php echo e($url.'?view='.$view); ?>">Clear filters</a>
       </div>
     </div></form>
-    <?php $chips=['q'=>$search,'service'=>booking_modes()[$service] ?? '', 'status'=>$statuses[$status] ?? '', 'from'=>$from,'through'=>$through]; ?>
+    <?php $chips=['q'=>$search,'service'=>booking_modes(true)[$service] ?? '', 'status'=>$statuses[$status] ?? '', 'from'=>$from,'through'=>$through]; ?>
     <?php if (array_filter($chips)): ?><div class="mod-active-filters">
       <?php foreach ($chips as $key=>$value): if ($value==='') {continue;} ?>
         <span class="mod-chip"><?php echo e($value); ?> <a href="<?php echo e($url.'?'.http_build_query(array_replace($state,[$key=>'']))); ?>" aria-label="Remove filter">&times;</a></span>
@@ -83,7 +83,7 @@ require __DIR__.'/../app-header.php';
     <?php if (!$result['rows']): ?><div class="mod-empty"><strong>No bookings match</strong></div><?php else: ?>
       <div class="mod-desktop-view adm-table-wrap"><table class="adm-table"><thead><tr><th>Reference</th><th>Customer</th><th>Service</th><th>Pickup</th><th>Estimated Fare</th><th>Status</th><?php if ($dispatch): ?><th>Assignment</th><?php endif; ?><th>Actions</th></tr></thead><tbody>
       <?php foreach ($result['rows'] as $row): ?><tr data-booking-id="<?php echo (int)$row['id']; ?>">
-        <td><?php echo e($row['reference']); ?></td><td><?php echo e($row['customer_name']); ?></td><td><?php echo e(booking_modes()[$row['service']]); ?></td>
+        <td><?php echo e($row['reference']); ?></td><td><?php echo e($row['customer_name']); ?></td><td><?php echo e(booking_modes(true)[$row['service']]); ?></td>
         <td><?php echo e(crm_local($row['starts_at'])); ?></td><td><?php echo e($row['currency'].' '.$row['payable']); ?></td>
         <td><span class="adm-badge adm-badge--info"><?php echo e($statuses[$row['status']]); ?></span></td>
         <?php if ($dispatch): ?><td><?php echo e($row['registration'] ? $row['registration'].' · '.$row['driver'] : 'Unassigned'); ?></td><?php endif; ?>
@@ -91,7 +91,7 @@ require __DIR__.'/../app-header.php';
       </tr><?php endforeach; ?></tbody></table></div>
       <div class="mod-mobile-view"><?php foreach ($result['rows'] as $row): ?><article class="mod-record-card" data-booking-id="<?php echo (int)$row['id']; ?>">
         <div class="mod-record-card__title"><?php echo e($row['reference'].' · '.$row['customer_name']); ?></div>
-        <div class="mod-record-card__grid"><div><?php echo e(booking_modes()[$row['service']]); ?></div><div><?php echo e(crm_local($row['starts_at'])); ?></div>
+        <div class="mod-record-card__grid"><div><?php echo e(booking_modes(true)[$row['service']]); ?></div><div><?php echo e(crm_local($row['starts_at'])); ?></div>
           <div><?php echo e($statuses[$row['status']]); ?></div><div><?php echo e($row['currency'].' '.$row['payable']); ?></div></div>
         <?php if ($dispatch): ?><p><?php echo e($row['registration'] ? $row['registration'].' · '.$row['driver'] : 'Unassigned'); ?></p><?php endif; ?>
         <?php if ($canDetail): ?><a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url('booking-view.php?id='.$row['id'])); ?>">View details</a><?php endif; ?>

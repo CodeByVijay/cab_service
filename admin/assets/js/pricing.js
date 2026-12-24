@@ -135,6 +135,13 @@
 
   function syncFareRuleForm($form, key) {
     var method = getControlValue($form, 'method');
+    var garage = getControlValue($form, 'distance_basis') === 'garage';
+    var season = getControlValue($form, 'season');
+    toggleField($form, 'garage_out_km', garage, garage);
+    toggleField($form, 'garage_return_km', garage, garage);
+    toggleField($form, 'empty_return_km', !garage, false);
+    toggleField($form, 'weekday_mask', true, season === 'weekend');
+    toggleField($form, 'ends_on', true, season === 'seasonal' || season === 'festival');
     var minKm = $.trim($form.find('[name="min_km"]').val() || '');
     var minDailyKm = $.trim($form.find('[name="min_daily_km"]').val() || '');
     var hasMinKm = (minKm !== '' && parseFloat(minKm) > 0) || (minDailyKm !== '' && parseFloat(minDailyKm) > 0);
@@ -151,7 +158,7 @@
     if (method === 'fixed') {
       toggleField($form, 'base_amount', true, true);
       toggleField($form, 'km_rate', false, false);
-      toggleField($form, 'extra_km_rate', true, hasMinKm);
+      toggleField($form, 'extra_km_rate', true, hasMinKm || garage || Number($form.find('[name=empty_return_km]').val()) > 0);
     } else if (method === 'distance') {
       toggleField($form, 'base_amount', true, false);
       toggleField($form, 'km_rate', true, true);

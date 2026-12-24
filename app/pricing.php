@@ -70,6 +70,14 @@ function pricing_area_mode(string $service): string
 function pricing_context(PDO $db, array $input, DateTimeZone $zone): array
 {
     $service = pricing_text($input['service'] ?? null);
+    if ($service==='driver-only' && ($input['special_type'] ?? '')==='driver-only') {
+        $start=cab_business_datetime(pricing_text($input['pickup_at'] ?? null),$zone);
+        $duration=pricing_id($input['duration_minutes'] ?? null);
+        if (!$duration || $duration>10080) {throw new DomainException('Set the driver booking duration in minutes, up to seven days.');}
+        return array_fill_keys(['category_id','pickup_id','drop_id','location_id','area_id','airport_id','terminal_id','package_id'],null)
+            + ['service'=>$service,'start'=>$start,'end'=>null,'date'=>$start->format('Y-m-d'),'minutes'=>$duration,
+                'direction'=>'','coupon'=>'','waiting'=>null,'distance'=>null,'city_id'=>null,'route_id'=>null];
+    }
     if (!isset(pricing_modes()[$service])) {
         throw new DomainException('Select a supported service.');
     }
@@ -78,7 +86,7 @@ function pricing_context(PDO $db, array $input, DateTimeZone $zone): array
     $start = cab_business_datetime(pricing_text($input['pickup_at'] ?? null), $zone);
     $returnTime = pricing_text($input['return_at'] ?? null);
     $end = $returnTime === '' ? null : cab_business_datetime($returnTime, $zone);
-    if (($end !== null && $end <= $start) || ($service === 'round-trip' && $end === null)) {
+    if (($end !== null && $end <= $start) || ($service === 'round-trip' && $end === null && ($input['special_type'] ?? '')!=='open-return')) {
         throw new DomainException('Enter a return time after pickup.');
     }
 
@@ -195,13 +203,17 @@ function pricing_context(PDO $db, array $input, DateTimeZone $zone): array
         'date'=>$start->format('Y-m-d'), 'city_id'=>$city, 'direction'=>$direction,
         'distance'=>$distance, 'distance_source'=>$distanceSource, 'minutes'=>$duration, 'waiting'=>$waiting,
         'route_id'=>$route === null ? null : (int) $route['id'], 'coupon'=>$coupon,
+        'fare_rule_id'=>pricing_id($input['fare_rule_id'] ?? null),'customer_id'=>pricing_id($input['customer_id'] ?? null),
+        'expense_overrides'=>$input['expense_overrides'] ?? [],
     ];
 }
 
-function pricing_match_rule(array $rows, array $trip): ?array
+function pricing_rule_choices(array $rows, array $trip): array
 {
     $matched = [];
+    $dayMask = 1 << ((int)$trip['start']->format('N')-1);
     foreach ($rows as $row) {
+        if (!((int)($row['weekday_mask'] ?? 127) & $dayMask)) {continue;}
         $service = $trip['service'];
         $priority = 0;
         if (in_array($service, ['one-way','round-trip'], true)) {
@@ -236,16 +248,31 @@ function pricing_match_rule(array $rows, array $trip): ?array
                 }
             }
         }
-        $matched[$priority][] = $row;
+        $seasonRank = ['standard'=>0,'weekend'=>1,'seasonal'=>2,'festival'=>3][$row['season'] ?? 'standard'] ?? 0;
+        $family = $row['package_code'] ?? '';
+        $matched[$family][$priority*10+$seasonRank][] = $row;
     }
-    if (!$matched) {
+    $choices = [];
+    foreach ($matched as $family=>$ranks) {
+        $best = $ranks[max(array_keys($ranks))];
+        if (count($best)!==1) {
+            throw new DomainException('Conflicting active fares match this package and pickup date.');
+        }
+        $choices[$family] = $best[0];
+    }
+    return $choices;
+}
+
+function pricing_match_rule(array $rows,array $trip): ?array
+{
+    $choices=pricing_rule_choices($rows,$trip);
+    if (!empty($trip['fare_rule_id'])) {
+        foreach ($choices as $row) {
+            if ((int)$row['id']===$trip['fare_rule_id']) {return $row;}
+        }
         return null;
     }
-    $best = $matched[max(array_keys($matched))];
-    if (count($best) !== 1) {
-        throw new DomainException('Conflicting active fares match this trip. Review the pricing configuration.');
-    }
-    return $best[0];
+    return $choices[''] ?? (reset($choices) ?: null);
 }
 
 function pricing_scope_priority(array $row, array $trip, int $fare): ?int
@@ -272,7 +299,8 @@ function pricing_discount(array $offers, array $trip, int $fare, int $subtotal, 
     $discount = 0;
     foreach ($offers as $row) {
         $scope = pricing_scope_priority($row, $trip, $fare);
-        if ($scope === null || ($row['coupon'] ?? '') !== $trip['coupon']
+        if ($scope === null || !empty($row['customer_id']) && (int)$row['customer_id']!==($trip['customer_id'] ?? null)
+            || ($row['coupon'] ?? '') !== $trip['coupon']
             || $subtotal < pricing_decimal($row['minimum_fare'] ?? '0')) {
             continue;
         }
@@ -318,6 +346,27 @@ function pricing_calculate(PDO $db, array $input, string $currency, ?DateTimeZon
 function pricing_calculate_rule(PDO $db, array $trip, array $row, string $currency): array
 {
     $distance = $trip['distance'];
+    $garageKm = ($row['distance_basis'] ?? '')==='garage'
+        ? pricing_decimal($row['garage_out_km'])+pricing_decimal($row['garage_return_km']) : 0;
+    $emptyKm = $trip['service']==='one-way' ? pricing_decimal($row['empty_return_km'] ?? '0') : 0;
+    if (($garageKm || $emptyKm) && $distance===null) {
+        throw new DomainException('This package needs the passenger trip distance before garage or return kilometres can be added.');
+    }
+    $freeWait=(int)($row['free_wait_minutes'] ?? 0);
+    if ($trip['waiting']!==null) {$trip['waiting']=max(0,$trip['waiting']-$freeWait);}
+    $expenses=[];
+    if (array_key_exists('package_style',$row)) {
+        require_once __DIR__.'/data/expense-rules.php';
+        foreach (package_expense_rules($db,(int)$row['id']) as $expense) {
+            if ($expense['active']) {$expenses[$expense['code']]=$expense;}
+        }
+        foreach ($trip['expense_overrides'] ?? [] as $code=>$expense) {$expenses[$code]=$expense;}
+    }
+    $aliases=['night-halt'=>'overnight','night-charge'=>'night'];
+    $expenseCharges=[];
+    foreach ($expenses as $code=>$expense) {
+        $expenseCharges[$aliases[$code] ?? $code]=true;
+    }
     $includedKm = pricing_decimal($row['included_km'] ?? '0');
     $includedMinutes = (int) ($row['included_minutes'] ?? 0);
     $days = 1;
@@ -345,7 +394,7 @@ function pricing_calculate_rule(PDO $db, array $trip, array $row, string $curren
     if ($trip['service'] === 'hourly' && ($distance === null || $trip['minutes'] === null)) {
         $warnings[] = 'Package overages are estimated only for supplied usage. Final charges depend on actual usage.';
     }
-    $billableKm = $distance === null ? null : max($distance, $minimumKm);
+    $billableKm = $distance === null ? null : max($distance+$garageKm+$emptyKm, $minimumKm);
     $excessKm = $billableKm === null ? null : max(0, $billableKm - $includedKm);
     $excessMinutes = $trip['minutes'] === null ? null : max(0, $trip['minutes'] - $includedMinutes);
     $transport = pricing_decimal($row['base_amount'] ?? '0');
@@ -365,7 +414,7 @@ function pricing_calculate_rule(PDO $db, array $trip, array $row, string $curren
     ];
     $handled = [];
     foreach ($builtIn as [$code, $label, $rate, $quantity, $divisor]) {
-        if ($rate === null) {
+        if ($rate === null || isset($expenseCharges[$code])) {
             continue;
         }
         $handled[$code] = true;
@@ -383,7 +432,7 @@ function pricing_calculate_rule(PDO $db, array $trip, array $row, string $curren
     foreach (pricing_applicable_rows($db, 'pricing_charges', $trip['service'], $trip['category_id'], $trip['date']) as $charge) {
         $rank = pricing_scope_priority($charge, $trip, (int) $row['id']);
         $code = $charge['code'];
-        if ($rank === null || isset($handled[$code])) {
+        if ($rank === null || isset($handled[$code]) || isset($expenseCharges[$code])) {
             continue;
         }
         if (!isset($adjustments[$code][$rank])) {
@@ -444,6 +493,19 @@ function pricing_calculate_rule(PDO $db, array $trip, array $row, string $curren
             throw new DomainException('The estimate exceeds the supported monetary range.');
         }
     }
+    foreach ($expenses as $code=>$expense) {
+        $treatment=$expense['treatment'];
+        $amount=$treatment==='fixed' ? pricing_decimal($expense['amount']) : null;
+        $line=['name'=>$expense['name'],'code'=>$code,'calculation'=>$treatment==='actual' ? 'actual' : 'fixed',
+            'treatment'=>['included'=>'included','fixed'=>'estimate','actual'=>'after-trip','direct'=>'separate','na'=>'na'][$treatment],
+            'amount'=>$amount===null ? null : pricing_money($amount)];
+        if ($treatment==='included' || $treatment==='fixed') {
+            $charges[]=$line;
+            $subtotal+=$amount ?? 0;
+        } elseif ($treatment==='direct' || $treatment==='actual') {
+            $separate[]=$line;
+        }
+    }
     if ($subtotal <= 0) {
         throw new DomainException('The matching rule did not produce a positive fare before discounts.');
     }
@@ -464,5 +526,10 @@ function pricing_calculate_rule(PDO $db, array $trip, array $row, string $curren
         'charges'=>$charges, 'subtotal'=>pricing_money($subtotal),
         'discount'=>$offer === null ? null : ['id'=>(int) $offer['id'], 'name'=>$offer['name'], 'amount'=>pricing_money($discount)],
         'payable'=>pricing_money($subtotal - $discount), 'separate_charges'=>$separate, 'warnings'=>$warnings,
-    ];
+    ] + (array_key_exists('package_style',$row) ? [
+        'package_style'=>$row['package_style'],'package_code'=>$row['package_code'],
+        'operating_km'=>pricing_money($garageKm+$emptyKm),'expense_responsibility'=>$expenses,
+        'agreed_rates'=>array_intersect_key($row,array_flip(['extra_km_rate','extra_hour_rate','waiting_hour_rate','km_rate',
+            'included_km','included_minutes','method','free_wait_minutes','distance_basis','empty_return_km','daily_allowance','overnight_rate','min_km','min_daily_km'])),
+    ] : []);
 }

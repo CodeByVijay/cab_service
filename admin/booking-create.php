@@ -57,7 +57,7 @@ $error='';
 $quote=null;
 if (($_SERVER['REQUEST_METHOD'] ?? '')==='POST') {
     try {
-        foreach (['service','pickup_id','drop_id','location_id','area_id','airport_id','terminal_id','direction','category_id','package_id',
+        foreach (['service','pickup_id','drop_id','location_id','area_id','airport_id','terminal_id','direction','category_id','package_id','fare_rule_id',
             'pickup_at','return_at','distance_km','duration_minutes','waiting_minutes','coupon','customer_id','name','mobile','email',
             'pickup_address','drop_address','passengers','luggage','flight','requirements','terms'] as $field) {
             $input[$field]=pricing_text($_POST[$field] ?? null);
@@ -110,13 +110,14 @@ require __DIR__.'/includes/app-header.php';
           'terminal_id'=>['Terminal','terminals','airport'],
           'category_id'=>['Vehicle category','categories',''],
           'package_id'=>['Rental package','packages','hourly'],
+          'fare_rule_id'=>['Fare package','fare_choices','one-way round-trip in-city airport'],
           'customer_id'=>['Existing customer','customers',''],
         ] as $field=>[$label,$source,$modes]): ?>
         <label class="adm-field" data-booking-modes="<?php echo e($modes); ?>"><span class="adm-label"><?php echo e($label); ?></span><select class="adm-input" name="<?php echo e($field); ?>">
           <option value="">Select</option>
           <?php foreach ($options[$source] as $option): ?>
             <option value="<?php echo (int)$option['id']; ?>" <?php echo (string)($input[$field]??'')===(string)$option['id']?'selected':''; ?>
-              data-airport="<?php echo (int)($option['airport_id']??0); ?>" data-transfer="<?php echo e($option['transfers']??''); ?>"
+              data-service="<?php echo e($option['service']??''); ?>" data-airport="<?php echo (int)($option['airport_id']??0); ?>" data-transfer="<?php echo e($option['transfers']??''); ?>"
               data-category="<?php echo (int)($option['category_id']??0); ?>" data-city="<?php echo (int)($option['location_id']??0); ?>"
               data-area="<?php echo (int)($option['area_id']??0); ?>" data-local="<?php echo (int)($option['local_cab']??0); ?>"
               data-hourly="<?php echo (int)($option['hourly_rental']??0); ?>" data-included="<?php echo isset($option['included_minutes'])?e($option['included_minutes'].' min / '.$option['included_km'].' km'):''; ?>"

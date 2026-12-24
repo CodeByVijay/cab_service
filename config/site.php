@@ -149,3 +149,6 @@ function whatsapp_url(?string $customText = null): string
     $msg = rawurlencode($customText ?? $site['whatsapp_text']);
     return 'https://wa.me/' . preg_replace('/[^0-9]/', '', $site['whatsapp_number']) . '?text=' . $msg;
 }
+
+require_once __DIR__.'/../app/website.php';
+$site = website_settings($site);

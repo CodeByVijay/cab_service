@@ -13,6 +13,10 @@ function crm_display(array $module, array $row, string $key): string
 $base=admin_page_url($module['page']);
 ?>
 <div class="mod-stack">
+  <?php if ($crmKey==='customers' && $mode==='view' && cab_admin_can($db,$actor,'payments.payment-transactions.view')): ?>
+    <div><a class="adm-btn adm-btn--soft" href="<?php echo e(admin_page_url('payments.php?customer='.$id)); ?>">Payment History</a></div>
+  <?php endif; ?>
+
   <div class="mod-head"><div><h1 class="mod-head__title"><?php echo e($page_heading); ?></h1></div>
     <?php if ($mode !== 'list'): ?><a class="adm-btn adm-btn--ghost" href="<?php echo e($base); ?>">Back to list</a>
     <?php elseif ($allowed['create']): ?><a class="adm-btn adm-btn--primary" href="<?php echo e($base.'?action=add'); ?>"><?php echo e($module['add']); ?></a><?php endif; ?>
@@ -66,6 +70,11 @@ $base=admin_page_url($module['page']);
       <?php if (isset($record['reference'])): ?><h2 class="adm-card__title"><?php echo e($record['reference']); ?></h2><?php endif; ?>
       <dl class="mod-record-card__grid"><?php foreach ($fields as $field=>$definition): ?><div><dt><?php echo e($definition[0]); ?></dt><dd><?php echo e(crm_display($module,$record,$field)); ?></dd></div><?php endforeach; ?></dl>
       <div class="mod-form-actions">
+        <?php if (($crmKey==='customers' && $record['status']==='active'
+                || $crmKey==='enquiries' && !in_array($record['status'],['converted','lost'],true))
+            && cab_admin_can($db,$actor,'bookings.quotations.view') && cab_admin_can($db,$actor,'bookings.quotations.create')): ?>
+          <a class="adm-btn adm-btn--soft" href="<?php echo e(admin_page_url('quotations.php?action=add&'.($crmKey==='customers' ? 'customer' : 'enquiry').'='.$id)); ?>">Create Quotation</a>
+        <?php endif; ?>
         <?php if ($allowed['edit'] && $crmKey !== 'communications'): ?><a class="adm-btn adm-btn--soft" href="<?php echo e($base.'?action=edit&id='.$id); ?>">Edit</a><?php endif; ?>
         <?php if (!empty($record['mobile'])): ?><a class="adm-btn adm-btn--ghost" href="tel:<?php echo e($record['mobile']); ?>">Call</a><a class="adm-btn adm-btn--ghost" target="_blank" rel="noopener noreferrer" href="https://wa.me/<?php echo e(ltrim($record['mobile'],'+')); ?>">WhatsApp</a><?php endif; ?>
         <?php if (($crmKey==='customers' && $allowed['archive']) || ($crmKey==='follow-ups' && $record['status']==='open' && ($allowed['complete'] || $allowed['edit']))): ?>

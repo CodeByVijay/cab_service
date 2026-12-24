@@ -1,10 +1,12 @@
 <?php
 require_once __DIR__ . '/data/crm.php';
 require_once __DIR__ . '/data/bookings.php';
+require_once __DIR__ . '/data/billing.php';
+require_once __DIR__ . '/data/booking-policies.php';
 
-function booking_modes(): array
+function booking_modes(bool $special=false): array
 {
-    return ['one-way'=>'One Way','round-trip'=>'Round Trip','in-city'=>'In-City','hourly'=>'Hourly Rental','airport'=>'Airport Transfer'];
+    return ['one-way'=>'One Way','round-trip'=>'Round Trip','in-city'=>'In-City','hourly'=>'Hourly Rental','airport'=>'Airport Transfer']+($special ? ['driver-only'=>'Driver-only service'] : []);
 }
 
 function booking_public_scope(array $quote,array $masters): void
@@ -32,10 +34,10 @@ function booking_public_scope(array $quote,array $masters): void
 function booking_quote_input(PDO $db, array $input, bool $operator): array
 {
     $service=pricing_text($input['service'] ?? null);
-    if (!isset(booking_modes()[$service])) {
+    if (!isset(booking_modes($operator)[$service])) {
         throw new DomainException('Select a service.');
     }
-    $keys=['category_id','pickup_at','coupon'];
+    $keys=['category_id','pickup_at','coupon','fare_rule_id'];
     if ($service==='one-way' || $service==='round-trip') {
         $keys=array_merge($keys,['pickup_id','drop_id']);
         if ($service==='round-trip') {$keys[]='return_at';}
@@ -50,6 +52,8 @@ function booking_quote_input(PDO $db, array $input, bool $operator): array
     }
     if ($operator) {
         $keys[]='distance_km';
+        $keys[]='customer_id';
+        $keys[]='special_type';
         $keys[]='waiting_minutes';
         if ($service!=='round-trip') {$keys[]='duration_minutes';}
     }
@@ -76,7 +80,7 @@ function booking_contact(array $input, array $quote): array
     $fields=[
         'name'=>['Name','text',true,120],'mobile'=>['Mobile','mobile',true,16],
         'email'=>['Email','email',false,254],'pickup_address'=>['Pickup address','text',true,400],
-        'drop_address'=>['Drop address','text',$quote['service']!=='hourly',400],
+        'drop_address'=>['Drop address','text',!in_array($quote['service'],['hourly','driver-only'],true),400],
         'passengers'=>['Passengers','ref',true,0],'luggage'=>['Luggage','ref',false,0],
         'flight'=>['Flight','text',false,40],'requirements'=>['Requirements','textarea',false,4000],
     ];
@@ -111,6 +115,8 @@ function booking_issue_quote(PDO $db, array $input, string $currency, bool $oper
         throw new DomainException('Select a published vehicle category.');
     }
     $estimate=booking_estimate($db,$quote,$currency);
+    $customer=$operator ? pricing_id($input['customer_id'] ?? null) : null;
+    $estimate['financial_terms']=booking_policy_preview($db,$quote,$estimate,$customer);
     $token=bin2hex(random_bytes(24));
     $_SESSION['booking_quotes'][$token]=['input'=>$quote,'estimate'=>$estimate,'operator'=>$operator,'expires'=>time()+1800];
     if ($operator) {

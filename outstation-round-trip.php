@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/config/site.php';
 $page_title       = 'Outstation Round-Trip Cab — ' . $site['business_name'];
-$page_description = 'Plan flexible multi-day outstation round-trip road journeys with dedicated AC cabs and clear illustrative fares.';
+$page_description = 'Plan flexible multi-day outstation round-trip road journeys with dedicated AC cabs and clear fares.';
 $active_nav       = 'services';
 include __DIR__ . '/includes/header.php';
 $srv = $services['round_trip'];
@@ -37,10 +37,18 @@ $srv = $services['round_trip'];
     <div>
       <h2 class="text-2xl font-extrabold text-slate-900 mb-6">Recommended Vehicles for Round Trips</h2>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        <?php foreach (['sedan', 'suv', 'premium_suv'] as $vid): $vehicle = $vehicles[$vid]; include __DIR__ . '/includes/vehicle-card.php'; endforeach; ?>
+        <?php foreach (array_slice($vehicles,0,3) as $vehicle): include __DIR__ . '/includes/vehicle-card.php'; endforeach; ?>
       </div>
     </div>
   </div>
 </section>
 
+<?php if ($faq_items || $occasions): ?><section class="site-shell py-10 space-y-8">
+  <?php if ($occasions): ?><div class="occasions-grid"><?php foreach ($occasions as $occasion): ?>
+    <article class="occasion-card"><h3><?php echo e($occasion['title']); ?></h3><p><?php echo e($occasion['description']); ?></p>
+      <?php if (!empty($occasion['cta']) && !empty($occasion['url'])): ?><a class="text-action" href="<?php echo e(website_link($occasion['url'])); ?>"><?php echo e($occasion['cta']); ?></a><?php endif; ?>
+    </article>
+  <?php endforeach; ?></div><?php endif; ?>
+  <?php if ($faq_items): include __DIR__.'/includes/faq-list.php'; endif; ?>
+</section><?php endif; ?>
 <?php include __DIR__ . '/includes/footer.php'; ?>

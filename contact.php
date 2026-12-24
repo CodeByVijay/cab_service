@@ -3,15 +3,22 @@ require_once __DIR__ . '/config/site.php';
 require_once __DIR__ . '/app/public-request.php';
 require_once __DIR__ . '/app/data/b2-masters.php';
 require_once __DIR__ . '/app/data/crm.php';
+require_once __DIR__.'/app/special-trips.php';
 
 cab_guest_session();
 $feedback = $_SESSION['contact_feedback'] ?? '';
 unset($_SESSION['contact_feedback']);
 $entered = [];
 $topics = ['booking'=>'Cab Booking Inquiry','quote'=>'Custom Route / Group Quote','corporate'=>'Corporate Travel','support'=>'General Support'];
+$special = company_settings(cab_pdo(),'special-trips');
+foreach (array_intersect_key(special_trip_types(),array_flip($special['enabled'] ?? [])) as $key=>$label) {
+    $topics['special-'.$key] = 'Special trip · '.$label;
+}
+$requested = $_GET['service'] ?? '';
+if (is_string($requested) && isset($topics['special-'.$requested])) {$entered['subject']='special-'.$requested;}
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     try {
-        foreach (['name','phone','email','subject','message'] as $field) {
+        foreach (['name','phone','email','subject','message','stops','train','flight'] as $field) {
             $entered[$field] = pricing_text($_POST[$field] ?? null);
         }
         if (!cab_csrf_valid($_POST['csrf'] ?? null)) {
@@ -28,7 +35,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if (!isset($topics[$entered['subject']]) || $entered['message']==='' || mb_strlen($entered['message'],'UTF-8')>4000) {
             throw new DomainException('Select a topic and enter a message of up to 4,000 characters.');
         }
-        crm_public_enquiry($db,$contact,$topics[$entered['subject']],$entered['message']);
+        $message=$entered['message'];
+        if (strpos($entered['subject'],'special-')===0) {
+            $kind=substr($entered['subject'],8);
+            foreach (['stops'=>'Itinerary stops','train'=>'Train details','flight'=>'Flight details'] as $key=>$label) {
+                if ($key==='train' && $kind!=='railway' || $key==='flight' && $kind!=='airport') {continue;}
+                $value=billing_text($entered[$key],500,$key==='train' && $kind==='railway');
+                if ($value!=='') {$message.="\n".$label.': '.$value;}
+            }
+        }
+        if (mb_strlen($message,'UTF-8')>4000) {throw new DomainException('Keep the enquiry and itinerary within 4,000 characters.');}
+        crm_public_enquiry($db,$contact,$topics[$entered['subject']],$message);
         $_SESSION['contact_feedback']='Thank you. Your enquiry was received.';
         header('Location: '.page_url('contact.php'),true,303);
         exit;
@@ -52,10 +69,12 @@ include __DIR__ . '/includes/header.php';
       <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
       <span class="text-white">Contact Us</span>
     </nav>
-    <h1 class="text-3xl sm:text-4xl font-extrabold">Contact Support</h1>
-    <p class="text-sm sm:text-base text-slate-300 mt-2 max-w-2xl">Have a question about routes, group travel, or custom cab quotes? Reach out using the options below.</p>
+    <h1 class="text-3xl sm:text-4xl font-extrabold"><?php echo e(($pageContent['title'] ?? '') ?: 'Contact Support'); ?></h1>
+    <p class="text-sm sm:text-base text-slate-300 mt-2 max-w-2xl"><?php echo e(($pageContent['description'] ?? '') ?: 'Have a question about routes, group travel, or custom cab quotes? Reach out using the options below.'); ?></p>
   </div>
 </section>
+<?php if (!empty($pageContent['body'])): ?><section class="site-shell py-10 cms-rich"><?php echo cms_rich_text($pageContent['body']); ?></section><?php endif; ?>
+
 
 <section class="py-10 lg:py-14">
   <div class="site-shell">
@@ -105,7 +124,7 @@ include __DIR__ . '/includes/header.php';
         </div>
       </div>
 
-      <!-- Demo Inquiry Form -->
+      <!-- Enquiry form -->
       <div class="lg:col-span-7">
         <form id="contact-form" method="post" class="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 sm:p-8 space-y-4" novalidate>
           <div class="flex items-center justify-between border-b border-slate-100 pb-4">
@@ -139,6 +158,18 @@ include __DIR__ . '/includes/header.php';
             </select>
           </div>
 
+          <?php if (!empty($special['enabled'])): ?>
+            <label class="field-label" data-special-request="stops" hidden>Itinerary stops
+              <textarea class="form-input" name="stops" maxlength="500"><?php echo e($entered['stops'] ?? ''); ?></textarea>
+            </label>
+            <label class="field-label" data-special-request="train" hidden>Train number and expected arrival *
+              <input class="form-input" name="train" maxlength="500" value="<?php echo e($entered['train'] ?? ''); ?>">
+            </label>
+            <label class="field-label" data-special-request="flight" hidden>Flight number and expected arrival
+              <input class="form-input" name="flight" maxlength="500" value="<?php echo e($entered['flight'] ?? ''); ?>">
+            </label>
+            <script defer src="<?php echo e(asset_url('assets/js/special-request.js')); ?>"></script>
+          <?php endif; ?>
           <div>
             <label for="ct-msg" class="block text-xs font-semibold text-slate-700 mb-1.5">Message *</label>
             <textarea id="ct-msg" name="message" rows="4" required placeholder="Share your route, travel date, or question..." class="form-input"><?php echo e($entered['message'] ?? ''); ?></textarea>

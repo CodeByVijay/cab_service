@@ -1,0 +1,101 @@
+<?php
+$displayStatus = $row['status'] ?? ($row['active_slot'] ? 'issued' : 'cancelled');
+if ($billingKind==='payment' && $row['reversed_at']) {
+    $displayStatus = 'reversed';
+}
+$detail = ['Booking'=>$row['booking_reference'],'Customer'=>$row['customer_name']];
+if ($billingKind==='payment') {
+    $detail += ['Amount'=>$row['currency'].' '.$row['amount'],'Purpose'=>ucfirst($row['purpose']),
+        'Method'=>billing_methods()[$row['method']],'Source'=>['staff'=>'Staff entry','customer-proof'=>'Customer proof','offline-proof'=>'Offline proof'][$row['channel']],'Reference'=>$row['reference'],
+        'Payment date'=>crm_local($row['paid_at']),'Recorded by'=>$row['recorder'],'Verified by'=>$row['verifier'],
+        'Resolved at'=>$row['verified_at'] ? crm_local($row['verified_at']) : null,'Remarks'=>$row['remarks'],
+        'Collected by'=>$row['collector'],'Collection stage'=>$row['collection_stage'],
+        'Credit or clearance date'=>$row['credited_at'] ? crm_local($row['credited_at']) : null,'Decision remarks'=>$row['decision_reason'],'Reversed by'=>$row['reverser'],'Reversed at'=>$row['reversed_at'] ? crm_local($row['reversed_at']) : null,
+        'Reversal reason'=>$row['reversal_reason']];
+    $available = $displayStatus==='pending' ? ['successful'=>'Verify receipt','failed'=>$row['method']==='cheque' ? 'Record bounced or rejected cheque' : 'Mark Failed','cancelled'=>'Cancel Payment']
+        : ($displayStatus==='successful' ? ['reverse'=>'Reverse Recording Error'] : []);
+} elseif ($billingKind==='refund') {
+    $cancellation=json_decode($row['cancellation_finance'] ?? 'null',true,512,JSON_THROW_ON_ERROR);
+    $detail += ['Amount'=>$row['currency'].' '.$row['amount'],'Original payment'=>$row['payment_reference'] ?: 'Receipt '.$row['payment_id'],
+        'Reason'=>$row['reason'],'Cancellation charge'=>$cancellation ? billing_amount($cancellation['fee'],$row['currency']) : null,'Refund type'=>ucfirst($row['kind']),'Method'=>billing_methods()[$row['method']] ?? null,'Reference'=>$row['reference'],
+        'Requested by'=>$row['requester'],'Approved by'=>$row['approver'],'Processed by'=>$row['processor'],
+        'Requested at'=>crm_local($row['requested_at']),'Approved at'=>$row['approved_at'] ? crm_local($row['approved_at']) : null,
+        'Processed at'=>$row['processed_at'] ? crm_local($row['processed_at']) : null];
+    $available = ['requested'=>['approved'=>'Approve','rejected'=>'Reject','cancelled'=>'Cancel Request'],
+        'approved'=>['processed'=>'Confirm Refund Sent','failed'=>'Mark Failed','cancelled'=>'Cancel Refund']][$displayStatus] ?? [];
+} else {
+    $detail += ['Invoice number'=>$row['number'],'Total'=>$row['currency'].' '.$row['total'],'Issued'=>crm_local($row['issued_at']),
+        'Cancellation reason'=>$row['cancellation_reason']];
+    $available = $displayStatus==='issued' ? ['cancel'=>'Cancel Invoice'] : [];
+}
+?>
+<section class="adm-card"><div class="adm-card__body mod-stack">
+  <div><?php billing_status($displayStatus); ?></div>
+  <dl class="mod-form-grid mod-form-grid--3">
+    <?php foreach ($detail as $label=>$value): if ($value!==null && $value!==''): ?><div><dt class="adm-label"><?php echo e($label); ?></dt><dd><?php echo e($value); ?></dd></div><?php endif; endforeach; ?>
+  </dl>
+  <?php if ($billingKind==='refund'): ?>
+    <h2 class="adm-card__title">Refund history</h2><ul><?php foreach (json_decode($row['history'],true,512,JSON_THROW_ON_ERROR) as $event): ?>
+    <li><?php echo e(crm_local($event['at']).' · '.ucfirst($event['status']).' · Administrator '.$event['actor'].(!empty($event['reason']) ? ' · '.$event['reason'] : '')); ?></li>
+    <?php endforeach; ?></ul>
+  <?php elseif ($billingKind==='invoice'):
+      $invoiceDetails = json_decode($row['snapshot'],true,512,JSON_THROW_ON_ERROR);
+      $balance = billing_summary($db,booking_detail($db,(int)$row['booking_id']));
+      ?><div class="billing-document"><?php require __DIR__.'/invoice-content.php'; ?></div>
+      <p>Current net received <?php echo e(billing_amount($balance['net'],$row['currency'])); ?>
+        · Current outstanding <?php echo e(billing_amount($balance['outstanding'],$row['currency'])); ?></p>
+  <?php endif; ?>
+  <div class="mod-form-actions">
+    <?php if (cab_admin_can($db,$actor,'bookings.all-bookings.view')): ?>
+      <a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url('booking-view.php?id='.$row['booking_id'])); ?>">View Booking</a>
+    <?php endif; ?>
+    <?php if ($billingKind==='invoice' && $can('download')): ?>
+      <a class="adm-btn adm-btn--soft" href="<?php echo e(admin_page_url($viewPage.'?id='.$id.'&document=print')); ?>">Print Invoice</a>
+      <a class="adm-btn adm-btn--primary" href="<?php echo e(admin_page_url($viewPage.'?id='.$id.'&document=pdf')); ?>">Download PDF</a>
+      <?php if ($row['cancelled_at']): ?>
+        <a class="adm-btn adm-btn--soft" href="<?php echo e(admin_page_url($viewPage.'?id='.$id.'&document=correction')); ?>">Invoice correction PDF</a>
+      <?php endif; ?>
+    <?php elseif ($billingKind==='refund' && $displayStatus==='processed' && $can('download')): ?>
+      <a class="adm-btn adm-btn--soft" href="<?php echo e(admin_page_url($viewPage.'?id='.$id.'&document=pdf')); ?>">Refund acknowledgment PDF</a>
+      <?php if ($row['proof_mime']): ?><a class="adm-btn adm-btn--soft" href="<?php echo e(admin_page_url($viewPage.'?id='.$id.'&document=proof')); ?>">Refund proof</a><?php endif; ?>
+    <?php elseif ($billingKind==='payment' && $displayStatus==='successful'): ?>
+      <?php if ($can('receipt')): ?>
+        <a class="adm-btn adm-btn--soft" href="<?php echo e(admin_page_url($viewPage.'?id='.$id.'&document=receipt')); ?>">Print Receipt</a>
+        <a class="adm-btn adm-btn--soft" href="<?php echo e(admin_page_url($viewPage.'?id='.$id.'&document=pdf')); ?>">Receipt PDF</a>
+      <?php endif; ?>
+      <?php if (cab_admin_can($db,$actor,'payments.refunds.view') && cab_admin_can($db,$actor,'payments.refunds.request') && billing_refundable($db,$id)>0): ?>
+        <a class="adm-btn adm-btn--soft" href="<?php echo e(admin_page_url('refunds.php?action=add&payment='.$id)); ?>">Request Refund</a>
+      <?php endif; ?>
+    <?php endif; ?>
+  </div>
+</div></section>
+<?php foreach ($available as $action=>$label): if (!$can($actions[$action])) {continue;} ?>
+  <details class="adm-card"><summary class="adm-card__body"><?php echo e($label); ?></summary>
+    <form method="post" enctype="multipart/form-data" class="adm-card__body mod-stack" data-billing-transaction>
+      <?php billing_hidden(); ?>
+      <input type="hidden" name="operation" value="<?php echo e($action); ?>">
+      <?php if ($action==='processed'): ?>
+        <p>Confirm this after sending the refund through the selected method.</p>
+        <?php billing_field('method','Refund method',$input,'select',true,[''=>'Select a method']+billing_methods()); ?>
+        <?php billing_field('reference','Refund reference',$input);
+        billing_field('processed_at','Actual refund time',$input+['processed_at'=>crm_local(gmdate('Y-m-d H:i:s'),'Y-m-d\TH:i')],'datetime-local',true); ?>
+        <label class="adm-field">Private refund image<input class="adm-input" type="file" name="proof" accept="image/jpeg,image/png,image/webp"></label>
+      <?php elseif ($billingKind==='payment' && in_array($action,['successful','failed'],true)): ?>
+        <?php if ($action==='successful' && $row['method']!=='cash') {
+            billing_field('credit_at','Actual credit or clearance date',$input+['credit_at'=>$row['method']==='cheque' ? '' : crm_local($row['paid_at'],'Y-m-d\TH:i')],'datetime-local',$row['method']==='cheque');
+        }
+        billing_field('reason','Verification remarks',$input,'textarea',$row['method']==='cheque' && $action==='failed'); ?>
+        <?php if ($action==='successful' && cab_admin_can($db,$actor,'payments.payment-transactions.excess')): ?>
+          <label class="adm-checkbox-label"><input type="checkbox" name="excess" value="1"> Record verified excess with the reason above</label>
+        <?php endif; ?>
+      <?php elseif (in_array($action,['reverse','cancel'],true)): billing_field('reason','Required reason',$input,'textarea',true);
+      elseif ($billingKind==='refund'):
+          $required = in_array($action,['rejected','cancelled','failed'],true);
+          ?><label class="adm-label">Decision reason<?php echo $required ? ' *' : ''; ?>
+            <textarea class="mod-textarea" name="transition_reason" maxlength="400" <?php echo $required ? 'required' : ''; ?>><?php echo e($input['transition_reason'] ?? ''); ?></textarea>
+          </label><?php
+      endif; ?>
+      <button class="adm-btn adm-btn--primary">Confirm <?php echo e($label); ?></button>
+    </form>
+  </details>
+<?php endforeach; ?>

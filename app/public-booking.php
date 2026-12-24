@@ -73,3 +73,21 @@ function booking_public_hint(array $params,string $service): array
     }
     return [];
 }
+
+function booking_guest_grant(int $id): void
+{
+    $grants = $_SESSION['booking_access'] ?? [];
+    unset($grants[$id]);
+    $grants[$id] = time()+1800;
+    $_SESSION['booking_access'] = array_slice($grants,-120,null,true);
+    $_SESSION['booking_active'] = $id;
+}
+
+function booking_guest_current(PDO $db,?int $id=null): ?array
+{
+    $id = $id ?? ($_SESSION['booking_active'] ?? 0);
+    if (($id && ($_SESSION['booking_access'][$id] ?? 0)>time())) {
+        return booking_detail($db,$id);
+    }
+    return null;
+}

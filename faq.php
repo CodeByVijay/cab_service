@@ -13,10 +13,12 @@ include __DIR__ . '/includes/header.php';
       <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
       <span class="text-white">FAQ</span>
     </nav>
-    <h1 class="text-3xl sm:text-4xl font-extrabold">Frequently Asked Questions</h1>
-    <p class="text-sm sm:text-base text-slate-300 mt-2 max-w-2xl">Helpful answers about booking flows, illustrative fare breakdowns, luggage limits, and policies.</p>
+    <h1 class="text-3xl sm:text-4xl font-extrabold"><?php echo e(($pageContent['title'] ?? '') ?: 'Frequently Asked Questions'); ?></h1>
+    <p class="text-sm sm:text-base text-slate-300 mt-2 max-w-2xl"><?php echo e(($pageContent['description'] ?? '') ?: 'Helpful answers about booking flows, fare breakdowns, luggage limits, and policies.'); ?></p>
   </div>
 </section>
+<?php if (!empty($pageContent['body'])): ?><section class="site-shell py-10 cms-rich"><?php echo cms_rich_text($pageContent['body']); ?></section><?php endif; ?>
+
 
 <section class="py-10 lg:py-14">
   <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">

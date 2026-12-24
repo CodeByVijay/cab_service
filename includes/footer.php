@@ -9,7 +9,7 @@
             <img src="<?php echo e(asset_url($site['logo_light'])); ?>" alt="<?php echo e($site['business_name']); ?>">
           </a>
           <p>
-            <?php echo e($site['tagline']); ?>. Explore local, airport, hourly rental, and outstation travel options with clear illustrative fares and simple booking steps.
+            <?php echo e($layoutContent['description'] ?? $site['tagline']); ?>
           </p>
           <div class="footer-social">
             <?php foreach ($site['social'] as $platform => $link): ?>
@@ -23,9 +23,9 @@
         </div>
 
         <div class="footer-group">
-          <h3 class="footer-col-title">Services</h3>
+          <h3 class="footer-col-title"><?php echo e(($layoutContent['services_heading'] ?? '') ?: 'Services'); ?></h3>
           <button type="button" class="footer-toggle" hidden aria-controls="footer-services">
-            Services <i data-lucide="chevron-down" aria-hidden="true"></i>
+            <?php echo e(($layoutContent['services_heading'] ?? '') ?: 'Services'); ?> <i data-lucide="chevron-down" aria-hidden="true"></i>
           </button>
           <ul id="footer-services" class="footer-links">
             <?php foreach ($services as $srv): ?>
@@ -37,22 +37,19 @@
         </div>
 
         <div class="footer-group">
-          <h3 class="footer-col-title">Quick Links</h3>
+          <h3 class="footer-col-title"><?php echo e(($layoutContent['links_heading'] ?? '') ?: 'Quick Links'); ?></h3>
           <button type="button" class="footer-toggle" hidden aria-controls="footer-quick-links">
-            Quick Links <i data-lucide="chevron-down" aria-hidden="true"></i>
+            <?php echo e(($layoutContent['links_heading'] ?? '') ?: 'Quick Links'); ?> <i data-lucide="chevron-down" aria-hidden="true"></i>
           </button>
           <ul id="footer-quick-links" class="footer-links">
-            <li><a href="<?php echo e(page_url('fleet.php')); ?>">Our Fleet</a></li>
-            <li><a href="<?php echo e(page_url('routes.php')); ?>">Popular Routes</a></li>
-            <li><a href="<?php echo e(page_url('track-booking.php')); ?>">Track Booking</a></li>
-            <li><a href="<?php echo e(page_url('about.php')); ?>">About Us</a></li>
-            <li><a href="<?php echo e(page_url('faq.php')); ?>">FAQ</a></li>
-            <li><a href="<?php echo e(page_url('contact.php')); ?>">Contact Us</a></li>
+            <?php foreach ($menuGroups['footer'] as $item): ?>
+              <li><a href="<?php echo e($item['href']); ?>" <?php echo $item['new_tab']==='yes' ? 'target="_blank" rel="noopener noreferrer"' : ''; ?>><?php echo e($item['title']); ?></a></li>
+            <?php endforeach; ?>
           </ul>
         </div>
 
         <div>
-          <h3 class="footer-col-title">Contact Support</h3>
+          <h3 class="footer-col-title"><?php echo e(($layoutContent['contact_heading'] ?? '') ?: 'Contact Support'); ?></h3>
           <ul class="footer-contact-list">
             <li>
               <i data-lucide="phone" aria-hidden="true"></i>
@@ -75,11 +72,11 @@
       </div>
 
       <div class="footer-legal">
-        <p>&copy; <?php echo date('Y'); ?> <?php echo e($site['copyright_owner']); ?>. Phase 1 frontend demonstration build.</p>
+        <p>&copy; <?php echo date('Y'); ?> <?php echo e(($layoutContent['copyright'] ?? '') ?: $site['copyright_owner']); ?>.</p>
         <div class="footer-legal-links">
-          <a href="<?php echo e(page_url('privacy-policy.php')); ?>">Privacy Policy</a>
-          <a href="<?php echo e(page_url('terms.php')); ?>">Terms &amp; Conditions</a>
-          <a href="<?php echo e(page_url('cancellation-policy.php')); ?>">Cancellation Policy</a>
+          <?php foreach ($menuGroups['legal'] as $item): ?>
+            <a href="<?php echo e($item['href']); ?>" <?php echo $item['new_tab']==='yes' ? 'target="_blank" rel="noopener noreferrer"' : ''; ?>><?php echo e($item['title']); ?></a>
+          <?php endforeach; ?>
         </div>
       </div>
     </div>
