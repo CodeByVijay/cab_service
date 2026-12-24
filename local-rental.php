@@ -27,25 +27,81 @@ $srv = $services['hourly_rental'];
 
     <div>
       <h2 class="text-2xl font-extrabold text-slate-900 mb-6">Available Rental Packages</h2>
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div class="packages-grid">
         <?php foreach ($rental_packages as $pkg):
+          $pkg_hours = (string)($pkg['included_minutes'] / 60);
+          if (strpos($pkg_hours, '.') !== false) {
+              $pkg_hours = rtrim(rtrim($pkg_hours, '0'), '.');
+          }
           $pkg_km = (string)$pkg['included_km'];
           if (strpos($pkg_km, '.') !== false) {
               $pkg_km = rtrim(rtrim($pkg_km, '0'), '.');
           }
+          $pkg_fare = (float)($pkg['starting_fare'] ?? 0);
+          $pkg_extra_km = (float)($pkg['extra_km_rate'] ?? 0);
+          $pkg_extra_hr = (float)($pkg['extra_hour_rate'] ?? 0);
+          $pkg_inclusions = !empty($pkg['inclusions']) ? array_slice($pkg['inclusions'], 0, 3) : [];
+          $pkg_exclusions = !empty($pkg['exclusions']) ? array_slice($pkg['exclusions'], 0, 3) : [];
+          $pkg_currency = $site['currency_symbol'] ?? ($site['currency_code'] ?? 'INR') . ' ';
+          $pkg_fmt = function (float $val) use ($pkg_currency): string {
+              $num = fmod($val, 1.0) == 0.0 ? number_format($val, 0) : number_format($val, 2);
+              return $pkg_currency . $num;
+          };
         ?>
-          <div class="bg-white rounded-2xl border border-slate-200 p-6 h-full flex flex-col justify-between shadow-xs hover:shadow-md transition-shadow">
+          <article class="package-card">
             <div>
-              <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-700 text-xs font-bold mb-3">
-                <i data-lucide="clock" class="w-3.5 h-3.5"></i> <?php echo e($pkg['name']); ?>
+              <span class="package-badge">
+                <i data-lucide="clock" aria-hidden="true"></i>
+                <?php echo e($pkg_hours . ' Hours'); ?>
+              </span>
+              <h3><?php echo e($pkg['name']); ?></h3>
+              <?php if (!empty($pkg['city_name']) || !empty($pkg['category_name'])): ?>
+                <div class="package-meta">
+                  <?php if (!empty($pkg['city_name'])): ?>
+                    <span><i data-lucide="map-pin" aria-hidden="true"></i><?php echo e($pkg['city_name']); ?></span>
+                  <?php endif; ?>
+                  <?php if (!empty($pkg['category_name'])): ?>
+                    <span><i data-lucide="car" aria-hidden="true"></i><?php echo e($pkg['category_name']); ?></span>
+                  <?php endif; ?>
+                </div>
+              <?php endif; ?>
+              <?php if ($pkg_fare > 0): ?>
+                <div class="package-fare">
+                  <small>Starting fare</small>
+                  <strong><?php echo e($pkg_fmt($pkg_fare)); ?></strong>
+                </div>
+              <?php endif; ?>
+              <div class="package-specs">
+                <span><i data-lucide="clock" aria-hidden="true"></i><?php echo e($pkg_hours . ' Hours included'); ?></span>
+                <span><i data-lucide="route" aria-hidden="true"></i><?php echo e($pkg_km . ' km included'); ?></span>
               </div>
-              <h3 class="text-lg font-bold text-slate-900 mb-1.5"><?php echo e(($pkg['included_minutes']/60) . ' Hours / ' . $pkg_km . ' KM'); ?></h3>
+              <?php if ($pkg_extra_km > 0 || $pkg_extra_hr > 0): ?>
+                <div class="package-prices">
+                  <?php if ($pkg_extra_km > 0): ?>
+                    <div><span>Extra km</span><strong><?php echo e($pkg_fmt($pkg_extra_km) . '/km'); ?></strong></div>
+                  <?php endif; ?>
+                  <?php if ($pkg_extra_hr > 0): ?>
+                    <div><span>Extra hour</span><strong><?php echo e($pkg_fmt($pkg_extra_hr) . '/hr'); ?></strong></div>
+                  <?php endif; ?>
+                </div>
+              <?php endif; ?>
+              <?php if ($pkg_inclusions || $pkg_exclusions): ?>
+                <div class="package-terms">
+                  <?php if ($pkg_inclusions): ?>
+                    <span><strong>Included:</strong> <?php echo e(implode(', ', $pkg_inclusions)); ?></span>
+                  <?php endif; ?>
+                  <?php if ($pkg_exclusions): ?>
+                    <span><strong>Excluded:</strong> <?php echo e(implode(', ', $pkg_exclusions)); ?></span>
+                  <?php endif; ?>
+                </div>
+              <?php endif; ?>
             </div>
-            <a href="<?php echo e(page_url('local-rental.php#booking-widget')); ?>"
-               class="card-book-action mt-4 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl btn-primary text-xs font-semibold">
-              Check Package Fares <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
-            </a>
-          </div>
+            <div>
+              <a href="<?php echo e(page_url('local-rental.php#booking-widget')); ?>" class="btn-primary w-full">
+                Check Package Fares <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i>
+              </a>
+            </div>
+          </article>
         <?php endforeach; ?>
       </div>
     </div>

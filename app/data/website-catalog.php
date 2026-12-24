@@ -87,3 +87,64 @@ function website_route_estimates(PDO $db,array $route,array $vehicles,string $cu
     }
     return $estimates;
 }
+
+function website_hourly_packages(PDO $db, string $today, bool $visibleCategoriesOnly = true): array
+{
+    $sql = "SELECT f.id, f.name, f.category_id, c.name AS category_name,
+            f.location_id, f.area_id, l.name AS city_name,
+            f.included_minutes, f.included_km,
+            GREATEST(COALESCE(f.base_amount, 0), COALESCE(f.min_fare, 0)) AS starting_fare,
+            f.extra_km_rate, f.extra_hour_rate, f.waiting_hour_rate,
+            f.starts_on, f.ends_on
+        FROM fare_rules f
+        JOIN vehicle_categories c ON c.id = f.category_id
+        LEFT JOIN service_areas a ON a.id = f.area_id
+        JOIN locations l ON l.id = COALESCE(f.location_id, a.location_id)
+        LEFT JOIN locations p ON p.id = l.parent_city_id
+        WHERE f.service = 'hourly'
+          AND f.status = 'active'
+          AND f.included_minutes > 0
+          AND c.status = 'active'
+          AND l.status = 'active'
+          AND (l.parent_city_id IS NULL OR p.status = 'active')"
+          . ($visibleCategoriesOnly ? ' AND c.visible = 1' : '') . "
+          AND (f.area_id IS NULL OR (a.status = 'active' AND a.hourly_rental = 1))
+          AND f.starts_on <= ?
+          AND (f.ends_on IS NULL OR f.ends_on >= ?)
+        ORDER BY f.included_minutes ASC, f.included_km ASC, starting_fare ASC, f.id ASC";
+    $query = $db->prepare($sql);
+    $query->execute([$today, $today]);
+    $packages = $query->fetchAll();
+    if (!$packages) {
+        return [];
+    }
+
+    $ids = array_map('intval', array_column($packages, 'id'));
+    $placeholders = implode(',', array_fill(0, count($ids), '?'));
+    $termsByFare = [];
+    $termQuery = $db->prepare("SELECT r.fare_rule_id, r.treatment, t.name
+        FROM fare_expense_rules r
+        JOIN expense_types t ON t.id = r.expense_type_id
+        WHERE r.fare_rule_id IN ($placeholders) AND t.active = 1 AND r.treatment <> 'na'
+        ORDER BY t.name ASC, t.id ASC");
+    $termQuery->execute($ids);
+    foreach ($termQuery as $term) {
+        $fid = (int)$term['fare_rule_id'];
+        if (!isset($termsByFare[$fid])) {
+            $termsByFare[$fid] = ['included' => [], 'excluded' => []];
+        }
+        if ($term['treatment'] === 'included') {
+            $termsByFare[$fid]['included'][] = $term['name'];
+        } else {
+            $termsByFare[$fid]['excluded'][] = $term['name'];
+        }
+    }
+
+    foreach ($packages as &$pkg) {
+        $fid = (int)$pkg['id'];
+        $pkg['inclusions'] = $termsByFare[$fid]['included'] ?? [];
+        $pkg['exclusions'] = $termsByFare[$fid]['excluded'] ?? [];
+    }
+    unset($pkg);
+    return $packages;
+}

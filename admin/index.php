@@ -119,11 +119,24 @@ $booking_tabs = [
       <h1 class="dash-welcome__title">Good afternoon, <?php echo e($admin_account['display_name']); ?></h1>
       <div class="dash-welcome__meta">
         <span><?php echo e($today_label); ?></span>
+        <?php if (!empty($is_demo_installation)): ?>
+        <span class="adm-badge adm-badge--warning">
+          <i data-lucide="info" aria-hidden="true"></i>
+          Demo Operations
+        </span>
+        <?php else: ?>
         <span class="adm-badge adm-badge--dark">
           <i data-lucide="info" aria-hidden="true"></i>
           Live Operations
         </span>
+        <?php endif; ?>
       </div>
+      <?php if (!empty($is_demo_installation)): ?>
+      <p style="margin:0.5rem 0 0;font-size:0.8125rem;color:rgba(255,255,255,0.82);display:flex;align-items:center;gap:0.35rem;">
+        <i data-lucide="shield-alert" style="width:14px;height:14px;flex-shrink:0;" aria-hidden="true"></i>
+        <span>Demo environment — sample data. External notifications are disabled.</span>
+      </p>
+      <?php endif; ?>
     </div>
 
     <div class="dash-welcome__actions">

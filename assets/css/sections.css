@@ -566,20 +566,85 @@ html.tab-hidden .hero-stage .hero-scenery {
   color: #FFD7BA;
 }
 .package-badge svg { width: 0.82rem; height: 0.82rem; }
-.package-card h3 { margin: 0 0 0.35rem; font-size: 1.35rem; font-weight: 800; }
+.package-card h3 { margin: 0 0 0.3rem; font-size: 1.25rem; font-weight: 800; color: var(--brand-primary); line-height: 1.25; }
+.package-card.is-popular h3 { color: #FFFFFF; }
 .package-card p { margin: 0; font-size: 0.87rem; color: var(--muted); }
 .package-card.is-popular p { color: rgba(255, 255, 255, 0.78); }
+.package-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin-bottom: 0.9rem;
+}
+.package-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.package-meta svg { width: 0.85rem; height: 0.85rem; color: var(--brand-accent); }
+.package-fare {
+  padding: 0.8rem 0;
+  margin-bottom: 0.85rem;
+  border-block: 1px solid var(--border-soft);
+}
+.package-fare small {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.package-fare strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 1.65rem;
+  font-weight: 800;
+  color: var(--brand-primary);
+  line-height: 1.2;
+  margin-top: 0.15rem;
+}
+.package-specs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.95rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+.package-specs span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.package-specs svg { width: 0.95rem; height: 0.95rem; color: var(--brand-accent); flex-shrink: 0; }
 .package-prices {
   display: flex;
   justify-content: space-between;
   gap: 0.75rem;
-  margin: 1.15rem 0;
-  padding: 0.85rem 0;
-  border-block: 1px solid var(--border-soft);
-  font-size: 0.82rem;
+  margin: 0.85rem 0 0;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border-soft);
+  font-size: 0.8rem;
+  color: var(--muted);
 }
 .package-card.is-popular .package-prices { border-color: rgba(255, 255, 255, 0.14); }
-.package-prices strong { display: block; font-family: var(--font-display); font-size: 1.05rem; font-weight: 800; margin-top: 0.1rem; }
+.package-prices strong { display: block; font-family: var(--font-display); font-size: 0.95rem; font-weight: 800; color: var(--brand-primary); margin-top: 0.1rem; }
+.package-terms {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-top: 0.85rem;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.package-terms span { display: block; }
+.package-terms strong { color: var(--ink-soft); font-weight: 700; }
 
 /* ==========================================================================
    6. Why Choose Us (Deep Alpine Showcase Band)

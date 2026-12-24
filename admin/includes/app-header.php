@@ -8,6 +8,9 @@
  */
 require_once __DIR__ . '/admin-config.php';
 require_once __DIR__ . '/../../app/auth.php';
+require_once __DIR__ . '/../../app/data/system-settings.php';
+
+$is_demo_installation = settings_demo_installation();
 
 $admin_account = cab_require_admin(($active_menu ?? '') . '.' . ($active_submenu ?? '') . '.view');
 
@@ -265,8 +268,8 @@ foreach ($admin_menus as $menu) {
           <div id="adm-search-results" class="adm-search-results" role="listbox" aria-label="Menu search results"></div>
         </div>
 
-        <?php if (!empty($admin_brand['demo_mode'])): ?>
-        <span class="adm-badge adm-badge--warning" title="Demo Mode active — external payment and notification delivery disabled">DEMO MODE</span>
+        <?php if ($is_demo_installation): ?>
+        <span class="adm-badge adm-badge--warning" title="Demo installation — external notifications are disabled">DEMO MODE</span>
         <?php endif; ?>
 
         <!-- Customer Website Shortcut -->
@@ -293,7 +296,7 @@ foreach ($admin_menus as $menu) {
           <div id="adm-notif-dropdown" class="adm-dropdown" role="menu">
             <div class="adm-dropdown__head">
               <span>Notifications</span>
-              <?php if (!empty($admin_brand['demo_mode'])): ?><span class="adm-badge adm-badge--warning">Demo</span><?php endif; ?>
+              <?php if ($is_demo_installation): ?><span class="adm-badge adm-badge--warning">Demo</span><?php endif; ?>
             </div>
             <a href="<?php echo e(admin_page_url('notifications.php')); ?>" class="adm-dropdown__item" role="menuitem">
               <i data-lucide="bell" aria-hidden="true"></i>

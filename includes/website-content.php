@@ -63,10 +63,5 @@ if ($homepage || in_array($current_script,['local-rental.php','airport-transfer.
         }
     }
     $today = (new DateTimeImmutable('today',cab_business_timezone()))->format('Y-m-d');
-    $rental_packages = [];
-    foreach ($publicOptions['packages'] as $package) {
-        if (isset($vehicles[$package['category_id']]) || !$homepage) {
-            if ($package['starts_on']<=$today && (!$package['ends_on'] || $package['ends_on']>=$today)) {$rental_packages[]=$package;}
-        }
-    }
+    $rental_packages = website_hourly_packages($websiteDb, $today, $homepage);
 }
