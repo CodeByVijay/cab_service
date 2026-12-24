@@ -28,16 +28,21 @@ $srv = $services['hourly_rental'];
     <div>
       <h2 class="text-2xl font-extrabold text-slate-900 mb-6">Available Rental Packages</h2>
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <?php foreach ($rental_packages as $pkg): ?>
-          <div class="bg-white rounded-2xl border border-slate-200 p-6 flex flex-col justify-between shadow-xs hover:shadow-md transition-shadow">
+        <?php foreach ($rental_packages as $pkg):
+          $pkg_km = (string)$pkg['included_km'];
+          if (strpos($pkg_km, '.') !== false) {
+              $pkg_km = rtrim(rtrim($pkg_km, '0'), '.');
+          }
+        ?>
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 h-full flex flex-col justify-between shadow-xs hover:shadow-md transition-shadow">
             <div>
               <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-700 text-xs font-bold mb-3">
                 <i data-lucide="clock" class="w-3.5 h-3.5"></i> <?php echo e($pkg['name']); ?>
               </div>
-              <h3 class="text-lg font-bold text-slate-900 mb-1.5"><?php echo e(($pkg['included_minutes']/60) . ' Hours / ' . $pkg['included_km'] . ' KM'); ?></h3>
+              <h3 class="text-lg font-bold text-slate-900 mb-1.5"><?php echo e(($pkg['included_minutes']/60) . ' Hours / ' . $pkg_km . ' KM'); ?></h3>
             </div>
             <a href="<?php echo e(page_url('local-rental.php#booking-widget')); ?>"
-               class="card-book-action mt-5 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl btn-primary text-xs font-semibold">
+               class="card-book-action mt-4 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl btn-primary text-xs font-semibold">
               Check Package Fares <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i>
             </a>
           </div>

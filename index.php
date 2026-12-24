@@ -266,7 +266,13 @@ $testimonials = $websiteContent['review'] ?? [];
       <a class="text-action" href="<?php echo e(website_link($section['url'] ?? '','local-rental.php')); ?>"><?php echo e(($section['cta'] ?? '') ?: 'Explore rentals'); ?> <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>
     </div>
     <div class="packages-grid">
-      <?php foreach ($rental_packages as $pkg): $is_popular = false; ?>
+      <?php foreach ($rental_packages as $pkg):
+        $is_popular = false;
+        $pkg_km = (string)$pkg['included_km'];
+        if (strpos($pkg_km, '.') !== false) {
+            $pkg_km = rtrim(rtrim($pkg_km, '0'), '.');
+        }
+      ?>
         <article class="package-card<?php echo $is_popular ? ' is-popular' : ''; ?> scroll-reveal">
           <div>
             <span class="package-badge">
@@ -274,7 +280,7 @@ $testimonials = $websiteContent['review'] ?? [];
               <?php echo $is_popular ? 'Most Flexible' : e((string)($pkg['included_minutes']/60) . ' Hours'); ?>
             </span>
             <h3><?php echo e($pkg['name']); ?></h3>
-            <p><?php echo e($pkg['included_km'].' km included'); ?></p>
+            <p><?php echo e($pkg_km . ' km included'); ?></p>
           </div>
           <div>
             <a href="<?php echo e(page_url('local-rental.php#booking-widget')); ?>"
@@ -285,7 +291,7 @@ $testimonials = $websiteContent['review'] ?? [];
         </article>
       <?php endforeach; ?>
     </div>
-    <p class="section-note">Extra hours, extra kilometers, parking, and toll charges are shown under exclusions and configured per operator in production.</p>
+    <p class="section-note">Extra hours, extra kilometers, parking, and toll charges are billed separately as applicable and shown in your fare breakdown before booking.</p>
   </div>
 </section>
 
