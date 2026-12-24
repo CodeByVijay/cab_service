@@ -81,11 +81,11 @@ require __DIR__ . '/includes/auth-header.php';
         <input type="hidden" name="csrf" value="<?php echo e(cab_csrf_token()); ?>">
         <div class="adm-field">
           <label class="adm-label" for="new-password">New password</label>
-          <input id="new-password" class="adm-input" type="password" name="password" autocomplete="new-password" minlength="<?php echo CAB_ADMIN_PASSWORD_MIN_CHARACTERS; ?>" required>
+          <input id="new-password" class="adm-input" type="password" name="password" placeholder="Enter new password" autocomplete="new-password" minlength="<?php echo CAB_ADMIN_PASSWORD_MIN_CHARACTERS; ?>" required>
         </div>
         <div class="adm-field">
           <label class="adm-label" for="confirm-password">Confirm password</label>
-          <input id="confirm-password" class="adm-input" type="password" name="confirmation" autocomplete="new-password" minlength="<?php echo CAB_ADMIN_PASSWORD_MIN_CHARACTERS; ?>" required>
+          <input id="confirm-password" class="adm-input" type="password" name="confirmation" placeholder="Re-enter new password" autocomplete="new-password" minlength="<?php echo CAB_ADMIN_PASSWORD_MIN_CHARACTERS; ?>" required>
         </div>
         <button type="submit" class="adm-btn adm-btn--primary adm-btn--block">Save Password</button>
       </form>

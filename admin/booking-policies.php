@@ -72,7 +72,7 @@ require __DIR__.'/includes/app-header.php';
       <?php billing_hidden(); ?>
       <div class="mod-form-grid mod-form-grid--3">
       <?php
-      billing_field('label','Policy name',$input,'text',true);
+      billing_field('label','Policy name',$input,'text',true,[],'Enter policy name');
       billing_field('mode','Calculation',$input,'select',true,$modes);
       billing_field('service','Service or special service',$input,'select',false,
           [''=>'All services']+booking_modes(true)+booking_policy_special_services());
@@ -82,22 +82,22 @@ require __DIR__.'/includes/app-header.php';
       billing_field('from','Pickup date from',$input,'date');
       billing_field('to','Pickup date through',$input,'date');
       ?>
-      <div data-policy-modes="fixed percentage"><?php billing_field('value','Fixed amount or percentage',$input); ?></div>
+      <div data-policy-modes="fixed percentage"><?php billing_field('value','Fixed amount or percentage',$input,'text',false,[],'Enter amount or percentage'); ?></div>
       <?php if ($kind==='advance'): ?>
-      <div data-policy-modes="waiver"><?php billing_field('waiver_reason','Standing waiver reason',$input); ?></div>
-      <div data-policy-modes="fixed percentage distance"><?php billing_field('min','Minimum advance',$input); ?></div>
-      <div data-policy-modes="fixed percentage distance"><?php billing_field('max','Maximum advance',$input); ?></div>
-      <?php billing_field('hours','Hours from acceptance (0 means before pickup)',$input); ?>
+      <div data-policy-modes="waiver"><?php billing_field('waiver_reason','Standing waiver reason',$input,'text',false,[],'Enter standing waiver reason'); ?></div>
+      <div data-policy-modes="fixed percentage distance"><?php billing_field('min','Minimum advance',$input,'text',false,[],'Enter minimum advance'); ?></div>
+      <div data-policy-modes="fixed percentage distance"><?php billing_field('max','Maximum advance',$input,'text',false,[],'Enter maximum advance'); ?></div>
+      <?php billing_field('hours','Hours from acceptance (0 means before pickup)',$input,'text',false,[],'Enter hours from acceptance'); ?>
       <?php else:
-          billing_field('no_show','No-show charge',$input);
-          billing_field('ongoing','Charge after trip start',$input);
+          billing_field('no_show','No-show charge',$input,'text',false,[],'Enter no-show charge');
+          billing_field('ongoing','Charge after trip start',$input,'text',false,[],'Enter charge after trip start');
       endif; ?>
       </div>
       <div data-policy-modes="distance time">
         <label class="adm-field"><span class="adm-label"><?php echo $kind==='advance'?'Distance limits in kilometres':'Time limits in minutes before pickup'; ?></span>
-          <textarea class="mod-textarea" name="slabs" maxlength="3000"><?php echo e($input['slabs'] ?? ''); ?></textarea>
+          <textarea class="mod-textarea" name="slabs" maxlength="3000" placeholder="<?php echo $kind==='advance' ? 'e.g. 50:500 (one limit:amount per line, * for final)' : 'e.g. 1440:0 (one minutes:charge per line, * for final)'; ?>"><?php echo e($input['slabs'] ?? ''); ?></textarea>
         </label>
-        <p>One inclusive upper limit and amount per line, separated by a colon. Use * for the final limit. Cancellation charges can use a % suffix.</p>
+        <p class="adm-field__hint">One inclusive upper limit and amount per line, separated by a colon. Use * for the final limit. Cancellation charges can use a % suffix.</p>
       </div>
       <label class="adm-checkbox-label"><input type="checkbox" name="active" value="1" <?php echo !empty($input['active'])?'checked':''; ?>> Active</label>
       <?php if ($canEdit): ?><div class="mod-form-actions"><button class="adm-btn adm-btn--primary">Save policy</button></div><?php endif; ?>

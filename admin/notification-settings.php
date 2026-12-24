@@ -140,7 +140,7 @@ require __DIR__ . '/includes/app-header.php';
                   </select>
                 </label>
                 <label class="adm-field" data-delay-wrap><span class="adm-label">Offset / Delay (min)</span>
-                  <input type="number" class="adm-input" name="events[<?php echo $evId; ?>][delay_minutes]" min="0" max="10080" value="<?php echo (int) $ev['delay_minutes']; ?>" data-event-delay>
+                  <input type="number" class="adm-input" name="events[<?php echo $evId; ?>][delay_minutes]" min="0" max="10080" value="<?php echo (int) $ev['delay_minutes']; ?>" placeholder="Enter delay in minutes" data-event-delay>
                 </label>
               </div>
             </div>

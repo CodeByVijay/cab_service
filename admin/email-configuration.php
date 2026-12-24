@@ -117,7 +117,7 @@ require __DIR__ . '/includes/app-header.php';
           <input type="text" class="adm-input" name="host" value="<?php echo e($saved['host']); ?>" placeholder="smtp.example.com">
         </label>
         <label class="adm-field"><span class="adm-label">SMTP Port</span>
-          <input type="number" class="adm-input" name="port" min="1" max="65535" value="<?php echo (int) $saved['port']; ?>">
+          <input type="number" class="adm-input" name="port" min="1" max="65535" value="<?php echo (int) $saved['port']; ?>" placeholder="Enter SMTP port (e.g. 587)">
         </label>
         <label class="adm-field"><span class="adm-label">Encryption</span>
           <select class="adm-input" name="encryption">
@@ -127,7 +127,7 @@ require __DIR__ . '/includes/app-header.php';
           </select>
         </label>
         <label class="adm-field"><span class="adm-label">Connection Timeout (seconds)</span>
-          <input type="number" class="adm-input" name="timeout" min="5" max="60" value="<?php echo (int) $saved['timeout']; ?>">
+          <input type="number" class="adm-input" name="timeout" min="5" max="60" value="<?php echo (int) $saved['timeout']; ?>" placeholder="Enter timeout in seconds">
         </label>
         <label class="adm-checkbox-label vc-toggle">
           <input type="checkbox" class="adm-checkbox" name="auth_enabled" value="1" <?php echo !empty($saved['auth_enabled']) ? 'checked' : ''; ?>>
@@ -137,7 +137,7 @@ require __DIR__ . '/includes/app-header.php';
 
       <div class="mod-form-grid mod-form-grid--3" data-smtp-auth-field>
         <label class="adm-field"><span class="adm-label">SMTP Username</span>
-          <input type="text" class="adm-input" name="username" value="<?php echo e($saved['username']); ?>" autocomplete="off">
+          <input type="text" class="adm-input" name="username" value="<?php echo e($saved['username']); ?>" placeholder="Enter SMTP username" autocomplete="off">
         </label>
         <label class="adm-field"><span class="adm-label">SMTP Password (<?php echo $hasPassword ? 'Saved — Masked' : 'Not set'; ?>)</span>
           <input type="password" class="adm-input" name="password" value="" placeholder="<?php echo $hasPassword ? 'Leave blank to keep saved password' : 'Enter SMTP password'; ?>" autocomplete="new-password">
@@ -152,16 +152,16 @@ require __DIR__ . '/includes/app-header.php';
 
       <div class="mod-form-grid mod-form-grid--3">
         <label class="adm-field"><span class="adm-label">Sender Name</span>
-          <input type="text" class="adm-input" name="sender_name" value="<?php echo e($saved['sender_name']); ?>">
+          <input type="text" class="adm-input" name="sender_name" value="<?php echo e($saved['sender_name']); ?>" placeholder="Enter sender display name">
         </label>
         <label class="adm-field"><span class="adm-label">Sender Email<span data-required-mark aria-hidden="true" hidden> *</span></span>
-          <input type="email" class="adm-input" name="sender_email" value="<?php echo e($saved['sender_email']); ?>">
+          <input type="email" class="adm-input" name="sender_email" value="<?php echo e($saved['sender_email']); ?>" placeholder="Enter sender email address">
         </label>
         <label class="adm-field"><span class="adm-label">Reply-To Name</span>
-          <input type="text" class="adm-input" name="reply_to_name" value="<?php echo e($saved['reply_to_name']); ?>">
+          <input type="text" class="adm-input" name="reply_to_name" value="<?php echo e($saved['reply_to_name']); ?>" placeholder="Enter reply-to name">
         </label>
         <label class="adm-field"><span class="adm-label">Reply-To Email</span>
-          <input type="email" class="adm-input" name="reply_to_email" value="<?php echo e($saved['reply_to_email']); ?>">
+          <input type="email" class="adm-input" name="reply_to_email" value="<?php echo e($saved['reply_to_email']); ?>" placeholder="Enter reply-to email address">
         </label>
         <label class="adm-field mod-span-2"><span class="adm-label">Internal Notification Recipients (comma-separated emails)</span>
           <input type="text" class="adm-input" name="internal_recipients" value="<?php echo e($saved['internal_recipients']); ?>" placeholder="ops@example.com, accounts@example.com">

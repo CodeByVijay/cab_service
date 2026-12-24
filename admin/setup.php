@@ -130,20 +130,20 @@ require __DIR__ . '/includes/auth-header.php';
           <span id="setup-toggle-visibility" class="sr-only">Toggle visibility for</span>
           <div class="adm-field">
             <label class="adm-label" for="setup-name">Full Name</label>
-            <input id="setup-name" class="adm-input" type="text" name="name" value="<?php echo e($name); ?>" autocomplete="name" maxlength="120" required>
+            <input id="setup-name" class="adm-input" type="text" name="name" value="<?php echo e($name); ?>" placeholder="Enter full name" autocomplete="name" maxlength="120" required>
           </div>
           <div class="adm-field">
             <label class="adm-label" for="setup-username">Username</label>
-            <input id="setup-username" class="adm-input" type="text" name="username" value="<?php echo e($username); ?>" autocomplete="username" autocapitalize="none" minlength="3" maxlength="80" required>
+            <input id="setup-username" class="adm-input" type="text" name="username" value="<?php echo e($username); ?>" placeholder="Choose a username" autocomplete="username" autocapitalize="none" minlength="3" maxlength="80" required>
           </div>
           <div class="adm-field">
             <label class="adm-label" for="setup-email">Email Address</label>
-            <input id="setup-email" class="adm-input" type="email" name="email" value="<?php echo e($email); ?>" autocomplete="email" maxlength="254" required>
+            <input id="setup-email" class="adm-input" type="email" name="email" value="<?php echo e($email); ?>" placeholder="Enter email address" autocomplete="email" maxlength="254" required>
           </div>
           <div class="adm-field">
             <label id="setup-password-label" class="adm-label" for="setup-password">Password</label>
             <div class="adm-input-group">
-              <input id="setup-password" class="adm-input adm-input--with-action" type="password" name="password" autocomplete="new-password" minlength="<?php echo CAB_ADMIN_PASSWORD_MIN_CHARACTERS; ?>" required>
+              <input id="setup-password" class="adm-input adm-input--with-action" type="password" name="password" placeholder="Create a strong password" autocomplete="new-password" minlength="<?php echo CAB_ADMIN_PASSWORD_MIN_CHARACTERS; ?>" required>
               <button type="button" class="adm-input-action" data-toggle-password="#setup-password" aria-controls="setup-password" aria-labelledby="setup-toggle-visibility setup-password-label" aria-pressed="false">
                 <i data-lucide="eye" aria-hidden="true"></i>
               </button>
@@ -152,7 +152,7 @@ require __DIR__ . '/includes/auth-header.php';
           <div class="adm-field">
             <label id="setup-confirmation-label" class="adm-label" for="setup-confirmation">Confirm Password</label>
             <div class="adm-input-group">
-              <input id="setup-confirmation" class="adm-input adm-input--with-action" type="password" name="confirmation" autocomplete="new-password" minlength="<?php echo CAB_ADMIN_PASSWORD_MIN_CHARACTERS; ?>" required>
+              <input id="setup-confirmation" class="adm-input adm-input--with-action" type="password" name="confirmation" placeholder="Re-enter password" autocomplete="new-password" minlength="<?php echo CAB_ADMIN_PASSWORD_MIN_CHARACTERS; ?>" required>
               <button type="button" class="adm-input-action" data-toggle-password="#setup-confirmation" aria-controls="setup-confirmation" aria-labelledby="setup-toggle-visibility setup-confirmation-label" aria-pressed="false">
                 <i data-lucide="eye" aria-hidden="true"></i>
               </button>
@@ -161,7 +161,7 @@ require __DIR__ . '/includes/auth-header.php';
           <div class="adm-field">
             <label id="setup-key-label" class="adm-label" for="setup-key">Setup Key</label>
             <div class="adm-input-group">
-              <input id="setup-key" class="adm-input adm-input--with-action" type="password" name="setup_key" autocomplete="off" required>
+              <input id="setup-key" class="adm-input adm-input--with-action" type="password" name="setup_key" placeholder="Enter installation setup key" autocomplete="off" required>
               <button type="button" class="adm-input-action" data-toggle-password="#setup-key" aria-controls="setup-key" aria-labelledby="setup-toggle-visibility setup-key-label" aria-pressed="false">
                 <i data-lucide="eye" aria-hidden="true"></i>
               </button>

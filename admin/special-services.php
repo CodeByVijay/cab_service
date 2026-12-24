@@ -45,10 +45,10 @@ require __DIR__.'/includes/app-header.php';
         <span class="vc-toggle__track" aria-hidden="true"></span><span><?php echo e($label); ?></span>
       </label>
     <?php endforeach; ?></div>
-    <label class="adm-field" data-school-requirements><span class="adm-label">School transport operating and safety requirements *</span>
-      <textarea class="mod-textarea" name="school_requirements" maxlength="1200"><?php echo e($config['school_requirements'] ?? ''); ?></textarea>
+    <label class="adm-field" data-school-requirements><span class="adm-label">School transport operating and safety requirements <span class="mod-req">*</span></span>
+      <textarea class="mod-textarea" name="school_requirements" maxlength="1200" placeholder="Enter school transport safety and operating requirements"><?php echo e($config['school_requirements'] ?? ''); ?></textarea>
     </label>
-    <?php if ($canEdit): ?><div><button class="adm-btn adm-btn--primary">Save Special Services</button></div><?php endif; ?>
+    <?php if ($canEdit): ?><div class="mod-form-actions"><button class="adm-btn adm-btn--primary">Save Special Services</button></div><?php endif; ?>
   </fieldset></form>
 </div>
 <?php require __DIR__.'/includes/app-footer.php'; ?>

@@ -256,15 +256,15 @@ require __DIR__ . '/includes/app-header.php';
       <div class="mod-form-grid mod-form-grid--3">
         <label class="adm-field">
           <span class="adm-label">Full Name *</span>
-          <input type="text" class="adm-input" name="display_name" maxlength="120" value="<?php echo e($input['display_name'] ?? ''); ?>" required>
+          <input type="text" class="adm-input" name="display_name" maxlength="120" value="<?php echo e($input['display_name'] ?? ''); ?>" placeholder="Enter full name" required>
         </label>
         <label class="adm-field">
           <span class="adm-label">Username<?php echo $mode === 'add' ? ' *' : ' (Read-only)'; ?></span>
-          <input type="text" class="adm-input" name="username" maxlength="80" value="<?php echo e($input['username'] ?? ''); ?>" <?php echo $mode === 'add' ? 'required autocomplete="off"' : 'readonly'; ?>>
+          <input type="text" class="adm-input" name="username" maxlength="80" value="<?php echo e($input['username'] ?? ''); ?>" placeholder="<?php echo $mode === 'add' ? 'Enter username' : ''; ?>" <?php echo $mode === 'add' ? 'required autocomplete="off"' : 'readonly'; ?>>
         </label>
         <label class="adm-field">
           <span class="adm-label">Email *</span>
-          <input type="email" class="adm-input" name="email" maxlength="254" value="<?php echo e($input['email'] ?? ''); ?>" required>
+          <input type="email" class="adm-input" name="email" maxlength="254" value="<?php echo e($input['email'] ?? ''); ?>" placeholder="Enter email address" required>
         </label>
         <label class="adm-field">
           <span class="adm-label">Mobile</span>
@@ -303,14 +303,14 @@ require __DIR__ . '/includes/app-header.php';
           <div class="adm-field">
             <label class="adm-label" for="staff-password">Initial Password (min 8 chars) *</label>
             <div style="display:flex;gap:0.4rem;">
-              <input type="password" id="staff-password" class="adm-input" name="password" autocomplete="new-password" required>
+              <input type="password" id="staff-password" class="adm-input" name="password" placeholder="Enter initial password" autocomplete="new-password" required>
               <button type="button" class="adm-icon-btn" data-toggle-password="#staff-password" aria-label="Show password" aria-pressed="false"><i data-lucide="eye" aria-hidden="true"></i></button>
             </div>
           </div>
           <div class="adm-field">
             <label class="adm-label" for="staff-password-confirm">Confirm Password *</label>
             <div style="display:flex;gap:0.4rem;">
-              <input type="password" id="staff-password-confirm" class="adm-input" name="password_confirm" autocomplete="new-password" required>
+              <input type="password" id="staff-password-confirm" class="adm-input" name="password_confirm" placeholder="Re-enter initial password" autocomplete="new-password" required>
               <button type="button" class="adm-icon-btn" data-toggle-password="#staff-password-confirm" aria-label="Show password" aria-pressed="false"><i data-lucide="eye" aria-hidden="true"></i></button>
             </div>
           </div>
@@ -326,14 +326,14 @@ require __DIR__ . '/includes/app-header.php';
           <div class="adm-field">
             <label class="adm-label" for="staff-reset-password">New Password (min 8 chars) *</label>
             <div style="display:flex;gap:0.4rem;">
-              <input type="password" id="staff-reset-password" class="adm-input" name="password" autocomplete="new-password" disabled>
+              <input type="password" id="staff-reset-password" class="adm-input" name="password" placeholder="Enter new password" autocomplete="new-password" disabled>
               <button type="button" class="adm-icon-btn" data-toggle-password="#staff-reset-password" aria-label="Show password" aria-pressed="false"><i data-lucide="eye" aria-hidden="true"></i></button>
             </div>
           </div>
           <div class="adm-field">
             <label class="adm-label" for="staff-reset-confirm">Confirm New Password *</label>
             <div style="display:flex;gap:0.4rem;">
-              <input type="password" id="staff-reset-confirm" class="adm-input" name="password_confirm" autocomplete="new-password" disabled>
+              <input type="password" id="staff-reset-confirm" class="adm-input" name="password_confirm" placeholder="Re-enter new password" autocomplete="new-password" disabled>
               <button type="button" class="adm-icon-btn" data-toggle-password="#staff-reset-confirm" aria-label="Show password" aria-pressed="false"><i data-lucide="eye" aria-hidden="true"></i></button>
             </div>
           </div>

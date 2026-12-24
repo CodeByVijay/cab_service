@@ -84,85 +84,156 @@
       <?php billing_hidden(); ?>
       <input type="hidden" name="request_key" value="<?php echo e($input['request_key']); ?>">
       <input type="hidden" name="operation" value="<?php echo e($create); ?>">
-      <div class="mod-form-grid mod-form-grid--3">
-        <label class="adm-field"><span class="adm-label">Find by customer or booking reference</span>
-          <input type="search" class="adm-input" data-billing-lookup maxlength="100" placeholder="Search all records">
-        </label>
-        <?php if ($billingKind==='refund'):
-            $choices = [''=>'Select a payment'];
-            foreach (billing_refund_choices($db,$selectedPayment) as $choice) {
-                $choices[$choice['id']] = $choice['booking_reference'].' · '.($choice['reference'] ?: 'Receipt '.$choice['id']).' · '.billing_amount((int)$choice['refundable'],$choice['currency']).' payment remaining';
-            }
-            billing_field('payment_id','Original payment',$input,'select',true,$choices);
-        else:
-            $choices = [''=>'Select a booking'];
-            foreach (billing_booking_choices($db,$billingKind,$selectedBooking) as $choice) {
-                $choices[$choice['id']] = $choice['reference'].' · '.$choice['customer_name'];
-            }
-            billing_field('booking_id','Booking',$input,'select',true,$choices);
-        endif; ?>
-        <p class="adm-alert" data-billing-balance role="status" hidden></p>
-        <?php if ($billingKind==='payment'):
-            $paymentSettings = company_settings($db,'payments');
-            $methods = billing_enabled_methods($paymentSettings);
-            ?><fieldset class="adm-field"><legend class="adm-label">Payment type *</legend><div class="vc-radio-group">
+
+      <section class="mod-form-section">
+        <div class="mod-form-section__head">
+          <h2 class="mod-form-section__title"><?php echo $billingKind==='refund' ? 'Original Payment Selection' : 'Booking Selection'; ?></h2>
+          <p class="mod-form-section__sub"><?php echo $billingKind==='refund' ? 'Search by customer or booking reference to select the payment being refunded.' : 'Search by customer name or booking reference to link this transaction.'; ?></p>
+        </div>
+        <div class="mod-form-grid">
+          <label class="adm-field"><span class="adm-label">Find by customer or booking reference</span>
+            <input type="search" class="adm-input" data-billing-lookup maxlength="100" placeholder="Search by customer name or booking reference">
+          </label>
+          <?php if ($billingKind==='refund'):
+              $choices = [''=>'Select a payment'];
+              foreach (billing_refund_choices($db,$selectedPayment) as $choice) {
+                  $choices[$choice['id']] = $choice['booking_reference'].' · '.($choice['reference'] ?: 'Receipt '.$choice['id']).' · '.billing_amount((int)$choice['refundable'],$choice['currency']).' payment remaining';
+              }
+              billing_field('payment_id','Original payment',$input,'select',true,$choices);
+          else:
+              $choices = [''=>'Select a booking'];
+              foreach (billing_booking_choices($db,$billingKind,$selectedBooking) as $choice) {
+                  $choices[$choice['id']] = $choice['reference'].' · '.$choice['customer_name'];
+              }
+              billing_field('booking_id','Booking',$input,'select',true,$choices);
+          endif; ?>
+        </div>
+        <p class="adm-alert adm-alert--info" data-billing-balance role="status" hidden></p>
+      </section>
+
+      <?php if ($billingKind==='payment'):
+          $paymentSettings = company_settings($db,'payments');
+          $methods = billing_enabled_methods($paymentSettings); ?>
+        <section class="mod-form-section">
+          <div class="mod-form-section__head">
+            <h2 class="mod-form-section__title">Payment Details</h2>
+            <p class="mod-form-section__sub">Choose the payment type, method, amount, and transaction date.</p>
+          </div>
+          <fieldset class="adm-field">
+            <legend class="adm-label">Payment type <span class="mod-req">*</span></legend>
+            <div class="vc-radio-group">
               <?php foreach (['advance'=>'Advance','partial'=>'Partial','full'=>'Full outstanding','final'=>'Final balance'] as $key=>$label): ?>
                 <label class="vc-radio-pill"><input type="radio" name="purpose" value="<?php echo e($key); ?>" required <?php echo ($input['purpose'] ?? 'partial')===$key ? 'checked' : ''; ?>><?php echo e($label); ?></label>
-              <?php endforeach; ?></div></fieldset><?php
+              <?php endforeach; ?>
+            </div>
+          </fieldset>
+          <div class="mod-form-grid mod-form-grid--3">
+            <?php
             billing_field('method','Payment method',$input,'select',true,[''=>'Select a method']+$methods);
-            billing_field('amount','Payment amount',$input,'number',true);
+            billing_field('amount','Payment amount',$input,'number',true,[],'Enter payment amount');
             billing_field('paid_at','Payment date and time',$input,'datetime-local',true);
-            billing_field('reference','External reference',$input);
-            billing_field('remarks','Payment remarks',$input,'textarea');
-            if (isset($methods['cash']) && cab_admin_can($db,$actor,'payments.payment-transactions.cash-record')): ?>
-              <div data-payment-cash>
-                <?php billing_field('collection_stage','Cash collection stage',$input,'select',true,[
-                    'office'=>'At office','booking'=>'During booking','before-trip'=>'Before trip','during-trip'=>'During trip','after-trip'=>'After trip']);
-                $cashOptions=cash_options($db);
-                billing_field('collector_type','Collector type',$input+['collector_type'=>'staff'],'select',true,['staff'=>'Staff / admin','driver'=>'Assigned driver']);
-                ?><div data-collector-choice="staff"><?php
-                billing_field('collected_by','Collector',$input+['collected_by'=>(string)$actor],'select',true,
-                    [''=>'Select staff']+array_column($cashOptions['staff'],'name','id'));
-                ?></div><div data-collector-choice="driver"><?php
-                billing_field('collector_driver_id','Assigned driver',$input,'select',true,
-                    [''=>'Select assigned driver']+array_column($cashOptions['driver'],'name','id'));
-                ?></div><?php ?>
-                <?php if (($paymentSettings['cash_policy'] ?? '')==='trusted' && cab_admin_can($db,$actor,'payments.payment-transactions.cash-direct')): ?>
-                  <label class="adm-checkbox-label"><input name="cash_direct" type="checkbox" value="1"> Verify this cash receipt now</label>
-                <?php endif; ?>
+            ?>
+          </div>
+          <div class="mod-form-grid">
+            <?php billing_field('reference','External reference',$input,'text',false,[],'Enter UTR or transaction reference'); ?>
+            <div class="mod-span-full">
+              <?php billing_field('remarks','Payment remarks',$input,'textarea',false,[],'Enter payment remarks'); ?>
+            </div>
+          </div>
+        </section>
+
+        <?php if (isset($methods['cash']) && cab_admin_can($db,$actor,'payments.payment-transactions.cash-record')): ?>
+          <section class="mod-form-section" data-payment-cash>
+            <div class="mod-form-section__head">
+              <h2 class="mod-form-section__title">Cash Collection Details</h2>
+              <p class="mod-form-section__sub">Specify where and by whom cash was collected.</p>
+            </div>
+            <div class="mod-form-grid mod-form-grid--3">
+              <?php billing_field('collection_stage','Cash collection stage',$input,'select',true,[
+                  'office'=>'At office','booking'=>'During booking','before-trip'=>'Before trip','during-trip'=>'During trip','after-trip'=>'After trip']);
+              $cashOptions=cash_options($db);
+              billing_field('collector_type','Collector type',$input+['collector_type'=>'staff'],'select',true,['staff'=>'Staff / admin','driver'=>'Assigned driver']);
+              ?><div data-collector-choice="staff"><?php
+              billing_field('collected_by','Collector',$input+['collected_by'=>(string)$actor],'select',true,
+                  [''=>'Select staff']+array_column($cashOptions['staff'],'name','id'));
+              ?></div><div data-collector-choice="driver"><?php
+              billing_field('collector_driver_id','Assigned driver',$input,'select',true,
+                  [''=>'Select assigned driver']+array_column($cashOptions['driver'],'name','id'));
+              ?></div>
+            </div>
+            <?php if (($paymentSettings['cash_policy'] ?? '')==='trusted' && cab_admin_can($db,$actor,'payments.payment-transactions.cash-direct')): ?>
+              <div class="mod-checkbox-panel">
+                <label class="adm-checkbox-label"><input name="cash_direct" type="checkbox" value="1"> Verify this cash receipt now</label>
               </div>
-              <?php
-            endif;
-        elseif ($billingKind==='refund'):
+            <?php endif; ?>
+          </section>
+        <?php endif; ?>
+
+        <?php if (cab_admin_can($db,$actor,'payments.corporate-billing.allocate')): ?>
+          <div class="mod-checkbox-panel" data-corporate-payment hidden>
+            <label class="adm-checkbox-label"><input type="checkbox" name="corporate_payment" value="1" <?php echo ($input['corporate_payment'] ?? $_GET['corporate'] ?? '')==='1'?'checked':''; ?>> Corporate account payment / unallocated advance (requires a corporate booking)</label>
+          </div>
+        <?php endif; ?>
+
+        <div class="adm-alert adm-alert--info" role="note">
+          <i data-lucide="info" aria-hidden="true"></i>
+          <span>Manual payments are recorded as pending until staff verify receipt.</span>
+        </div>
+
+      <?php elseif ($billingKind==='refund'): ?>
+        <section class="mod-form-section">
+          <div class="mod-form-section__head">
+            <h2 class="mod-form-section__title">Refund Details</h2>
+            <p class="mod-form-section__sub">Specify the refund category, amount, and reason.</p>
+          </div>
+          <div class="mod-form-grid">
+            <?php
             billing_field('kind','Refund type',$input,'select',true,['other'=>'Other approved refund','cancellation'=>'Cancellation',
                 'excess'=>'Excess payment','fare-reduction'=>'Fare reduction','duplicate'=>'Duplicate receipt']);
-            billing_field('amount','Refund amount',$input,'number',true);
-            billing_field('reason','Refund reason',$input,'textarea',true);
-        else:
-            $tax = company_settings($db,'tax');
-            billing_field('billing_address','Customer billing address',$input,'textarea');
-            billing_field('place','Place of supply (blank uses agreed default)',$input);
-            billing_field('billing_state','Customer billing state code',$input);
-            billing_field('gstin','Customer GSTIN',$input);
+            billing_field('amount','Refund amount',$input,'number',true,[],'Enter refund amount');
+            ?>
+            <div class="mod-span-full">
+              <?php billing_field('reason','Refund reason',$input,'textarea',true,[],'Enter reason for refund'); ?>
+            </div>
+          </div>
+        </section>
+
+      <?php else:
+          $tax = company_settings($db,'tax'); ?>
+        <section class="mod-form-section">
+          <div class="mod-form-section__head">
+            <h2 class="mod-form-section__title">Invoice Billing Details</h2>
+            <p class="mod-form-section__sub">Confirm billing address, place of supply, and tax identifiers.</p>
+          </div>
+          <div class="mod-form-grid">
+            <div class="mod-span-full">
+              <?php billing_field('billing_address','Customer billing address',$input,'textarea',false,[],'Enter customer billing address'); ?>
+            </div>
+            <?php
+            billing_field('place','Place of supply (blank uses agreed default)',$input,'text',false,[],'Enter place of supply state code');
+            billing_field('billing_state','Customer billing state code',$input,'text',false,[],'Enter customer billing state code');
+            billing_field('gstin','Customer GSTIN',$input,'text',false,[],'Enter customer GSTIN');
             if (cab_admin_can($db,$actor,'settings.tax-invoice-settings.edit')) {
-                billing_field('exemption','Approved exemption reason (optional)',$input);
+                billing_field('exemption','Approved exemption reason (optional)',$input,'text',false,[],'Enter approved exemption reason');
             }
             ?>
-            <fieldset class="adm-field mod-span-2" data-booking-corporate-preview hidden>
-              <legend class="adm-label">Corporate Billing</legend>
-              <p>Billing identity and employee references use the saved booking snapshot.</p>
-              <div class="mod-form-grid mod-form-grid--3" data-corporate-billing-fields>
-                <?php foreach (['corp_company_name'=>'Company legal name']+corporate_booking_fields() as $key=>$label): ?>
-                <label class="adm-field"><span class="adm-label"><?php echo e($label); ?></span><input class="adm-input" data-corporate-preview="<?php echo e($key); ?>" readonly disabled></label>
-                <?php endforeach; ?>
-              </div>
-            </fieldset>
-            <?php
-        endif; ?>
+          </div>
+          <fieldset class="adm-field" data-booking-corporate-preview hidden>
+            <legend class="adm-label">Corporate Billing</legend>
+            <p class="adm-field__hint">Billing identity and employee references use the saved booking snapshot.</p>
+            <div class="mod-form-grid mod-form-grid--3" data-corporate-billing-fields>
+              <?php foreach (['corp_company_name'=>'Company legal name']+corporate_booking_fields() as $key=>$label): ?>
+              <label class="adm-field"><span class="adm-label"><?php echo e($label); ?></span><input class="adm-input" data-corporate-preview="<?php echo e($key); ?>" placeholder="Auto-filled from booking" readonly disabled></label>
+              <?php endforeach; ?>
+            </div>
+          </fieldset>
+        </section>
+      <?php endif; ?>
+
+      <div class="mod-form-actions">
+        <a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url($listPage)); ?>">Cancel</a>
+        <button class="adm-btn adm-btn--primary" type="submit"><?php echo e($createLabel); ?></button>
       </div>
-      <?php if ($billingKind==='payment' && cab_admin_can($db,$actor,'payments.corporate-billing.allocate')): ?><label class="adm-btn adm-btn--ghost" data-corporate-payment hidden><input type="checkbox" name="corporate_payment" value="1" <?php echo ($input['corporate_payment'] ?? $_GET['corporate'] ?? '')==='1'?'checked':''; ?>> Corporate account payment / unallocated advance (requires a corporate booking)</label><?php endif; ?>
-      <?php if ($billingKind==='payment'): ?><p>Manual payments are recorded as pending until staff verify receipt.</p><?php endif; ?>
-      <div class="mod-form-actions"><button class="adm-btn adm-btn--primary"><?php echo e($createLabel); ?></button></div>
     </div>
   </form>
   <?php else: require __DIR__.'/billing-record.php'; endif; ?>

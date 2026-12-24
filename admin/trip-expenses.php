@@ -97,7 +97,7 @@ require __DIR__.'/includes/app-header.php';
   <?php if ((($row['vendor_agreement_id'] && $vendorReverse) || ($row['driver_id'] && $reverseExpense)) && $row['status']==='approved' && !$row['reversed_at']): ?>
     <form method="post" class="mod-stack"><?php billing_hidden(); ?>
       <input type="hidden" name="expense" value="<?php echo (int)$row['id']; ?>">
-      <label class="adm-field">Reversal reason *<textarea class="mod-textarea" name="review_reason" required maxlength="400"></textarea></label>
+      <label class="adm-field"><span class="adm-label">Reversal reason <span class="mod-req">*</span></span><textarea class="mod-textarea" name="review_reason" placeholder="Enter reason for reversing this expense" required maxlength="400"></textarea></label>
       <button class="adm-btn adm-btn--ghost" name="operation" value="reversed">Reverse Driver Expense</button>
     </form>
   <?php endif; ?>
@@ -117,7 +117,7 @@ require __DIR__.'/includes/app-header.php';
       billing_field('driver_id','Assigned driver when driver-paid',$input,'select',false,
           [''=>'Select driver']+array_column($drivers,'driver','driver_id'));
       billing_field('expense_at','Expense date',$input,'datetime-local');
-      billing_field('remarks','Remarks',$input,'textarea',true); ?>
+      billing_field('remarks','Remarks',$input,'textarea',true,[],'Enter expense remarks'); ?>
       <div class="adm-field mod-span-full">
         <label class="adm-label" for="expense-receipt-upload">Receipt or proof</label>
         <div class="mod-upload-zone">

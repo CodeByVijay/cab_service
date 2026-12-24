@@ -154,19 +154,19 @@
             <div data-booking-modes="<?php echo e($modes); ?>"><?php billing_field($field,$label,$input,$type); ?></div>
           <?php endforeach; ?>
           <label class="adm-field"><span class="adm-label">Itinerary stops (one per line)</span>
-            <textarea class="mod-textarea" name="stops" maxlength="1200"><?php echo e((string)($input['stops'] ?? '')); ?></textarea>
+            <textarea class="mod-textarea" name="stops" maxlength="1200" placeholder="Enter each itinerary stop on a new line"><?php echo e((string)($input['stops'] ?? '')); ?></textarea>
           </label>
         </div>
         <?php if ($specialOptions): ?>
           <section class="mod-form-grid mod-form-grid--3">
-            <label class="adm-field" data-special-field="requirements"><span class="adm-label">Special trip requirements *</span>
-              <textarea class="mod-textarea" name="special_requirements" maxlength="1200"><?php echo e((string)($input['special_requirements'] ?? '')); ?></textarea>
+            <label class="adm-field" data-special-field="requirements"><span class="adm-label">Special trip requirements <span class="mod-req">*</span></span>
+              <textarea class="mod-textarea" name="special_requirements" maxlength="1200" placeholder="Enter special trip requirements"><?php echo e((string)($input['special_requirements'] ?? '')); ?></textarea>
             </label>
-            <div data-special-field="vehicles"><?php billing_field('vehicle_count','Required vehicles',$input+['vehicle_count'=>'1']); ?></div>
+            <div data-special-field="vehicles"><?php billing_field('vehicle_count','Required vehicles',$input+['vehicle_count'=>'1'],'text',false,[],'Enter number of vehicles'); ?></div>
             <div data-special-field="recurring"><?php billing_field('repeat_until','Recurring end date',$input,'date'); ?></div>
-            <div data-special-field="recurring"><?php billing_field('repeat_every','Repeat every N days',$input); ?></div>
-            <div data-special-field="recurring"><?php billing_field('repeat_exceptions','Skip dates (YYYY-MM-DD, comma separated)',$input); ?></div>
-            <div data-special-field="railway"><?php billing_field('train_reference','Train number / arrival details',$input); ?></div>
+            <div data-special-field="recurring"><?php billing_field('repeat_every','Repeat every N days',$input,'text',false,[],'Enter repeat interval in days'); ?></div>
+            <div data-special-field="recurring"><?php billing_field('repeat_exceptions','Skip dates (YYYY-MM-DD, comma separated)',$input,'text',false,[],'e.g. 2026-12-25, 2026-12-31'); ?></div>
+            <div data-special-field="railway"><?php billing_field('train_reference','Train number / arrival details',$input,'text',false,[],'Enter train number and arrival details'); ?></div>
             <div data-special-field="school">
               <p><?php echo nl2br(e($specialSettings['school_requirements'] ?? '')); ?></p>
               <label><input type="checkbox" name="school_reviewed" value="1" <?php echo !empty($input['school_reviewed']) ? 'checked' : ''; ?>>
@@ -199,10 +199,10 @@
           if (cab_admin_can($db,$actor,'bookings.all-bookings.waive-cancellation')) {
               billing_field('cancellation_fee','Agreed cancellation charge (optional)',$input);
           }
-          billing_field('internal_reason','Internal negotiation reason',$input,'textarea');
+          billing_field('internal_reason','Internal negotiation reason',$input,'textarea',false,[],'Enter internal negotiation notes');
           ?>
-          <label class="adm-field"><span class="adm-label">Customer-visible terms *</span>
-            <textarea class="mod-textarea" name="terms_text" maxlength="3000" required><?php echo e((string)($input['terms_text'] ?? '')); ?></textarea>
+          <label class="adm-field"><span class="adm-label">Customer-visible terms <span class="mod-req">*</span></span>
+            <textarea class="mod-textarea" name="terms_text" maxlength="3000" placeholder="Enter terms visible to the customer" required><?php echo e((string)($input['terms_text'] ?? '')); ?></textarea>
           </label>
         </div>
         <div><button class="adm-btn adm-btn--primary">Calculate and Save Draft</button></div>

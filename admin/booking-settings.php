@@ -95,17 +95,17 @@ require __DIR__ . '/includes/app-header.php';
         <h2 class="adm-card__title">Booking Time Rules <span class="adm-badge adm-badge--success">Enforced</span></h2>
         <div class="mod-form-grid mod-form-grid--3">
           <label class="adm-field"><span class="adm-label">Minimum Advance Booking Time (minutes) *</span>
-            <input type="number" class="adm-input" name="time_rules[min_advance_minutes]" min="0" max="10080" value="<?php echo (int) $saved['time_rules']['min_advance_minutes']; ?>" required>
+            <input type="number" class="adm-input" name="time_rules[min_advance_minutes]" min="0" max="10080" value="<?php echo (int) $saved['time_rules']['min_advance_minutes']; ?>" placeholder="Enter minutes (e.g. 60)" required>
           </label>
           <label class="adm-field"><span class="adm-label">Maximum Future Booking Days *</span>
-            <input type="number" class="adm-input" name="time_rules[max_future_days]" min="1" max="365" value="<?php echo (int) $saved['time_rules']['max_future_days']; ?>" required>
+            <input type="number" class="adm-input" name="time_rules[max_future_days]" min="1" max="365" value="<?php echo (int) $saved['time_rules']['max_future_days']; ?>" placeholder="Enter days (e.g. 90)" required>
           </label>
           <label class="adm-checkbox-label vc-toggle">
             <input type="checkbox" class="adm-checkbox" name="time_rules[same_day_enabled]" value="1" data-same-day-toggle <?php echo !empty($saved['time_rules']['same_day_enabled']) ? 'checked' : ''; ?>>
             <span class="vc-toggle__track" aria-hidden="true"></span><span>Allow Same-Day Bookings</span>
           </label>
           <label class="adm-field" data-same-day-field><span class="adm-label">Same-Day Minimum Notice (minutes)<span data-required-mark aria-hidden="true"> *</span></span>
-            <input type="number" class="adm-input" name="time_rules[same_day_notice_minutes]" min="0" max="1440" value="<?php echo (int) $saved['time_rules']['same_day_notice_minutes']; ?>">
+            <input type="number" class="adm-input" name="time_rules[same_day_notice_minutes]" min="0" max="1440" value="<?php echo (int) $saved['time_rules']['same_day_notice_minutes']; ?>" placeholder="Enter notice in minutes">
           </label>
         </div>
       </div></section>
@@ -142,7 +142,7 @@ require __DIR__ . '/includes/app-header.php';
             <span class="vc-toggle__track" aria-hidden="true"></span><span>Allow Rescheduling</span>
           </label>
           <label class="adm-field" data-mod-notice-field><span class="adm-label">Minimum Notice Period (minutes)<span data-required-mark aria-hidden="true"> *</span></span>
-            <input type="number" class="adm-input" name="modification[min_notice_minutes]" min="0" max="10080" value="<?php echo (int) $saved['modification']['min_notice_minutes']; ?>">
+            <input type="number" class="adm-input" name="modification[min_notice_minutes]" min="0" max="10080" value="<?php echo (int) $saved['modification']['min_notice_minutes']; ?>" placeholder="Enter notice period in minutes">
           </label>
         </div>
       </div></section>

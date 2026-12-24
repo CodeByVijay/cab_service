@@ -101,9 +101,9 @@ if ($billingKind==='payment') {
       </div>
     </fieldset>
     <div class="mod-form-grid mod-form-grid--3">
-      <label class="adm-field" data-doc-email-field="corporate" hidden><span class="adm-label">Company Billing Email *</span><input type="email" class="adm-input" name="doc_corporate_email" value="<?php echo e($docCorpEmail); ?>" placeholder="accounts@company.com" disabled></label>
-      <label class="adm-field" data-doc-email-field="alternate" hidden><span class="adm-label">Alternate Recipient Email *</span><input type="email" class="adm-input" name="doc_alternate_email" placeholder="recipient@example.com" disabled></label>
-      <label class="adm-field"><span class="adm-label">WhatsApp Mobile</span><input type="tel" class="adm-input" name="doc_whatsapp" value="<?php echo e($docBooking['customer_mobile'] ?? ''); ?>" placeholder="+919876543210"></label>
+      <label class="adm-field" data-doc-email-field="corporate" hidden><span class="adm-label">Company Billing Email *</span><input type="email" class="adm-input" name="doc_corporate_email" value="<?php echo e($docCorpEmail); ?>" placeholder="Enter company billing email" disabled></label>
+      <label class="adm-field" data-doc-email-field="alternate" hidden><span class="adm-label">Alternate Recipient Email *</span><input type="email" class="adm-input" name="doc_alternate_email" placeholder="Enter alternate email address" disabled></label>
+      <label class="adm-field"><span class="adm-label">WhatsApp Mobile</span><input type="tel" class="adm-input" name="doc_whatsapp" value="<?php echo e($docBooking['customer_mobile'] ?? ''); ?>" placeholder="Enter WhatsApp mobile number"></label>
     </div>
     <div class="mod-form-actions">
       <button type="submit" name="doc_channel" value="email" class="adm-btn adm-btn--primary">Send via Email (PDF)</button>
@@ -155,8 +155,8 @@ if ($billingKind==='payment') {
       <?php elseif (in_array($action,['reverse','cancel'],true)): billing_field('reason','Required reason',$input,'textarea',true);
       elseif ($billingKind==='refund'):
           $required = in_array($action,['rejected','cancelled','failed'],true);
-          ?><label class="adm-label">Decision reason<?php echo $required ? ' *' : ''; ?>
-            <textarea class="mod-textarea" name="transition_reason" maxlength="400" <?php echo $required ? 'required' : ''; ?>><?php echo e($input['transition_reason'] ?? ''); ?></textarea>
+          ?><label class="adm-field"><span class="adm-label">Decision reason<?php echo $required ? ' <span class="mod-req">*</span>' : ''; ?></span>
+            <textarea class="mod-textarea" name="transition_reason" maxlength="400" placeholder="Enter decision reason" <?php echo $required ? 'required' : ''; ?>><?php echo e($input['transition_reason'] ?? ''); ?></textarea>
           </label><?php
       endif; ?>
       <button class="adm-btn adm-btn--primary">Confirm <?php echo e($label); ?></button>

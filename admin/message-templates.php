@@ -200,7 +200,7 @@ require __DIR__ . '/includes/app-header.php';
       <input type="hidden" name="operation" value="save">
       <div class="mod-form-grid mod-form-grid--3">
         <label class="adm-field"><span class="adm-label">Template Name *</span>
-          <input type="text" class="adm-input" name="name" maxlength="120" value="<?php echo e($input['name'] ?? ''); ?>" required>
+          <input type="text" class="adm-input" name="name" maxlength="120" value="<?php echo e($input['name'] ?? ''); ?>" placeholder="Enter template name" required>
         </label>
         <label class="adm-field"><span class="adm-label">Business Event *</span>
           <select class="adm-input" name="event_key" data-searchable="true" required>
@@ -233,7 +233,7 @@ require __DIR__ . '/includes/app-header.php';
 
       <div class="mod-form-grid mod-form-grid--3" data-tpl-field="email">
         <label class="adm-field mod-span-2"><span class="adm-label">Email Subject<span data-required-mark aria-hidden="true"> *</span></span>
-          <input type="text" class="adm-input" name="subject" maxlength="200" value="<?php echo e($input['subject'] ?? ''); ?>">
+          <input type="text" class="adm-input" name="subject" maxlength="200" value="<?php echo e($input['subject'] ?? ''); ?>" placeholder="Enter email subject line">
         </label>
         <label class="adm-field"><span class="adm-label">Body Format</span>
           <select class="adm-input" name="body_format">
@@ -245,7 +245,7 @@ require __DIR__ . '/includes/app-header.php';
 
       <div class="mod-form-grid mod-form-grid--3" data-tpl-field="whatsapp" hidden>
         <label class="adm-field"><span class="adm-label">Provider Template Name</span>
-          <input type="text" class="adm-input" name="provider_template_name" maxlength="120" value="<?php echo e($input['provider_template_name'] ?? ''); ?>">
+          <input type="text" class="adm-input" name="provider_template_name" maxlength="120" value="<?php echo e($input['provider_template_name'] ?? ''); ?>" placeholder="Enter approved provider template name">
         </label>
         <label class="adm-field"><span class="adm-label">Provider Template Language</span>
           <input type="text" class="adm-input" name="provider_template_lang" maxlength="20" value="<?php echo e($input['provider_template_lang'] ?? ''); ?>" placeholder="en / hi">
@@ -253,7 +253,7 @@ require __DIR__ . '/includes/app-header.php';
       </div>
 
       <label class="adm-field"><span class="adm-label">Message Body *</span>
-        <textarea class="mod-textarea" name="body" rows="6" required><?php echo e($input['body'] ?? ''); ?></textarea>
+        <textarea class="mod-textarea mod-textarea--lg" name="body" rows="6" placeholder="Enter message content using available variables below" required><?php echo e($input['body'] ?? ''); ?></textarea>
       </label>
 
       <div>

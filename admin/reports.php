@@ -235,7 +235,7 @@ $currency = isset($site['currency_symbol']) ? $site['currency_symbol'] : '₹';
           </select>
         <?php endif; ?>
         <?php if ($type !== 'revenue'): ?>
-          <input type="search" name="q" class="mod-select" value="<?php echo e($filters['q']); ?>" placeholder="Search...">
+          <input type="search" name="q" class="mod-select" value="<?php echo e($filters['q']); ?>" placeholder="Search by name, mobile, or reference">
         <?php endif; ?>
       </div>
       <div class="mod-filters">

@@ -82,7 +82,7 @@ $base=admin_page_url($module['page']);
         <form method="post" class="mod-stack"><input type="hidden" name="csrf" value="<?php echo e(cab_csrf_token()); ?>">
           <?php if ($crmKey==='customers'): ?><div><button class="adm-btn adm-btn--ghost" name="operation" value="<?php echo $record['status']==='active'?'deactivate':'activate'; ?>"><?php echo $record['status']==='active'?'Deactivate':'Activate'; ?></button>
             <?php if ($record['status']==='inactive'): ?><details><summary>Delete inactive customer</summary><button class="adm-btn adm-btn--ghost" name="operation" value="delete">Confirm deletion</button></details><?php endif; ?></div>
-          <?php else: ?><label>Completion or cancellation remarks <input name="completion_remarks" class="adm-input" maxlength="400"></label><div>
+          <?php else: ?><label class="adm-field"><span class="adm-label">Completion or cancellation remarks</span><input name="completion_remarks" class="adm-input" maxlength="400" placeholder="Enter completion or cancellation remarks"></label><div class="mod-form-actions">
             <?php if ($allowed['complete']): ?><button name="operation" value="complete" class="adm-btn adm-btn--primary">Mark complete</button><?php endif; ?>
             <?php if ($allowed['edit']): ?><button name="operation" value="cancel" class="adm-btn adm-btn--ghost">Cancel follow-up</button><?php endif; ?></div>
           <?php endif; ?>

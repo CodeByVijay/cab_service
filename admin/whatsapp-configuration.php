@@ -130,7 +130,7 @@ require __DIR__ . '/includes/app-header.php';
           </select>
         </label>
         <label class="adm-field"><span class="adm-label">Provider Display Name</span>
-          <input type="text" class="adm-input" name="provider_name" value="<?php echo e($saved['provider_name']); ?>">
+          <input type="text" class="adm-input" name="provider_name" value="<?php echo e($saved['provider_name']); ?>" placeholder="Enter provider display name">
         </label>
         <label class="adm-field"><span class="adm-label">API Base URL (HTTPS)<span data-required-mark aria-hidden="true" hidden> *</span></span>
           <input type="url" class="adm-input" name="api_base_url" value="<?php echo e($saved['api_base_url']); ?>" placeholder="https://graph.facebook.com">
@@ -146,7 +146,7 @@ require __DIR__ . '/includes/app-header.php';
           </select>
         </label>
         <label class="adm-field"><span class="adm-label">Connection Timeout (seconds)</span>
-          <input type="number" class="adm-input" name="timeout" min="5" max="60" value="<?php echo (int) $saved['timeout']; ?>">
+          <input type="number" class="adm-input" name="timeout" min="5" max="60" value="<?php echo (int) $saved['timeout']; ?>" placeholder="Enter timeout in seconds">
         </label>
       </div>
 
@@ -176,31 +176,31 @@ require __DIR__ . '/includes/app-header.php';
 
       <div class="mod-form-grid mod-form-grid--3">
         <label class="adm-field"><span class="adm-label">Sender Number</span>
-          <input type="tel" class="adm-input" name="sender_number" value="<?php echo e($saved['sender_number']); ?>">
+          <input type="tel" class="adm-input" name="sender_number" value="<?php echo e($saved['sender_number']); ?>" placeholder="Enter WhatsApp sender number">
         </label>
         <label class="adm-field"><span class="adm-label">Default Country Calling Code</span>
           <input type="text" class="adm-input" name="default_calling_code" value="<?php echo e($saved['default_calling_code']); ?>" placeholder="+91">
         </label>
         <label class="adm-field" data-wa-provider="meta_cloud"><span class="adm-label">Phone Number ID<span data-required-mark aria-hidden="true" hidden> *</span></span>
-          <input type="text" class="adm-input" name="phone_number_id" value="<?php echo e($saved['phone_number_id']); ?>" autocomplete="off">
+          <input type="text" class="adm-input" name="phone_number_id" value="<?php echo e($saved['phone_number_id']); ?>" placeholder="Enter Meta phone number ID" autocomplete="off">
         </label>
         <label class="adm-field" data-wa-provider="meta_cloud"><span class="adm-label">Business Account ID</span>
-          <input type="text" class="adm-input" name="business_account_id" value="<?php echo e($saved['business_account_id']); ?>" autocomplete="off">
+          <input type="text" class="adm-input" name="business_account_id" value="<?php echo e($saved['business_account_id']); ?>" placeholder="Enter Meta business account ID" autocomplete="off">
         </label>
         <label class="adm-field"><span class="adm-label">Default Template Name</span>
-          <input type="text" class="adm-input" name="default_template_name" value="<?php echo e($saved['default_template_name']); ?>">
+          <input type="text" class="adm-input" name="default_template_name" value="<?php echo e($saved['default_template_name']); ?>" placeholder="Enter default template name">
         </label>
         <label class="adm-field"><span class="adm-label">Default Template Language</span>
           <input type="text" class="adm-input" name="default_template_lang" value="<?php echo e($saved['default_template_lang']); ?>" placeholder="en / hi">
         </label>
       </div>
 
-      <div class="mod-form-grid mod-form-grid--2" data-wa-provider="compatible_api">
+      <div class="mod-form-grid" data-wa-provider="compatible_api">
         <label class="adm-field"><span class="adm-label">Custom Request Headers (JSON)</span>
-          <textarea class="adm-input" name="request_headers_json" rows="3" placeholder='{"X-Custom-Header":"{{credential}}"}'><?php echo e($saved['request_headers_json'] ?? ''); ?></textarea>
+          <textarea class="mod-textarea" name="request_headers_json" rows="3" placeholder='{"X-Custom-Header":"{{credential}}"}'><?php echo e($saved['request_headers_json'] ?? ''); ?></textarea>
         </label>
         <label class="adm-field"><span class="adm-label">Payload Template (JSON)<span data-required-mark aria-hidden="true" hidden> *</span></span>
-          <textarea class="adm-input" name="payload_template_json" rows="3" placeholder='{"to":"{{to}}","message":"{{message}}","template":"{{template_name}}","lang":"{{template_lang}}","params":"{{params_json}}"}'><?php echo e($saved['payload_template_json'] ?? ''); ?></textarea>
+          <textarea class="mod-textarea" name="payload_template_json" rows="3" placeholder='{"to":"{{to}}","message":"{{message}}","template":"{{template_name}}","lang":"{{template_lang}}","params":"{{params_json}}"}'><?php echo e($saved['payload_template_json'] ?? ''); ?></textarea>
         </label>
         <label class="adm-field"><span class="adm-label">Success Response JSON Key (optional)</span>
           <input type="text" class="adm-input" name="success_response_key" value="<?php echo e($saved['success_response_key'] ?? ''); ?>" placeholder="status or data.ok">

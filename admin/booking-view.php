@@ -126,7 +126,28 @@ require __DIR__.'/includes/app-header.php';
 
 function trip_input(string $name,string $label,string $type,array $submitted,string $default=''): void
 {
-    ?><label class="adm-field"><span class="adm-label"><?php echo e($label); ?></span><input class="adm-input" name="<?php echo e($name); ?>" type="<?php echo e($type); ?>" value="<?php echo e($submitted[$name]??$default); ?>" <?php echo $type==='number'?'min="0" step="0.01"':''; ?>></label><?php
+    $ph = '';
+    if (!in_array($type, ['date', 'time', 'datetime-local', 'file', 'hidden', 'checkbox', 'radio'], true)) {
+        $map = [
+            'replacement_km' => 'Enter outgoing segment distance in km',
+            'replacement_odometer' => 'Enter incoming odometer reading',
+            'vendor_amount' => 'Enter agreed vendor amount',
+            'reason' => 'Enter reason or remarks',
+            'credit_exception_reason' => 'Enter credit exception justification',
+            'internal_remarks' => 'Enter internal remarks',
+            'odometer_start' => 'Enter starting odometer reading',
+            'odometer_end' => 'Enter ending odometer reading',
+            'actual_km' => 'Enter actual trip distance in km',
+            'waiting_minutes' => 'Enter waiting minutes',
+            'toll' => 'Enter actual toll charges',
+            'parking' => 'Enter actual parking charges',
+            'manual_charge' => 'Enter additional charge amount',
+            'manual_reason' => 'Enter adjustment reason',
+            'remarks' => 'Enter completion remarks',
+        ];
+        $ph = $map[$name] ?? 'Enter ' . strtolower($label);
+    }
+    ?><label class="adm-field"><span class="adm-label"><?php echo e($label); ?></span><input class="adm-input" name="<?php echo e($name); ?>" type="<?php echo e($type); ?>" value="<?php echo e($submitted[$name]??$default); ?>" <?php echo $ph !== '' ? 'placeholder="'.e($ph).'"' : ''; ?> <?php echo $type==='number'?'min="0" step="0.01"':''; ?>></label><?php
 }
 $formSubmitted = static function (array $ops) use ($submitted): array {
     return in_array($submitted['operation'] ?? '', $ops, true) ? $submitted : [];
