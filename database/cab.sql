@@ -1090,7 +1090,8 @@ INSERT INTO cms_content (kind,code,title,draft,published,visible,sort_order,publ
             'order', 10,
             'items', 'Clear Fare Details | Inclusions and exclusions listed | receipt
 Direct Support | Call or message customer support | headphones
-No Sign-Up Needed | Submit a booking request online | zap'
+No Sign-Up Needed | Submit a booking request online | zap
+Booking Tracking | Track your booking status | map-pin'
         ),
         JSON_OBJECT(
             'title', 'Booking assurances',
@@ -1101,7 +1102,8 @@ No Sign-Up Needed | Submit a booking request online | zap'
             'order', 10,
             'items', 'Clear Fare Details | Inclusions and exclusions listed | receipt
 Direct Support | Call or message customer support | headphones
-No Sign-Up Needed | Submit a booking request online | zap'
+No Sign-Up Needed | Submit a booking request online | zap
+Booking Tracking | Track your booking status | map-pin'
         ),1,10,UTC_TIMESTAMP()),
     ('section','routes','Popular city-to-city routes',
         '{"title":"Popular city-to-city routes","kicker":"Outstation travel","description":"Choose a route to prefill your pickup and destination.","cta":"All routes","url":"routes.php","order":20}',

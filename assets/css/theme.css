@@ -1183,12 +1183,20 @@ textarea.form-input { min-height: 92px; resize: vertical; }
 .vehicle-trips { margin: 0.55rem 0 1rem; font-size: 0.74rem; color: var(--muted); }
 .vehicle-actions {
   margin-top: auto;
+  padding-top: 1rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
 }
-.vehicle-actions .btn-primary { flex: 1; }
+.vehicle-actions .btn-primary {
+  flex: 1;
+  white-space: nowrap;
+}
+.vehicle-actions .text-action {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
 
 /* Route Card */
 .route-grid {
