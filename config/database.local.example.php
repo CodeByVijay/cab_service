@@ -14,6 +14,10 @@ return [
     'setup_enabled' => false,
     'setup_key' => '',
     'demo_installation' => false,
+    // Optional restricted demo account credentials shown on admin/login.php ONLY when
+    // 'demo_installation' is strictly true and both values are non-empty. Never use Owner credentials.
+    'demo_login_email' => '',
+    'demo_login_password' => '',
     // Installation-specific secret key (32+ random chars, or 64 hex chars, or "base64:<44-char>")
     // used for authenticated AES-256-GCM encryption of SMTP/WhatsApp credentials and queued tracking tokens.
     // Generate with: php -r "echo bin2hex(random_bytes(32)), PHP_EOL;"

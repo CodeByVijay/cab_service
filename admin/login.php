@@ -7,11 +7,25 @@ require_once __DIR__ . '/../app/setup.php';
 
 $login_error = '';
 $identifier = '';
+$demo_login_email = '';
+$demo_login_password = '';
+$show_demo_credentials = false;
 try {
     cab_start_admin_session();
     cab_redirect_to_setup_if_needed();
     $owner_created = !empty($_SESSION['owner_created']);
     unset($_SESSION['owner_created']);
+
+    $db_config = cab_database_config();
+    if (($db_config['demo_installation'] ?? false) === true) {
+        $cfg_demo_email = is_string($db_config['demo_login_email'] ?? null) ? trim($db_config['demo_login_email']) : '';
+        $cfg_demo_pass = is_string($db_config['demo_login_password'] ?? null) ? $db_config['demo_login_password'] : '';
+        if ($cfg_demo_email !== '' && $cfg_demo_pass !== '') {
+            $demo_login_email = $cfg_demo_email;
+            $demo_login_password = $cfg_demo_pass;
+            $show_demo_credentials = true;
+        }
+    }
 
     if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         $identifier = is_string($_POST['identifier'] ?? null) ? trim($_POST['identifier']) : '';
@@ -228,6 +242,44 @@ require __DIR__ . '/includes/auth-header.php';
         </button>
       </form>
 
+      <?php if ($show_demo_credentials): ?>
+      <section class="adm-demo-creds" aria-label="Demo Login Credentials" style="margin-top:1.15rem;padding:0.95rem 1rem;border-radius:12px;border:1px solid #f5d38c;background:#fffbf0;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.65rem;">
+          <h2 style="margin:0;font-size:0.875rem;font-weight:700;color:var(--adm-text);">Demo Login Credentials</h2>
+          <span class="adm-badge adm-badge--warning">DEMO MODE</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:0.5rem;font-size:0.8125rem;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;background:#fff;border:1px solid #efe2c0;border-radius:8px;padding:0.4rem 0.6rem;">
+            <div style="min-width:0;overflow:hidden;">
+              <span style="display:block;font-size:0.6875rem;font-weight:600;color:var(--adm-muted);text-transform:uppercase;letter-spacing:0.03em;">Email</span>
+              <code id="adm-demo-email-val" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--adm-text);font-family:inherit;font-weight:600;"><?php echo e($demo_login_email); ?></code>
+            </div>
+            <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm" data-demo-copy="email" style="flex-shrink:0;padding:0.25rem 0.55rem;min-height:30px;">
+              <i data-lucide="copy" style="width:13px;height:13px;" aria-hidden="true"></i>
+              <span>Copy</span>
+            </button>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;background:#fff;border:1px solid #efe2c0;border-radius:8px;padding:0.4rem 0.6rem;">
+            <div style="min-width:0;overflow:hidden;">
+              <span style="display:block;font-size:0.6875rem;font-weight:600;color:var(--adm-muted);text-transform:uppercase;letter-spacing:0.03em;">Password</span>
+              <code id="adm-demo-password-val" style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--adm-text);font-family:inherit;font-weight:600;"><?php echo e($demo_login_password); ?></code>
+            </div>
+            <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm" data-demo-copy="password" style="flex-shrink:0;padding:0.25rem 0.55rem;min-height:30px;">
+              <i data-lucide="copy" style="width:13px;height:13px;" aria-hidden="true"></i>
+              <span>Copy</span>
+            </button>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;flex-wrap:wrap;margin-top:0.7rem;">
+          <button type="button" class="adm-btn adm-btn--soft adm-btn--sm" id="adm-use-demo-creds" style="flex:1;justify-content:center;">
+            <i data-lucide="log-in" style="width:14px;height:14px;" aria-hidden="true"></i>
+            <span>Use Demo Credentials</span>
+          </button>
+        </div>
+        <p id="adm-demo-feedback" role="status" aria-live="polite" style="margin:0.45rem 0 0;min-height:1rem;font-size:0.75rem;font-weight:600;color:#166534;"></p>
+      </section>
+      <?php endif; ?>
+
       <!-- Configurable Support Info -->
       <div class="adm-auth-support">
         <span class="adm-auth-support__label">Need help accessing your account?</span>
@@ -265,5 +317,78 @@ require __DIR__ . '/includes/auth-header.php';
 <script src="<?php echo e(admin_shared_asset_url('assets/vendor/jquery/jquery-3.7.1.min.js')); ?>"></script>
 <script src="<?php echo e(admin_shared_asset_url('assets/vendor/lucide/lucide.min.js')); ?>"></script>
 <script src="<?php echo e(admin_asset_url('assets/js/auth.js')); ?>"></script>
+<?php if ($show_demo_credentials): ?>
+<script>
+(function () {
+  var demoEmail = <?php echo json_encode($demo_login_email, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+  var demoPass = <?php echo json_encode($demo_login_password, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT); ?>;
+  var feedback = document.getElementById('adm-demo-feedback');
+  var timer = null;
+
+  function showFeedback(text) {
+    if (!feedback) { return; }
+    feedback.textContent = text;
+    if (timer) { clearTimeout(timer); }
+    timer = setTimeout(function () { feedback.textContent = ''; }, 2200);
+  }
+
+  function copyText(text, label) {
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(function () {
+        showFeedback(label + ' copied.');
+      }, function () {
+        fallbackCopy(text, label);
+      });
+    } else {
+      fallbackCopy(text, label);
+    }
+  }
+
+  function fallbackCopy(text, label) {
+    var area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', 'readonly');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    try {
+      document.execCommand('copy');
+      showFeedback(label + ' copied.');
+    } catch (e) {
+      showFeedback('Unable to copy ' + label.toLowerCase() + '.');
+    }
+    document.body.removeChild(area);
+  }
+
+  var copyButtons = document.querySelectorAll('[data-demo-copy]');
+  for (var i = 0; i < copyButtons.length; i++) {
+    copyButtons[i].addEventListener('click', function () {
+      var kind = this.getAttribute('data-demo-copy');
+      if (kind === 'email') {
+        copyText(demoEmail, 'Email');
+      } else if (kind === 'password') {
+        copyText(demoPass, 'Password');
+      }
+    });
+  }
+
+  var useBtn = document.getElementById('adm-use-demo-creds');
+  if (useBtn) {
+    useBtn.addEventListener('click', function () {
+      var idInput = document.getElementById('login-identifier');
+      var pwInput = document.getElementById('login-password');
+      var idErr = document.getElementById('login-identifier-error');
+      var pwErr = document.getElementById('login-password-error');
+      if (idInput) { idInput.value = demoEmail; }
+      if (pwInput) { pwInput.value = demoPass; }
+      if (idErr) { idErr.textContent = ''; }
+      if (pwErr) { pwErr.textContent = ''; }
+      showFeedback('Demo credentials filled. Click Sign In to continue.');
+    });
+  }
+})();
+</script>
+<?php endif; ?>
 </body>
 </html>
