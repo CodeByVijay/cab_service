@@ -1690,3 +1690,179 @@ a.mod-page-btn {
     width: 100%;
   }
 }
+
+/* ==========================================================================
+   Shared Layout Consistency Fixes (Filter Cards, Standalone Views & Controls)
+   ========================================================================== */
+
+/* ---- Standalone filter form card (.adm-card.mod-filters) ---- */
+.adm-card.mod-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.875rem;
+  padding: 1rem 1.25rem;
+  align-items: end;
+}
+
+@media (min-width: 640px) {
+  .adm-card.mod-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .adm-card.mod-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 0.875rem 1rem;
+  }
+
+  .adm-card.mod-filters > .adm-field {
+    flex: 1 1 180px;
+    min-width: 150px;
+  }
+}
+
+.adm-card.mod-filters > .adm-field {
+  min-width: 0;
+}
+
+/* ---- Filter button group inside filter cards ---- */
+.mod-filters__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+@media (max-width: 639.98px) {
+  .mod-filters__actions {
+    width: 100%;
+  }
+
+  .mod-filters__actions .adm-btn {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1023.98px) {
+  .adm-card.mod-filters > .mod-filters__actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}
+
+/* ---- Standalone filter buttons directly inside grid filter cards ---- */
+.adm-card__body.mod-form-grid > .adm-btn {
+  align-self: end;
+  justify-self: start;
+}
+
+.mod-form-grid > .mod-form-actions {
+  grid-column: 1 / -1;
+}
+
+.mod-form-grid > .mod-filters__actions {
+  align-self: end;
+}
+
+@media (max-width: 639.98px) {
+  .adm-card__body.mod-form-grid > .adm-btn {
+    width: 100%;
+    justify-self: stretch;
+  }
+}
+
+/* ---- Standalone mobile card list & pagination outside .adm-card ---- */
+.mod-stack > .mod-mobile-view {
+  padding: 0;
+}
+
+.mod-stack > .mod-pagination {
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border-subtle);
+  border-radius: var(--adm-radius-lg);
+  box-shadow: var(--adm-shadow-xs);
+  padding: 0.75rem 1.125rem;
+}
+
+/* ---- Alert dismiss button alignment ---- */
+.adm-alert [data-billing-dismiss] {
+  margin-left: auto;
+  padding: 0 0.25rem;
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+  border: 0;
+  border-radius: var(--adm-radius-xs);
+  background: transparent;
+  color: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+  opacity: 0.75;
+  transition: opacity var(--adm-duration-fast) var(--adm-ease-standard);
+}
+
+.adm-alert [data-billing-dismiss]:hover {
+  opacity: 1;
+}
+
+/* ---- Consistent file input styling across admin forms ---- */
+.adm-input[type="file"] {
+  padding: 0.5rem 0.75rem;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.adm-input[type="file"]::file-selector-button {
+  margin-right: 0.75rem;
+  padding: 0.4rem 0.85rem;
+  border: 1px solid var(--adm-border);
+  border-radius: var(--adm-radius-xs);
+  background: var(--adm-surface-subtle);
+  color: var(--adm-primary);
+  font-family: var(--adm-font-display);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.adm-input[type="file"]::file-selector-button:hover {
+  background: var(--adm-surface-muted);
+  border-color: var(--adm-border-strong);
+}
+
+/* ---- Ensure custom searchable select aligns cleanly inside filter rows ---- */
+.adm-card.mod-filters .vc-select-wrap {
+  width: 100%;
+}
+
+/* ---- Mobile touch target floor for primary action controls ---- */
+@media (max-width: 767.98px) {
+  .mod-head .adm-btn,
+  .adm-card.mod-filters .adm-btn,
+  .mod-form-actions .adm-btn {
+    min-height: 44px;
+  }
+}
+
+/* ---- Keep standalone empty state card visually balanced ---- */
+.adm-card.mod-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 2.75rem 1.5rem;
+}
+
+.adm-card.mod-empty .mod-empty__hint {
+  margin: 0;
+  max-width: 34rem;
+  font-size: 0.84375rem;
+  color: var(--adm-muted);
+}

@@ -1,11 +1,13 @@
 <div class="mod-stack">
   <div class="mod-head">
     <div><h1 class="mod-head__title"><?php echo e($mode==='add' ? $createLabel : $page_heading); ?></h1></div>
+    <div class="mod-head__actions">
     <?php if ($billingKind==='pending' && cab_admin_can($db,$actor,'payments.payment-proofs.view')): ?>
       <a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url('payment-proofs.php?status=pending')); ?>">Review Payment Proofs</a>
     <?php endif; ?>
     <?php if ($mode!=='list'): ?><a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url($listPage)); ?>">Back to list</a>
     <?php elseif ($create && $can($create)): ?><a class="adm-btn adm-btn--primary" href="<?php echo e(admin_page_url($listPage.'?action=add')); ?>"><?php echo e($createLabel); ?></a><?php endif; ?>
+    </div>
   </div>
   <?php if ($error): ?><div class="adm-alert adm-alert--warning" role="alert"><?php echo e($error); ?></div><?php endif; ?>
   <?php if ($notice): ?><div class="adm-alert adm-alert--success" role="status"><?php echo e($notice); ?> <button type="button" data-billing-dismiss aria-label="Dismiss">×</button></div><?php endif; ?>
@@ -16,15 +18,21 @@
     <?php billing_field('status','Status',$filters,'select',false,[''=>'All statuses']+array_combine($list['statuses'],array_map('ucfirst',$list['statuses']))); ?>
     <?php billing_field('sort','Sort by',$filters,'select',false,['newest'=>'Newest first','oldest'=>'Oldest first','amount'=>'Highest amount','name'=>'Customer']); ?>
     <?php billing_field('size','Rows per page',['size'=>$size],'select',false,[10=>'10',25=>'25',50=>'50',100=>'100']); ?>
-    <button class="adm-btn adm-btn--primary">Apply</button>
-    <a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url($listPage)); ?>">Clear filters</a>
+    <div class="mod-filters__actions">
+      <button class="adm-btn adm-btn--primary">Apply</button>
+      <a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url($listPage)); ?>">Clear filters</a>
+    </div>
   </form>
   <?php if ($filters['query'] || $filters['status'] || $filters['booking'] || $filters['customer']): ?>
     <div class="mod-status-row"><?php foreach (['query','status','booking','customer'] as $key): if ($filters[$key]): ?>
       <span class="adm-badge adm-badge--info"><?php echo e(ucfirst($key).' · '.$filters[$key]); ?></span>
     <?php endif; endforeach; ?></div>
   <?php endif; ?>
-  <?php if (!$list['rows']): ?><div class="adm-card mod-empty">No matching billing records.</div><?php else:
+  <?php if (!$list['rows']): ?><div class="adm-card mod-empty">
+    <span class="mod-empty__icon" aria-hidden="true"><i data-lucide="inbox"></i></span>
+    <strong>No matching billing records</strong>
+    <p class="mod-empty__hint">Try adjusting or clearing your search filters.</p>
+  </div><?php else:
       $canBook = cab_admin_can($db,$actor,'bookings.all-bookings.view');
       $canRecord = cab_admin_can($db,$actor,'payments.payment-transactions.record') && cab_admin_can($db,$actor,'payments.payment-transactions.view');
       $links = static function (array $record) use ($viewPage,$billingKind,$canBook,$canRecord): void {

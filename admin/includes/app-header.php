@@ -269,7 +269,7 @@ foreach ($admin_menus as $menu) {
         </div>
 
         <?php if ($is_demo_installation): ?>
-        <span class="adm-badge adm-badge--warning" title="Demo installation — external notifications are disabled">DEMO MODE</span>
+        <span class="adm-badge adm-badge--warning adm-topbar__demo-badge" title="Demo installation — external notifications are disabled">DEMO MODE</span>
         <?php endif; ?>
 
         <!-- Customer Website Shortcut -->

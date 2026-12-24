@@ -2,9 +2,9 @@
   <div class="mod-head">
     <div><h1 class="mod-head__title"><?php echo e($page_heading); ?></h1></div>
     <?php if ($mode==='list' && $allowCreate && $can($newPermission)): ?>
-      <a class="adm-btn adm-btn--primary" href="<?php echo e(admin_page_url($listPage.'?action=add')); ?>"><?php echo $isMedia ? 'Upload Image' : 'Add Content'; ?></a>
+      <div class="mod-head__actions"><a class="adm-btn adm-btn--primary" href="<?php echo e(admin_page_url($listPage.'?action=add')); ?>"><?php echo $isMedia ? 'Upload Image' : 'Add Content'; ?></a></div>
     <?php elseif ($mode!=='list'): ?>
-      <a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url($listPage)); ?>">Back to list</a>
+      <div class="mod-head__actions"><a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url($listPage)); ?>">Back to list</a></div>
     <?php endif; ?>
   </div>
   <?php if ($notice): ?><div class="adm-alert adm-alert--success" role="status"><?php echo e($notice); ?> <button type="button" data-billing-dismiss aria-label="Dismiss">×</button></div><?php endif; ?>
@@ -18,13 +18,19 @@
         <?php if (!$isMedia): billing_field('sort','Sort',['sort'=>$sort],'select',false,
             ['display'=>'Display order','recent'=>'Recently changed','title'=>'Title']); endif; ?>
         <?php billing_field('size','Rows per page',['size'=>$size],'select',false,[10=>'10',25=>'25',50=>'50',100=>'100']); ?>
-        <button class="adm-btn adm-btn--primary">Apply</button>
-        <a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url($listPage)); ?>">Clear filters</a>
+        <div class="mod-filters__actions">
+          <button class="adm-btn adm-btn--primary">Apply</button>
+          <a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url($listPage)); ?>">Clear filters</a>
+        </div>
       </form>
       <?php if ($q!=='' || $status!==''): ?><div class="mod-status-row">
         <?php foreach ([$q,$status] as $filter): if ($filter!==''): ?><span class="adm-badge adm-badge--info"><?php echo e($filter); ?></span><?php endif; endforeach; ?>
       </div><?php endif; ?>
-      <?php if (!$list['rows']): ?><div class="adm-card mod-empty">No matching records.</div><?php else:
+      <?php if (!$list['rows']): ?><div class="adm-card mod-empty">
+        <span class="mod-empty__icon" aria-hidden="true"><i data-lucide="<?php echo $isMedia ? 'images' : 'inbox'; ?>"></i></span>
+        <strong><?php echo $isMedia ? 'No matching images' : 'No matching records'; ?></strong>
+        <p class="mod-empty__hint"><?php echo ($q!=='' || $status!=='') ? 'Try clearing or adjusting your search filters.' : ($isMedia ? 'Upload an image to start building your media library.' : 'Records will appear here once added.'); ?></p>
+      </div><?php else:
         $display = static function (array $row) use ($isMedia): array {
             return $isMedia ? [$row['original_name'],$row['mime'],$row['width'].' × '.$row['height'],crm_local($row['created_at'])]
                 : [$row['title'],$row['published_at'] ? ($row['visible'] ? 'Published' : 'Hidden') : 'Draft',

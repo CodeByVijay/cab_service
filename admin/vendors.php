@@ -43,10 +43,13 @@ require __DIR__.'/includes/app-header.php';
   <div class="mod-head"><h1 class="mod-head__title">Vendor Master</h1><a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url('vendors.php')); ?>">All Vendors</a></div>
   <?php if ($error): ?><p class="adm-alert adm-alert--warning" role="alert"><?php echo e($error); ?></p><?php endif; ?>
   <?php if (!$id && !isset($_GET['add'])): ?>
-  <form method="get" class="adm-card"><div class="adm-card__body mod-form-grid">
-    <?php billing_field('q','Search',['q'=>$search ?? '']); ?><button class="adm-btn adm-btn--primary">Search</button>
-    <?php if ($canEdit): ?><a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url('vendors.php?add=1')); ?>">Add Vendor</a><?php endif; ?>
-  </div></form>
+  <form method="get" class="adm-card mod-filters">
+    <?php billing_field('q','Search',['q'=>$search ?? '']); ?>
+    <div class="mod-filters__actions">
+      <button class="adm-btn adm-btn--primary">Search</button>
+      <?php if ($canEdit): ?><a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url('vendors.php?add=1')); ?>">Add Vendor</a><?php endif; ?>
+    </div>
+  </form>
   <section class="adm-card"><div class="adm-card__body mod-stack">
     <?php if (empty($list['rows'])): ?><p>No matching vendors.</p><?php endif; ?>
     <?php foreach ($list['rows'] ?? [] as $item): ?>

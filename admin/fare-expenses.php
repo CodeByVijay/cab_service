@@ -79,8 +79,10 @@ require __DIR__.'/includes/app-header.php';
   <form method="get" class="adm-card mod-filters">
     <?php $fares = [''=>'Expense type catalogue']+array_column(expense_fares($db),'label','id');
     billing_field('fare','Fare package',['fare'=>$fareId],'select',false,$fares); ?>
-    <button class="adm-btn adm-btn--primary">Open</button>
-    <?php if ($fare): ?><a class="adm-btn adm-btn--ghost" href="<?php echo e($url); ?>">Expense Types</a><?php endif; ?>
+    <div class="mod-filters__actions">
+      <button class="adm-btn adm-btn--primary">Open</button>
+      <?php if ($fare): ?><a class="adm-btn adm-btn--ghost" href="<?php echo e($url); ?>">Expense Types</a><?php endif; ?>
+    </div>
   </form>
   <p>Changes apply to new estimates. Existing bookings retain their agreed expense responsibilities.</p>
   <?php if ($fare): ?>

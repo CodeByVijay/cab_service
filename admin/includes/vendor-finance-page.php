@@ -60,7 +60,10 @@ billing_field('reason','Decision reason',$input,'textarea',true);?>
 <form method="get" class="adm-card"><div class="adm-card__body mod-form-grid mod-form-grid--3"><?php
 billing_field('vendor','Vendor',['vendor'=>$vendor],'select',false,[''=>'All vendors']+array_column($vendors,'name','id'));
 billing_field('currency','Currency',['currency'=>$currency]);billing_field('from','From',['from'=>$from],'date');billing_field('to','Through',['to'=>$to],'date');?>
-<button class="adm-btn adm-btn--primary">Filter</button></div></form>
+<div class="mod-filters__actions">
+  <button class="adm-btn adm-btn--primary">Filter</button>
+  <a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url($page)); ?>">Clear</a>
+</div></div></form>
 <?php if($balance):?><section class="adm-card"><div class="adm-card__body mod-stack"><?php
 foreach(['Approved payouts'=>$balance['payout'],'Approved reimbursements'=>$balance['expenses'],'Outstanding payable'=>$balance['payable'],
 'Recoverable advances'=>$balance['recoverable'],'Pending payments'=>$balance['pending_pay'],'Pending returns'=>$balance['pending_return'],

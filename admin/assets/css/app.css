@@ -586,6 +586,41 @@
 .adm-topbar__mobile-logo img {
   height: 26px;
   width: auto;
+  max-width: 132px;
+  object-fit: contain;
+}
+
+.adm-topbar__demo-badge {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+@media (max-width: 479.98px) {
+  .adm-topbar {
+    gap: 0.25rem;
+    padding-inline: 0.5rem;
+  }
+
+  .adm-topbar__left {
+    gap: 0.25rem;
+  }
+
+  .adm-topbar__mobile-logo img {
+    height: 22px;
+    max-width: 104px;
+  }
+
+  .adm-topbar__demo-badge {
+    font-size: 0.6rem;
+    padding: 0.15rem 0.35rem;
+    letter-spacing: 0.02em;
+  }
+}
+
+@media (max-width: 359.98px) {
+  .adm-topbar__demo-badge {
+    display: none;
+  }
 }
 
 .adm-topbar__desktop-toggle {

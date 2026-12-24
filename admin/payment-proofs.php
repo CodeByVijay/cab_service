@@ -130,10 +130,17 @@ require __DIR__.'/includes/app-header.php';
       billing_field('method','Payment method',$filters,'select',false,[''=>'All methods']+billing_methods());
       billing_field('status','Review status',$filters,'select',false,[''=>'All statuses','pending'=>'Pending','approved'=>'Approved','rejected'=>'Rejected','correction'=>'Correction requested']);
       billing_field('date','Submission date',$filters,'date'); billing_field('min','Minimum amount',$filters,'number'); billing_field('max','Maximum amount',$filters,'number'); ?>
-      <button class="adm-btn adm-btn--primary">Filter</button>
+      <div class="mod-filters__actions">
+        <button class="adm-btn adm-btn--primary">Filter</button>
+        <a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url('payment-proofs.php'.(!empty($bookingId) ? '?booking='.(int)$bookingId : ''))); ?>">Clear</a>
+      </div>
     </div></form>
     <?php if (!$list['rows']): ?>
-      <div class="adm-card mod-empty">No payment proofs match.</div>
+      <div class="adm-card mod-empty">
+        <span class="mod-empty__icon" aria-hidden="true"><i data-lucide="inbox"></i></span>
+        <strong>No payment proofs match</strong>
+        <p class="mod-empty__hint">Try adjusting or clearing your filter criteria.</p>
+      </div>
     <?php else: ?>
       <div class="adm-card adm-table-wrap mod-desktop-view">
         <table class="adm-table">

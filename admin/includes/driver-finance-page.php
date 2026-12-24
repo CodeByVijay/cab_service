@@ -95,7 +95,10 @@ billing_field('transaction','History transaction',['transaction'=>$eventFilter],
     [''=>'All','Advance'=>'Advance','Expense'=>'Expense','Deposit'=>'Deposit','Cash collection'=>'Cash collection',
      'Paid to driver'=>'Paid to driver','Paid to company'=>'Paid to company']);
 billing_field('status','Status',['status'=>$status],'select',false,[''=>'All','pending'=>'Pending','verified'=>'Verified','rejected'=>'Rejected','reversed'=>'Reversed']); ?>
-<button class="adm-btn adm-btn--primary">Apply</button></div></form>
+<div class="mod-filters__actions">
+  <button class="adm-btn adm-btn--primary">Apply</button>
+  <a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url($page)); ?>">Clear</a>
+</div></div></form>
 <?php if ($balance): ?><section class="adm-card"><div class="adm-card__body mod-stack">
 <h2 class="adm-card__title">Driver balance</h2>
 <?php foreach (['Verified advances'=>$balance['advance'],'Customer cash'=>$balance['cash']['collected'],'Approved expenses'=>$balance['expenses'],

@@ -105,7 +105,10 @@ require __DIR__.'/includes/app-header.php';
       billing_field('collector','Collector',$filters,'select',false,$filterChoices);
       billing_field('status','Collection status',$filters,'select',false,[''=>'All','pending'=>'Pending','successful'=>'Verified','failed'=>'Rejected','cancelled'=>'Cancelled']);
       billing_field('deposit_status','Deposit status',$filters,'select',false,[''=>'All','pending'=>'Pending','verified'=>'Verified','rejected'=>'Rejected','reversed'=>'Reversed']); ?>
-    <button class="adm-btn adm-btn--primary">Apply Filters</button>
+    <div class="mod-filters__actions">
+      <button class="adm-btn adm-btn--primary">Apply Filters</button>
+      <a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url('cash-collections.php')); ?>">Clear</a>
+    </div>
   </div></form>
   <section class="adm-card"><div class="adm-card__body mod-stack"><h2 class="adm-card__title">Cash collections</h2>
     <?php if (!$list['collections']): ?><p>No matching collections.</p><?php endif; ?>

@@ -16,10 +16,16 @@
         [''=>'All statuses','draft'=>'Draft','issued'=>'Issued','expired'=>'Expired','rejected'=>'Rejected','withdrawn'=>'Withdrawn',
          'superseded'=>'Superseded','converted'=>'Converted to booking']); ?>
       <?php billing_field('size','Rows per page',['size'=>$size],'select',false,[10=>'10',25=>'25',50=>'50',100=>'100']); ?>
+    <div class="mod-filters__actions">
       <button class="adm-btn adm-btn--primary">Apply Filters</button>
       <a class="adm-btn adm-btn--ghost" href="<?php echo e($pageUrl); ?>">Clear</a>
+    </div>
     </form>
-    <?php if (!$list['rows']): ?><div class="adm-card mod-empty">No matching quotations.</div><?php else: ?>
+    <?php if (!$list['rows']): ?><div class="adm-card mod-empty">
+      <span class="mod-empty__icon" aria-hidden="true"><i data-lucide="file-text"></i></span>
+      <strong>No matching quotations</strong>
+      <p class="mod-empty__hint">Try adjusting or clearing your search filters.</p>
+    </div><?php else: ?>
       <div class="adm-card adm-table-wrap mod-desktop-view">
         <table class="adm-table"><thead><tr><th>Quotation</th><th>Customer</th><th>Offered Fare</th><th>Status</th><th>Valid Until</th><th>Action</th></tr></thead>
           <tbody><?php foreach ($list['rows'] as $entry): ?><tr>
