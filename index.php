@@ -59,7 +59,6 @@ $testimonials = $websiteContent['review'] ?? [];
           <span class="hero-pill"><i data-lucide="check-circle-2" aria-hidden="true"></i> <?php echo e($badge); ?></span>
         <?php endforeach; ?>
       </div><?php endif; ?>
-      <?php if (!empty($hero['cta'])): ?><a class="text-action hero-animate" href="<?php echo e(website_link($hero['url'] ?? '','#booking-widget')); ?>"><?php echo e($hero['cta']); ?></a><?php endif; ?>
     </div>
 
     <!-- Genuine 2.5D Layered Automotive Stage -->
