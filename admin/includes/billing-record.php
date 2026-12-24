@@ -132,7 +132,18 @@ if ($billingKind==='payment') {
         <?php billing_field('method','Refund method',$input,'select',true,[''=>'Select a method']+billing_methods()); ?>
         <?php billing_field('reference','Refund reference',$input);
         billing_field('processed_at','Actual refund time',$input+['processed_at'=>crm_local(gmdate('Y-m-d H:i:s'),'Y-m-d\TH:i')],'datetime-local',true); ?>
-        <label class="adm-field">Private refund image<input class="adm-input" type="file" name="proof" accept="image/jpeg,image/png,image/webp"></label>
+        <div class="adm-field">
+          <label class="adm-label" for="refund-proof-upload">Private refund image</label>
+          <div class="mod-upload-zone">
+            <span class="mod-upload-zone__icon" aria-hidden="true"><i data-lucide="image-plus"></i></span>
+            <span class="mod-upload-zone__title">Upload refund confirmation (optional)</span>
+            <p class="mod-upload-zone__meta">Supported formats: JPEG, PNG, WebP · Max size: 2 MB</p>
+            <input id="refund-proof-upload" type="file" name="proof" accept="image/jpeg,image/png,image/webp" data-image-preview="#refund-proof-preview">
+            <span class="mod-upload-zone__selected" data-file-meta hidden></span>
+            <div class="mod-upload-previews" id="refund-proof-preview"></div>
+            <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm mod-upload-zone__clear" data-file-clear hidden>Remove selection</button>
+          </div>
+        </div>
       <?php elseif ($billingKind==='payment' && in_array($action,['successful','failed'],true)): ?>
         <?php if ($action==='successful' && $row['method']!=='cash') {
             billing_field('credit_at','Actual credit or clearance date',$input+['credit_at'=>$row['method']==='cheque' ? '' : crm_local($row['paid_at'],'Y-m-d\TH:i')],'datetime-local',$row['method']==='cheque');

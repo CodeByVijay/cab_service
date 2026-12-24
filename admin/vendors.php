@@ -40,14 +40,23 @@ $extra_js=['assets/js/modules.js','assets/js/vendor-commercials.js'];
 require __DIR__.'/includes/app-header.php';
 ?>
 <div class="mod-stack">
-  <div class="mod-head"><h1 class="mod-head__title">Vendor Master</h1><a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url('vendors.php')); ?>">All Vendors</a></div>
+  <div class="mod-head">
+    <h1 class="mod-head__title"><?php echo $id ? 'Edit Vendor' : (isset($_GET['add']) ? 'Add Vendor' : 'Vendor Master'); ?></h1>
+    <?php if ($id || isset($_GET['add'])): ?>
+      <a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url('vendors.php')); ?>">Back to List</a>
+    <?php elseif ($canEdit): ?>
+      <a class="adm-btn adm-btn--primary" href="<?php echo e(admin_page_url('vendors.php?add=1')); ?>">Add Vendor</a>
+    <?php endif; ?>
+  </div>
   <?php if ($error): ?><p class="adm-alert adm-alert--warning" role="alert"><?php echo e($error); ?></p><?php endif; ?>
   <?php if (!$id && !isset($_GET['add'])): ?>
   <form method="get" class="adm-card mod-filters">
-    <?php billing_field('q','Search',['q'=>$search ?? '']); ?>
+    <div class="adm-field" data-billing-field="q">
+      <label class="adm-label" for="billing-q">Search</label>
+      <input class="adm-input" type="search" name="q" id="billing-q" value="<?php echo e($search ?? ''); ?>" placeholder="Search by name, mobile or city">
+    </div>
     <div class="mod-filters__actions">
       <button class="adm-btn adm-btn--primary">Search</button>
-      <?php if ($canEdit): ?><a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url('vendors.php?add=1')); ?>">Add Vendor</a><?php endif; ?>
     </div>
   </form>
   <section class="adm-card"><div class="adm-card__body mod-stack">
@@ -78,21 +87,31 @@ require __DIR__.'/includes/app-header.php';
       } ?>
     </div>
     <?php if (cab_admin_can($db,$actor,'vendors.terms.manage')): ?>
-    <div class="mod-form-grid mod-form-grid--3" data-vendor-commercial>
-    <?php billing_field('commercial_method','Commercial arrangement',$input,'select',true,[
-        'manual'=>'Manually agreed amount','fixed'=>'Fixed per trip','per-km'=>'Per kilometre','per-day'=>'Per day',
-        'per-hour'=>'Per hour','percentage'=>'Percentage of eligible base fare']);
-    billing_field('commercial_rate','Rate or percentage',$input);
-    billing_field('commercial_day_basis','Day billing basis',$input,'select',false,['calendar'=>'Calendar days','elapsed'=>'24-hour basis']);
-    foreach (['minimum'=>'Minimum payout','allowance'=>'Daily driver allowance','included_km'=>'Included kilometres',
-        'included_hours'=>'Included hours','extra_km'=>'Extra kilometre rate','extra_hour'=>'Extra hour rate',
-        'due_days'=>'Payment due in days','reimburse'=>'Reimbursable expense codes (comma separated)'] as $key=>$label) {
-        billing_field('commercial_'.$key,$label,$input);
-    } ?>
-    <p>Percentage applies to the accepted base fare after its allocated discount and included tax.</p>
+    <div class="mod-form-section">
+      <div class="mod-form-section__head">
+        <h2 class="mod-form-section__title">Commercial Terms</h2>
+        <p class="mod-form-section__sub">Percentage applies to the accepted base fare after its allocated discount and included tax.</p>
+      </div>
+      <div class="mod-form-grid mod-form-grid--3" data-vendor-commercial>
+      <?php billing_field('commercial_method','Commercial arrangement',$input,'select',true,[
+          'manual'=>'Manually agreed amount','fixed'=>'Fixed per trip','per-km'=>'Per kilometre','per-day'=>'Per day',
+          'per-hour'=>'Per hour','percentage'=>'Percentage of eligible base fare']);
+      billing_field('commercial_rate','Rate or percentage',$input);
+      billing_field('commercial_day_basis','Day billing basis',$input,'select',false,['calendar'=>'Calendar days','elapsed'=>'24-hour basis']);
+      foreach (['minimum'=>'Minimum payout','allowance'=>'Daily driver allowance','included_km'=>'Included kilometres',
+          'included_hours'=>'Included hours','extra_km'=>'Extra kilometre rate','extra_hour'=>'Extra hour rate',
+          'due_days'=>'Payment due in days','reimburse'=>'Reimbursable expense codes (comma separated)'] as $key=>$label) {
+          billing_field('commercial_'.$key,$label,$input);
+      } ?>
+      </div>
     </div>
     <?php endif; ?>
-    <?php if ($canEdit): ?><button class="adm-btn adm-btn--primary">Save Vendor</button><?php endif; ?>
+    <?php if ($canEdit): ?>
+      <div class="mod-form-actions">
+        <a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url('vendors.php')); ?>">Cancel</a>
+        <button class="adm-btn adm-btn--primary"><?php echo $id ? 'Save Changes' : 'Save Vendor'; ?></button>
+      </div>
+    <?php endif; ?>
   </fieldset></form>
   <?php endif; ?>
 </div>

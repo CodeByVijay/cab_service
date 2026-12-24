@@ -145,8 +145,20 @@ require __DIR__.'/includes/app-header.php';
         billing_field('deposited_at','Deposit date and time',$input,'datetime-local',true);
         billing_field('received_by','Received by',$input,'select',true,[''=>'Select staff']+array_column($options['staff'],'name','id'));
         billing_field('remarks','Remarks',$input,'textarea'); ?>
-      <label class="adm-field"><span class="adm-label">Supporting image</span><input class="adm-input" type="file" name="proof" accept="image/jpeg,image/png,image/webp"></label>
-    </div><button class="adm-btn adm-btn--primary">Submit Deposit</button>
+      <div class="adm-field mod-span-full">
+        <label class="adm-label" for="cash-proof-upload">Supporting image</label>
+        <div class="mod-upload-zone">
+          <span class="mod-upload-zone__icon" aria-hidden="true"><i data-lucide="image-plus"></i></span>
+          <span class="mod-upload-zone__title">Upload deposit slip or receipt (optional)</span>
+          <p class="mod-upload-zone__meta">Supported formats: JPEG, PNG, WebP · Max size: 2 MB</p>
+          <input id="cash-proof-upload" type="file" name="proof" accept="image/jpeg,image/png,image/webp" data-image-preview="#cash-proof-preview">
+          <span class="mod-upload-zone__selected" data-file-meta hidden></span>
+          <div class="mod-upload-previews" id="cash-proof-preview"></div>
+          <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm mod-upload-zone__clear" data-file-clear hidden>Remove selection</button>
+        </div>
+      </div>
+    </div>
+    <div class="mod-form-actions"><button class="adm-btn adm-btn--primary">Submit Deposit</button></div>
   </div></form>
   <?php endif; ?>
   <?php endif; ?>

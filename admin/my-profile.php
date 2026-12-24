@@ -76,20 +76,20 @@ require __DIR__ . '/includes/app-header.php';
 
       <div class="mod-form-grid mod-form-grid--3">
         <label class="adm-field">
-          <span class="adm-label">Full Name *</span>
-          <input type="text" class="adm-input" name="display_name" maxlength="120" value="<?php echo e($input['display_name'] ?? ''); ?>" required>
+          <span class="adm-label">Full Name <span class="mod-req">*</span></span>
+          <input type="text" class="adm-input" name="display_name" maxlength="120" value="<?php echo e($input['display_name'] ?? ''); ?>" placeholder="Enter your full name" required>
         </label>
         <label class="adm-field">
           <span class="adm-label">Username (Read-only)</span>
           <input type="text" class="adm-input" value="<?php echo e($profile['username']); ?>" readonly>
         </label>
         <label class="adm-field">
-          <span class="adm-label">Email *</span>
-          <input type="email" class="adm-input" name="email" maxlength="254" value="<?php echo e($input['email'] ?? ''); ?>" required>
+          <span class="adm-label">Email <span class="mod-req">*</span></span>
+          <input type="email" class="adm-input" name="email" maxlength="254" value="<?php echo e($input['email'] ?? ''); ?>" placeholder="Enter email address" required>
         </label>
         <label class="adm-field">
           <span class="adm-label">Mobile</span>
-          <input type="tel" class="adm-input" name="mobile" maxlength="20" value="<?php echo e($input['mobile'] ?? ''); ?>" placeholder="+91 9876543210">
+          <input type="tel" class="adm-input" name="mobile" maxlength="20" value="<?php echo e($input['mobile'] ?? ''); ?>" placeholder="Enter mobile number">
         </label>
         <label class="adm-field">
           <span class="adm-label">Role (Protected)</span>

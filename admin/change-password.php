@@ -73,28 +73,28 @@ require __DIR__ . '/includes/app-header.php';
     <fieldset class="adm-card__body mod-stack" <?php echo $canChange ? '' : 'disabled'; ?>>
       <?php billing_hidden(); ?>
       <div class="adm-field">
-        <label for="cpw-current" class="adm-label">Current Password *</label>
+        <label for="cpw-current" class="adm-label">Current Password <span class="mod-req">*</span></label>
         <div style="display:flex;gap:0.4rem;">
-          <input type="password" id="cpw-current" name="current_password" class="adm-input" autocomplete="current-password" required>
+          <input type="password" id="cpw-current" name="current_password" class="adm-input" autocomplete="current-password" placeholder="Enter current password" required>
           <button type="button" class="adm-icon-btn" data-toggle-password="#cpw-current" aria-label="Show password" aria-pressed="false"><i data-lucide="eye" aria-hidden="true"></i></button>
         </div>
       </div>
       <div class="adm-field">
-        <label for="cpw-new" class="adm-label">New Password (min 8 chars) *</label>
+        <label for="cpw-new" class="adm-label">New Password (min 8 chars) <span class="mod-req">*</span></label>
         <div style="display:flex;gap:0.4rem;">
-          <input type="password" id="cpw-new" name="new_password" class="adm-input" autocomplete="new-password" required>
+          <input type="password" id="cpw-new" name="new_password" class="adm-input" autocomplete="new-password" placeholder="Enter new password" required>
           <button type="button" class="adm-icon-btn" data-toggle-password="#cpw-new" aria-label="Show password" aria-pressed="false"><i data-lucide="eye" aria-hidden="true"></i></button>
         </div>
         <div class="adm-progress" style="margin-top:0.35rem;"><div class="adm-progress__bar" id="cpw-bar" style="width:0%;"></div></div>
-        <span id="cpw-hint" style="font-size:0.75rem;color:var(--adm-muted);">Enter at least 8 characters (max 72 bytes).</span>
+        <span id="cpw-hint" class="adm-field__hint">Enter at least 8 characters (max 72 bytes).</span>
       </div>
       <div class="adm-field">
-        <label for="cpw-confirm" class="adm-label">Confirm New Password *</label>
+        <label for="cpw-confirm" class="adm-label">Confirm New Password <span class="mod-req">*</span></label>
         <div style="display:flex;gap:0.4rem;">
-          <input type="password" id="cpw-confirm" name="confirm_password" class="adm-input" autocomplete="new-password" required>
+          <input type="password" id="cpw-confirm" name="confirm_password" class="adm-input" autocomplete="new-password" placeholder="Re-enter new password" required>
           <button type="button" class="adm-icon-btn" data-toggle-password="#cpw-confirm" aria-label="Show password" aria-pressed="false"><i data-lucide="eye" aria-hidden="true"></i></button>
         </div>
-        <span id="cpw-match" style="font-size:0.75rem;color:var(--adm-muted);"></span>
+        <span id="cpw-match" class="adm-field__hint"></span>
       </div>
       <?php if ($canChange): ?>
         <div class="mod-form-actions">

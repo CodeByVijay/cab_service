@@ -439,6 +439,7 @@ html.tab-hidden .hero-stage .hero-scenery {
 }
 .fleet-controls { display: none; gap: 0.5rem; }
 @media (min-width: 768px) { .fleet-controls { display: flex; } }
+.fleet-controls.is-locked { display: none; }
 .fleet-prev, .fleet-next {
   width: 44px;
   height: 44px;
@@ -450,15 +451,31 @@ html.tab-hidden .hero-stage .hero-scenery {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, opacity 0.18s ease;
 }
-.fleet-prev:hover, .fleet-next:hover {
+.fleet-prev.swiper-button-lock,
+.fleet-next.swiper-button-lock {
+  display: none;
+}
+.fleet-prev.swiper-button-disabled,
+.fleet-next.swiper-button-disabled,
+.fleet-prev:disabled,
+.fleet-next:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.fleet-prev:hover:not(:disabled):not(.swiper-button-disabled),
+.fleet-next:hover:not(:disabled):not(.swiper-button-disabled) {
   background: var(--brand-primary);
   border-color: var(--brand-primary);
   color: #FFFFFF;
 }
 .fleet-swiper { padding-bottom: 2.35rem; }
+.fleet-swiper.is-locked { padding-bottom: 0; }
 .fleet-swiper .swiper-slide { height: auto; }
+.fleet-swiper .swiper-pagination.swiper-pagination-lock,
+.testimonials-swiper .swiper-pagination.swiper-pagination-lock { display: none; }
 .fleet-swiper .swiper-pagination-bullet-active { background: var(--brand-accent); }
 
 /* ==========================================================================

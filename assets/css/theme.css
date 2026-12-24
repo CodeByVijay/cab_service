@@ -1549,6 +1549,18 @@ html.tab-hidden .route-connector::before {
   justify-content: center;
   cursor: pointer;
 }
+.vd-nav-btn.swiper-button-lock,
+.vd-lightbox-nav.swiper-button-lock {
+  display: none;
+}
+.vd-nav-btn.swiper-button-disabled,
+.vd-lightbox-nav.swiper-button-disabled,
+.vd-nav-btn:disabled,
+.vd-lightbox-nav:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
 .vd-prev { left: 0.75rem; }
 .vd-next { right: 0.75rem; }
 .vd-gallery-thumbs-wrap { padding: 0.75rem 0.9rem; border-bottom: 1px solid var(--border-soft); background: var(--surface); }

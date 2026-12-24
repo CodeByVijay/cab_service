@@ -163,9 +163,33 @@
       updateQuickNav();
     }
 
+    // Shared helper to keep external controls and lock state in sync with Swiper.
+    function syncSwiperControls(swiper, el, controlsWrap, prevBtn, nextBtn) {
+      if (!swiper || !el) return;
+      var locked = !!swiper.isLocked || swiper.slides.length <= 1;
+      el.classList.toggle('is-locked', locked);
+      if (controlsWrap) {
+        controlsWrap.classList.toggle('is-locked', locked);
+        controlsWrap.setAttribute('aria-hidden', locked ? 'true' : 'false');
+      }
+      if (prevBtn) {
+        var disablePrev = locked || swiper.isBeginning;
+        prevBtn.disabled = disablePrev;
+        prevBtn.setAttribute('aria-disabled', disablePrev ? 'true' : 'false');
+      }
+      if (nextBtn) {
+        var disableNext = locked || swiper.isEnd;
+        nextBtn.disabled = disableNext;
+        nextBtn.setAttribute('aria-disabled', disableNext ? 'true' : 'false');
+      }
+    }
+
     // Swiper enhances the static fleet grid only where it is present.
     var fleet = document.querySelector('.fleet-swiper');
     if (fleet && typeof window.Swiper === 'function') {
+      var fleetControls = document.querySelector('.fleet-controls');
+      var fleetPrev = document.querySelector('.fleet-prev');
+      var fleetNext = document.querySelector('.fleet-next');
       var fleetSlider = new window.Swiper(fleet, {
         slidesPerView: 1,
         spaceBetween: 12,
@@ -173,13 +197,24 @@
         grabCursor: true,
         watchOverflow: true,
         pagination: { el: fleet.querySelector('.swiper-pagination'), clickable: true },
-        navigation: { nextEl: '.fleet-next', prevEl: '.fleet-prev' },
+        navigation: { nextEl: fleetNext, prevEl: fleetPrev },
         breakpoints: {
           720: { slidesPerView: 2, spaceBetween: 14 },
           1025: { slidesPerView: 3, spaceBetween: 19 },
           1450: { slidesPerView: 4, spaceBetween: 20 },
         },
+        on: {
+          init: function () { syncSwiperControls(this, fleet, fleetControls, fleetPrev, fleetNext); },
+          lock: function () { syncSwiperControls(this, fleet, fleetControls, fleetPrev, fleetNext); },
+          unlock: function () { syncSwiperControls(this, fleet, fleetControls, fleetPrev, fleetNext); },
+          resize: function () { syncSwiperControls(this, fleet, fleetControls, fleetPrev, fleetNext); },
+          breakpoint: function () { syncSwiperControls(this, fleet, fleetControls, fleetPrev, fleetNext); },
+          slideChange: function () { syncSwiperControls(this, fleet, fleetControls, fleetPrev, fleetNext); },
+          update: function () { syncSwiperControls(this, fleet, fleetControls, fleetPrev, fleetNext); },
+          slidesLengthChange: function () { syncSwiperControls(this, fleet, fleetControls, fleetPrev, fleetNext); },
+        },
       });
+      syncSwiperControls(fleetSlider, fleet, fleetControls, fleetPrev, fleetNext);
       if (reducedMotion.addEventListener) {
         reducedMotion.addEventListener('change', function () {
           fleetSlider.params.speed = reducedMotion.matches ? 0 : 350;
@@ -189,16 +224,27 @@
 
     var testimonials = document.querySelector('.testimonials-swiper');
     if (testimonials && typeof window.Swiper === 'function') {
-      new window.Swiper(testimonials, {
+      var testimonialsSlider = new window.Swiper(testimonials, {
         slidesPerView: 1,
         spaceBetween: 16,
         speed: reducedMotion.matches ? 0 : 350,
+        watchOverflow: true,
         pagination: { el: testimonials.querySelector('.swiper-pagination'), clickable: true },
         breakpoints: {
           768: { slidesPerView: 2 },
           1024: { slidesPerView: 3 },
         },
+        on: {
+          init: function () { syncSwiperControls(this, testimonials, null, null, null); },
+          lock: function () { syncSwiperControls(this, testimonials, null, null, null); },
+          unlock: function () { syncSwiperControls(this, testimonials, null, null, null); },
+          resize: function () { syncSwiperControls(this, testimonials, null, null, null); },
+          breakpoint: function () { syncSwiperControls(this, testimonials, null, null, null); },
+          update: function () { syncSwiperControls(this, testimonials, null, null, null); },
+          slidesLengthChange: function () { syncSwiperControls(this, testimonials, null, null, null); },
+        },
       });
+      syncSwiperControls(testimonialsSlider, testimonials, null, null, null);
     }
 
     function updateTabVisibility() {

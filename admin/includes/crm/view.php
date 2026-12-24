@@ -116,27 +116,35 @@ $base=admin_page_url($module['page']);
       <ul><?php foreach ($bookingHistory as $item): ?><li><a href="<?php echo e(admin_page_url('booking-view.php?id='.$item['id'])); ?>"><?php echo e($item['reference'].' · '.crm_local($item['starts_at']).' · '.$item['status']); ?></a></li><?php endforeach; ?></ul>
     </div></section><?php endif; ?>
   <?php else: ?>
-    <form id="crm-form" class="adm-card" method="post"><div class="adm-card__header"><h2 class="adm-card__title"><?php echo e($mode==='add'?$module['add']:'Edit record'); ?></h2></div><div class="adm-card__body mod-stack">
+    <form id="crm-form" class="adm-card" method="post"><div class="adm-card__header"><h2 class="adm-card__title"><?php echo e($mode==='add'?$module['add']:'Edit '.$module['title']); ?></h2></div><div class="adm-card__body mod-stack">
       <input type="hidden" name="csrf" value="<?php echo e(cab_csrf_token()); ?>">
       <div class="mod-form-grid mod-form-grid--3">
         <?php foreach ($fields as $field=>[$label,$type,$required,$limit]):
           if ($field==='recorded_by' || $field==='completion_remarks' || ($field==='status' && ($crmKey!=='enquiries'||$mode==='add')) || ($field==='lost_reason' && $mode==='add')) {continue;}
           if ($crmKey==='enquiries' && $mode==='edit' && $field==='customer_id'): ?>
             <input type="hidden" name="customer_id" value="<?php echo (int)$record['customer_id']; ?>">
-          <?php continue; endif; ?>
-          <div class="adm-field"><label class="adm-label" for="crm-<?php echo e($field); ?>"><?php echo e($label); ?><?php echo $required?' *':''; ?></label>
+          <?php continue; endif;
+          $crmPh = $type==='mobile' ? 'Enter mobile number'
+              : ($type==='email' ? 'Enter email address'
+              : ($field==='name' ? 'Enter full name'
+              : ($field==='city' ? 'Enter city name'
+              : ($field==='notes' || $field==='remarks' ? 'Enter additional notes'
+              : ($field==='address' ? 'Enter full address'
+              : (in_array($type,['text','textarea'],true) ? 'Enter '.strtolower($label) : ''))))));
+          ?>
+          <div class="adm-field<?php echo $type==='textarea' ? ' mod-span-full' : ''; ?>"><label class="adm-label" for="crm-<?php echo e($field); ?>"><?php echo e($label); ?><?php echo $required?' <span class="mod-req">*</span>':''; ?></label>
             <?php if (in_array($type,['select','ref'],true)): ?><select <?php echo $crmKey==='customers' && in_array($field,['credit_status','payment_terms_days'],true) && !cab_admin_can($db,$actor,'payments.corporate-billing.credit')?'data-permission-locked="1" disabled':''; ?> id="crm-<?php echo e($field); ?>" class="adm-input" name="<?php echo e($field); ?>" <?php echo $required?'required':''; ?>><option value="">Select</option>
               <?php if ($type==='ref'): foreach ($choices[$field] as $option): if ($option['status']==='inactive' && (string)$option['id']!==$input[$field]) {continue;} ?>
                 <option value="<?php echo (int)$option['id']; ?>" data-parent="<?php echo (int)($option['customer_id'] ?? 0); ?>" <?php echo (string)$option['id']===$input[$field]?'selected':''; ?>><?php echo e($option['label']); ?></option>
               <?php endforeach; else: foreach ($limit as $key=>$text): if ($key==='converted') {continue;} ?>
                 <option value="<?php echo e($key); ?>" <?php echo $input[$field]===$key?'selected':''; ?>><?php echo e($text); ?></option>
               <?php endforeach; endif; ?></select>
-            <?php elseif ($type==='textarea'): ?><textarea class="adm-input mod-textarea" id="crm-<?php echo e($field); ?>" name="<?php echo e($field); ?>" <?php echo $required?'required':''; ?>><?php echo e($input[$field]); ?></textarea>
-            <?php else: ?><input <?php echo $crmKey==='customers' && in_array($field,['credit_limit','payment_terms_days'],true) && !cab_admin_can($db,$actor,'payments.corporate-billing.credit')?'data-permission-locked="1" disabled':''; ?> class="adm-input" id="crm-<?php echo e($field); ?>" type="<?php echo e($type==='mobile'?'tel':($type==='decimal'?'number':$type)); ?>" name="<?php echo e($field); ?>" value="<?php echo e($input[$field]); ?>" <?php echo $required?'required':''; ?> <?php echo $type==='decimal'?'step="0.01" min="0"':''; ?>><?php endif; ?>
+            <?php elseif ($type==='textarea'): ?><textarea class="mod-textarea" id="crm-<?php echo e($field); ?>" name="<?php echo e($field); ?>" rows="3" placeholder="<?php echo e($crmPh); ?>" <?php echo $required?'required':''; ?>><?php echo e($input[$field]); ?></textarea>
+            <?php else: ?><input <?php echo $crmKey==='customers' && in_array($field,['credit_limit','payment_terms_days'],true) && !cab_admin_can($db,$actor,'payments.corporate-billing.credit')?'data-permission-locked="1" disabled':''; ?> class="adm-input" id="crm-<?php echo e($field); ?>" type="<?php echo e($type==='mobile'?'tel':($type==='decimal'?'number':$type)); ?>" name="<?php echo e($field); ?>" value="<?php echo e($input[$field]); ?>" <?php echo $crmPh!==''?'placeholder="'.e($crmPh).'"':''; ?> <?php echo $required?'required':''; ?> <?php echo $type==='decimal'?'step="0.01" min="0"':''; ?>><?php endif; ?>
           </div>
         <?php endforeach; ?>
       </div>
-      <div class="mod-form-actions"><button name="operation" value="save" class="adm-btn adm-btn--primary"><?php echo e($mode==='add'?$module['add']:'Save changes'); ?></button></div>
+      <div class="mod-form-actions"><a class="adm-btn adm-btn--ghost" href="<?php echo e($base.($id?'?id='.$id:'')); ?>">Cancel</a><button name="operation" value="save" class="adm-btn adm-btn--primary"><?php echo e($mode==='add'?$module['add']:'Save Changes'); ?></button></div>
     </div></form>
   <?php endif; ?>
 </div>

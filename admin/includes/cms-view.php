@@ -1,17 +1,67 @@
+<?php
+$cmsPlaceholders = [
+    'title' => 'Enter a clear title',
+    'highlight' => 'Enter a short highlight phrase',
+    'subtitle' => 'Enter an optional subtitle',
+    'description' => 'Enter a concise description',
+    'mobile_description' => 'Enter shorter text for mobile screens (optional)',
+    'body' => 'Enter the full page content',
+    'features' => 'Enter one feature per line',
+    'badges' => 'Enter badge labels',
+    'items' => 'Enter one item per line',
+    'cta' => 'e.g. Book Now',
+    'url' => 'https://example.com/page',
+    'alt' => 'Describe the image for accessibility',
+    'caption' => 'Enter an optional image caption',
+    'author' => 'Enter reviewer name',
+    'reviewer_name' => 'Enter reviewer name',
+    'location' => 'e.g. Indore',
+    'meta_title' => 'Enter SEO page title',
+    'meta_description' => 'Enter concise search engine description',
+    'question' => 'Enter the frequently asked question',
+    'answer' => 'Enter the clear answer',
+];
+$cmsHints = [
+    'alt' => 'Shown to screen readers and when the image cannot load. Max 180 characters.',
+    'caption' => 'Optional text displayed below the image. Max 400 characters.',
+    'order' => 'Lower numbers appear first (0–100000).',
+    'url' => 'Use a complete URL starting with https:// or http://.',
+    'meta_description' => 'Keep concise for search engine snippets.',
+];
+if ($mode === 'add') {
+    $cmsHeading = $isMedia ? 'Upload Image' : 'Add ' . rtrim($page_heading, 's');
+} elseif ($mode === 'edit') {
+    $cmsHeading = $isMedia ? 'Edit Image Details' : 'Edit ' . rtrim($page_heading, 's');
+} elseif ($mode === 'preview') {
+    $cmsHeading = 'Preview ' . rtrim($page_heading, 's');
+} else {
+    $cmsHeading = $page_heading;
+}
+?>
 <div class="mod-stack">
   <div class="mod-head">
-    <div><h1 class="mod-head__title"><?php echo e($page_heading); ?></h1></div>
+    <div>
+      <h1 class="mod-head__title"><?php echo e($cmsHeading); ?></h1>
+      <?php if ($isMedia && $mode === 'add'): ?>
+        <p class="mod-head__sub">Upload an image to the shared media library for website pages, banners, and branding.</p>
+      <?php elseif ($isMedia && $mode === 'edit'): ?>
+        <p class="mod-head__sub">Update accessibility text and optional caption for this image.</p>
+      <?php endif; ?>
+    </div>
     <?php if ($mode==='list' && $allowCreate && $can($newPermission)): ?>
       <div class="mod-head__actions"><a class="adm-btn adm-btn--primary" href="<?php echo e(admin_page_url($listPage.'?action=add')); ?>"><?php echo $isMedia ? 'Upload Image' : 'Add Content'; ?></a></div>
     <?php elseif ($mode!=='list'): ?>
-      <div class="mod-head__actions"><a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url($listPage)); ?>">Back to list</a></div>
+      <div class="mod-head__actions"><a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url($listPage)); ?>">Back to List</a></div>
     <?php endif; ?>
   </div>
   <?php if ($notice): ?><div class="adm-alert adm-alert--success" role="status"><?php echo e($notice); ?> <button type="button" data-billing-dismiss aria-label="Dismiss">×</button></div><?php endif; ?>
   <?php if ($error): ?><div class="adm-alert adm-alert--warning" role="alert"><?php echo e($error); ?></div><?php endif; ?>
   <?php if ($mode==='list'): ?>
       <form method="get" class="adm-card mod-filters">
-        <?php billing_field('q','Search',['q'=>$q]); ?>
+        <div class="adm-field" data-billing-field="q">
+          <label class="adm-label" for="billing-q">Search</label>
+          <input class="adm-input" type="search" name="q" id="billing-q" value="<?php echo e($q); ?>" placeholder="<?php echo $isMedia ? 'Search by filename or alt text' : 'Search by title'; ?>">
+        </div>
         <?php billing_field('status',$isMedia ? 'Format' : 'Publication',['status'=>$status],'select',false,$isMedia
             ? [''=>'All formats','image/jpeg'=>'JPEG','image/png'=>'PNG','image/webp'=>'WebP']
             : [''=>'All states','draft'=>'Draft','published'=>'Published','hidden'=>'Hidden']); ?>
@@ -60,14 +110,33 @@
       </nav>
       <?php endif; ?>
   <?php elseif (in_array($mode,['edit','add'],true)): ?>
-    <form method="post" <?php echo $isMedia ? 'enctype="multipart/form-data"' : ''; ?> class="adm-card" data-cms-form="<?php echo e($cmsKind); ?>">
+    <form method="post" <?php echo $isMedia ? 'enctype="multipart/form-data"' : ''; ?> class="adm-card<?php echo $isMedia ? ' mod-form-card--compact' : ''; ?>" data-cms-form="<?php echo e($cmsKind); ?>">
       <div class="adm-card__body mod-stack">
         <?php billing_hidden(); ?>
         <?php if (!$isMedia): ?><input type="hidden" name="revision" value="<?php echo (int)($record['revision'] ?? 0); ?>"><?php endif; ?>
-        <?php if ($isMedia && !$id): ?><label class="adm-field"><span class="adm-label">Image *</span>
-          <input class="adm-input" type="file" name="image" accept="image/jpeg,image/png,image/webp" required>
-        </label><?php endif; ?>
-        <div class="mod-form-grid mod-form-grid--3">
+        <?php if ($isMedia && !$id): ?>
+          <div class="adm-field">
+            <label class="adm-label" for="cms-image-upload">Image File <span class="mod-req">*</span></label>
+            <div class="mod-upload-zone">
+              <span class="mod-upload-zone__icon" aria-hidden="true"><i data-lucide="image-plus"></i></span>
+              <span class="mod-upload-zone__title">Choose an image to upload</span>
+              <p class="mod-upload-zone__meta">Supported formats: JPEG, PNG, WebP · Max size: 2 MB · Max dimensions: 6000 × 6000 px (20 MP)</p>
+              <input id="cms-image-upload" type="file" name="image" accept="image/jpeg,image/png,image/webp" data-image-preview="#cms-upload-preview" required>
+              <span class="mod-upload-zone__selected" data-file-meta hidden></span>
+              <div class="mod-upload-previews" id="cms-upload-preview"></div>
+              <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm mod-upload-zone__clear" data-file-clear hidden>Remove selection</button>
+            </div>
+          </div>
+        <?php elseif ($isMedia && $record): ?>
+          <div class="adm-field">
+            <span class="adm-label">Current Image</span>
+            <div class="mod-upload-zone">
+              <img class="cms-record-image" src="<?php echo e(admin_shared_asset_url(cms_media_url($record))); ?>" alt="<?php echo e($record['alt']); ?>">
+              <p class="mod-upload-zone__meta"><?php echo e($record['original_name'].' · '.$record['mime'].' · '.$record['width'].' × '.$record['height'].' px · '.number_format((float)$record['size_bytes']/1024,1).' KB'); ?></p>
+            </div>
+          </div>
+        <?php endif; ?>
+        <div class="mod-form-grid<?php echo $isMedia ? '' : ' mod-form-grid--3'; ?>">
         <?php foreach ($fields as $key=>$label):
           if ($protected && $cmsKind==='menu' && $key!=='title' || $key==='approved' && !$can('moderate')
               || $key==='items' && !in_array($record['code'] ?? '',['journey','reassurance'],true)) {continue;}
@@ -82,6 +151,8 @@
                 'outstation-one-way.php'=>'One Way','outstation-round-trip.php'=>'Round Trip','local-cab.php'=>'In-City',
                 'local-rental.php'=>'Hourly Rental','airport-transfer.php'=>'Airport Transfer'],
           ];
+          $ph = $cmsPlaceholders[$key] ?? ('Enter '.strtolower($label));
+          $hint = $cmsHints[$key] ?? '';
           if (in_array($key,['image_id','mobile_id','social_id'],true)):
             $selectedMedia = $mediaOptions[$input[$key] ?? 0] ?? null;?>
             <div class="adm-field" data-cms-media>
@@ -95,30 +166,52 @@
               </select>
               <img loading="lazy" class="cms-thumbnail" alt="" <?php if ($selectedMedia): ?>src="<?php echo e(admin_shared_asset_url(cms_media_url($selectedMedia))); ?>"<?php else: ?>hidden<?php endif; ?>>
             </div>
-          <?php elseif (in_array($key,['description','body','features','badges','caption','items'],true)): ?>
-            <label class="adm-field"><span class="adm-label"><?php echo e($label); ?></span>
-              <textarea name="<?php echo e($key); ?>" class="mod-textarea" rows="<?php echo $key==='body' ? 12 : 4; ?>"><?php echo e((string)($input[$key] ?? '')); ?></textarea>
-            </label>
+          <?php elseif (in_array($key,['description','body','features','badges','caption','items','answer'],true)):
+            $isLong = in_array($key,['body','answer'],true);
+            $isShort = ($key === 'caption');
+          ?>
+            <div class="adm-field mod-span-full" data-billing-field="<?php echo e($key); ?>">
+              <label for="cms-<?php echo e($key); ?>" class="adm-label"><?php echo e($label); ?></label>
+              <textarea id="cms-<?php echo e($key); ?>" name="<?php echo e($key); ?>" class="mod-textarea<?php echo $isLong ? ' mod-textarea--lg' : ($isShort ? ' mod-textarea--sm' : ''); ?>" rows="<?php echo $isLong ? 10 : ($isShort ? 3 : 4); ?>" <?php echo $isShort ? 'maxlength="400"' : ''; ?> placeholder="<?php echo e($ph); ?>"><?php echo e((string)($input[$key] ?? '')); ?></textarea>
+              <?php if ($hint): ?><p class="adm-field__hint"><?php echo e($hint); ?></p><?php endif; ?>
+            </div>
           <?php else:
             if ($key==='parent_id') {$options[$key]=[''=>'Top level']+cms_menu_parents($db,$id);}
-            $types = ['review_date'=>'date','starts'=>'datetime-local','ends'=>'datetime-local'];
-            billing_field($key,$label,$input,isset($options[$key]) ? 'select' : ($types[$key] ?? 'text'),$key==='title',$options[$key] ?? []);
-          endif;
+            $types = ['review_date'=>'date','starts'=>'datetime-local','ends'=>'datetime-local','url'=>'url'];
+            $fieldType = isset($options[$key]) ? 'select' : ($types[$key] ?? 'text');
+            $isReq = ($key === 'title');
+            $fieldSpan = ($isMedia && $key === 'alt') ? ' mod-span-full' : '';
+          ?>
+            <div class="adm-field<?php echo $fieldSpan; ?>" data-billing-field="<?php echo e($key); ?>">
+              <label class="adm-label" for="billing-<?php echo e($key); ?>"><?php echo e($label); ?><?php echo $isReq ? ' <span class="mod-req">*</span>' : ''; ?></label>
+              <?php if ($fieldType === 'select'): ?>
+                <select class="adm-input" data-searchable="true" name="<?php echo e($key); ?>" id="billing-<?php echo e($key); ?>" <?php echo $isReq ? 'required' : ''; ?>>
+                  <?php foreach ($options[$key] as $optKey=>$optTitle): ?><option value="<?php echo e((string)$optKey); ?>" <?php echo (string)($input[$key] ?? '')===(string)$optKey ? 'selected' : ''; ?>><?php echo e($optTitle); ?></option><?php endforeach; ?>
+                </select>
+              <?php else: ?>
+                <input class="adm-input" type="<?php echo e($fieldType); ?>" name="<?php echo e($key); ?>" id="billing-<?php echo e($key); ?>" value="<?php echo e((string)($input[$key] ?? '')); ?>" <?php echo $isMedia && $key === 'alt' ? 'maxlength="180"' : ''; ?> <?php echo in_array($fieldType,['text','url'],true) ? 'placeholder="'.e($ph).'"' : ''; ?> <?php echo $isReq ? 'required' : ''; ?>>
+              <?php endif; ?>
+              <?php if ($hint): ?><p class="adm-field__hint"><?php echo e($hint); ?></p><?php endif; ?>
+            </div>
+          <?php endif;
         endforeach; ?>
         <?php if (!$isMedia && (!in_array($cmsKind,['section','menu'],true) || $can('reorder'))): ?>
-          <label class="adm-field"><span class="adm-label">Display order</span>
-            <input class="adm-input" type="number" name="order" min="0" max="100000" step="1" value="<?php echo e((string)($input['order'] ?? 10)); ?>">
-          </label>
+          <div class="adm-field">
+            <label class="adm-label" for="cms-order">Display order</label>
+            <input id="cms-order" class="adm-input" type="number" name="order" min="0" max="100000" step="1" value="<?php echo e((string)($input['order'] ?? 10)); ?>" placeholder="e.g. 10">
+            <p class="adm-field__hint"><?php echo e($cmsHints['order']); ?></p>
+          </div>
         <?php endif; ?>
         </div>
         <?php if ($cmsKind==='page' && in_array($record['code'] ?? '',['terms.php','privacy-policy.php','cancellation-policy.php'],true)): ?>
           <label class="adm-checkbox-label"><input type="checkbox" class="adm-checkbox" name="policy_approved" value="1" <?php echo !empty($input['policy_approved']) ? 'checked' : ''; ?>> The policy text is approved for publication</label>
         <?php endif; ?>
         <div class="mod-form-actions">
-          <button class="adm-btn adm-btn--primary" name="operation" value="<?php echo $isMedia ? ($id ? 'edit' : 'upload') : 'save'; ?>">
-            <?php echo $isMedia ? ($id ? 'Save Metadata' : 'Upload Image') : 'Save Draft'; ?>
-          </button>
+          <a class="adm-btn adm-btn--ghost" href="<?php echo e(admin_page_url($listPage.($id ? '?id='.$id : ''))); ?>">Cancel</a>
           <?php if (!$isMedia && $id && $can('publish')): ?><button class="adm-btn adm-btn--soft" name="operation" value="publish">Publish Changes</button><?php endif; ?>
+          <button class="adm-btn adm-btn--primary" name="operation" value="<?php echo $isMedia ? ($id ? 'edit' : 'upload') : 'save'; ?>">
+            <?php echo $isMedia ? ($id ? 'Save Changes' : 'Upload Image') : 'Save Draft'; ?>
+          </button>
         </div>
       </div>
     </form>
@@ -165,8 +258,21 @@
             <?php if ($isMedia): ?>
               <input type="hidden" name="alt" value="<?php echo e($record['alt']); ?>">
               <input type="hidden" name="caption" value="<?php echo e($record['caption']); ?>">
-              <?php if ($can('upload')): ?><input type="file" name="image" accept="image/jpeg,image/png,image/webp"><button class="adm-btn adm-btn--soft" name="operation" value="replace">Replace Image</button><?php endif; ?>
-              <?php if ($can('archive')): ?><button class="adm-btn adm-btn--ghost" name="operation" value="delete">Confirm Delete</button><?php endif; ?>
+              <?php if ($can('upload')): ?>
+                <div class="mod-upload-zone">
+                  <span class="mod-upload-zone__icon" aria-hidden="true"><i data-lucide="image-plus"></i></span>
+                  <span class="mod-upload-zone__title">Replace this image file</span>
+                  <p class="mod-upload-zone__meta">JPEG, PNG, or WebP · Max size: 2 MB · Max dimensions: 6000 × 6000 px</p>
+                  <input type="file" name="image" accept="image/jpeg,image/png,image/webp" data-image-preview="#cms-replace-preview">
+                  <span class="mod-upload-zone__selected" data-file-meta hidden></span>
+                  <div class="mod-upload-previews" id="cms-replace-preview"></div>
+                  <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm mod-upload-zone__clear" data-file-clear hidden>Remove selection</button>
+                </div>
+              <?php endif; ?>
+              <div class="mod-form-actions">
+                <?php if ($can('upload')): ?><button class="adm-btn adm-btn--soft" name="operation" value="replace">Replace Image</button><?php endif; ?>
+                <?php if ($can('archive')): ?><button class="adm-btn adm-btn--ghost" name="operation" value="delete">Confirm Delete</button><?php endif; ?>
+              </div>
             <?php else: ?>
               <input type="hidden" name="revision" value="<?php echo (int)$record['revision']; ?>">
               <button class="adm-btn adm-btn--ghost" name="operation" value="hide">Confirm Hide</button>

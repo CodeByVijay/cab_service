@@ -70,6 +70,7 @@
         spaceBetween: 10,
         slidesPerView: 'auto',
         freeMode: true,
+        watchOverflow: true,
         watchSlidesProgress: true,
         slideToClickedSlide: true
       }) : null;
@@ -78,6 +79,7 @@
         spaceBetween: 12,
         speed: reducedMotion.matches ? 0 : 300,
         grabCursor: true,
+        watchOverflow: true,
         keyboard: { enabled: true, onlyInViewport: true },
         navigation: {
           nextEl: gallery.querySelector('.vd-next'),
@@ -132,6 +134,7 @@
           initialSlide: index,
           spaceBetween: 20,
           speed: reducedMotion.matches ? 0 : 260,
+          watchOverflow: true,
           zoom: { maxRatio: 3, minRatio: 1 },
           navigation: {
             nextEl: lightbox.querySelector('.vd-lightbox-next'),

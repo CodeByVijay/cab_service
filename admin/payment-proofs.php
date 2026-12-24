@@ -193,8 +193,19 @@ require __DIR__.'/includes/app-header.php';
           billing_field('payer','Payer name',[],'text',true);
           billing_field('third_party','Third-party payer details');
           billing_field('remarks','Offline evidence notes',[],'textarea');
-      ?><label class="adm-field"><span class="adm-label">Supporting image<span data-required-mark aria-hidden="true" hidden> *</span></span><input class="adm-input" type="file" name="proof" accept="image/jpeg,image/png,image/webp"></label></div>
-      <button class="adm-btn adm-btn--primary">Submit for verification</button>
+      ?><div class="adm-field mod-span-full">
+        <label class="adm-label" for="proof-image-upload">Supporting image<span data-required-mark aria-hidden="true" hidden> <span class="mod-req">*</span></span></label>
+        <div class="mod-upload-zone">
+          <span class="mod-upload-zone__icon" aria-hidden="true"><i data-lucide="image-plus"></i></span>
+          <span class="mod-upload-zone__title">Upload payment screenshot or receipt</span>
+          <p class="mod-upload-zone__meta">Supported formats: JPEG, PNG, WebP · Max size: 2 MB</p>
+          <input id="proof-image-upload" type="file" name="proof" accept="image/jpeg,image/png,image/webp" data-image-preview="#proof-image-preview">
+          <span class="mod-upload-zone__selected" data-file-meta hidden></span>
+          <div class="mod-upload-previews" id="proof-image-preview"></div>
+          <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm mod-upload-zone__clear" data-file-clear hidden>Remove selection</button>
+        </div>
+      </div></div>
+      <div class="mod-form-actions"><button class="adm-btn adm-btn--primary">Submit for verification</button></div>
     </div></form>
     <?php endif; ?>
   <?php endif; ?>

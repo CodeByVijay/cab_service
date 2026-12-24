@@ -89,6 +89,17 @@ billing_field('booking_id','Booking ID (optional except adjustments)',$input);
 billing_field('currency','Currency',$input,'text',true);billing_field('amount','Amount',$input,'number',true);billing_field('date','Transaction date',$input,'datetime-local',true);
 billing_field('method','Payment method',$input,'select',true,array_diff_key(billing_enabled_methods(company_settings($db,'payments')),['online'=>true]));
 billing_field('reference','Transaction reference',$input);billing_field('remarks','Purpose or adjustment reason',$input,'textarea',true);?>
-<label class="adm-field"><span class="adm-label">Supporting image</span><input class="adm-input" type="file" name="proof" accept="image/jpeg,image/png,image/webp"></label>
-</div><button class="adm-btn adm-btn--primary">Submit for verification</button></div></form><?php endif;endif;?>
+<div class="adm-field mod-span-full">
+  <label class="adm-label" for="vendor-proof-upload">Supporting image</label>
+  <div class="mod-upload-zone">
+    <span class="mod-upload-zone__icon" aria-hidden="true"><i data-lucide="image-plus"></i></span>
+    <span class="mod-upload-zone__title">Upload payment proof or receipt (optional)</span>
+    <p class="mod-upload-zone__meta">Supported formats: JPEG, PNG, WebP · Max size: 2 MB</p>
+    <input id="vendor-proof-upload" type="file" name="proof" accept="image/jpeg,image/png,image/webp" data-image-preview="#vendor-proof-preview">
+    <span class="mod-upload-zone__selected" data-file-meta hidden></span>
+    <div class="mod-upload-previews" id="vendor-proof-preview"></div>
+    <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm mod-upload-zone__clear" data-file-clear hidden>Remove selection</button>
+  </div>
+</div>
+</div><div class="mod-form-actions"><button class="adm-btn adm-btn--primary">Submit for verification</button></div></div></form><?php endif;endif;?>
 </div><?php require __DIR__.'/app-footer.php';?>

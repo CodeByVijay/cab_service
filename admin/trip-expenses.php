@@ -118,9 +118,20 @@ require __DIR__.'/includes/app-header.php';
           [''=>'Select driver']+array_column($drivers,'driver','driver_id'));
       billing_field('expense_at','Expense date',$input,'datetime-local');
       billing_field('remarks','Remarks',$input,'textarea',true); ?>
-      <label class="adm-field"><span class="adm-label">Receipt or proof</span><input class="adm-input" type="file" name="receipt" accept="image/jpeg,image/png,image/webp,application/pdf"></label>
+      <div class="adm-field mod-span-full">
+        <label class="adm-label" for="expense-receipt-upload">Receipt or proof</label>
+        <div class="mod-upload-zone">
+          <span class="mod-upload-zone__icon" aria-hidden="true"><i data-lucide="file-text"></i></span>
+          <span class="mod-upload-zone__title">Upload expense receipt or proof (optional)</span>
+          <p class="mod-upload-zone__meta">Supported formats: JPEG, PNG, WebP, or PDF · Max size: 2 MB</p>
+          <input id="expense-receipt-upload" type="file" name="receipt" accept="image/jpeg,image/png,image/webp,application/pdf" data-image-preview="#expense-receipt-preview">
+          <span class="mod-upload-zone__selected" data-file-meta hidden></span>
+          <div class="mod-upload-previews" id="expense-receipt-preview"></div>
+          <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm mod-upload-zone__clear" data-file-clear hidden>Remove selection</button>
+        </div>
+      </div>
     </div>
-    <div><button class="adm-btn adm-btn--primary">Record Expense</button></div>
+    <div class="mod-form-actions"><button class="adm-btn adm-btn--primary">Record Expense</button></div>
   </div></form>
 <?php endif; ?></div>
 <?php require __DIR__.'/includes/app-footer.php'; ?>

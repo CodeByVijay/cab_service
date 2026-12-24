@@ -618,8 +618,16 @@
 }
 
 @media (max-width: 359.98px) {
+  .adm-topbar__mobile-logo img {
+    height: 20px;
+    max-width: 88px;
+  }
+
   .adm-topbar__demo-badge {
-    display: none;
+    font-size: 0.5625rem;
+    padding: 0.125rem 0.3rem;
+    letter-spacing: 0.01em;
+    line-height: 1.2;
   }
 }
 

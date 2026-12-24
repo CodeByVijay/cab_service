@@ -1,7 +1,7 @@
 <div class="mod-stack">
   <div class="mod-head">
-    <div><h1 class="mod-head__title"><?php echo e($mode === 'add' ? $module['add'] : ($mode === 'edit' ? 'Edit Record' : 'Record Details')); ?></h1><p class="mod-head__sub"><?php echo e($module['title']); ?></p></div>
-    <a class="adm-btn adm-btn--ghost adm-btn--sm" href="<?php echo e(b2_list_url($module)); ?>"><i data-lucide="arrow-left" aria-hidden="true"></i><span>Back to list</span></a>
+    <div><h1 class="mod-head__title"><?php echo e($mode === 'add' ? $module['add'] : ($mode === 'edit' ? 'Edit ' . $module['title'] : $module['title'] . ' Details')); ?></h1><p class="mod-head__sub"><?php echo e($module['title']); ?></p></div>
+    <a class="adm-btn adm-btn--ghost adm-btn--sm" href="<?php echo e(b2_list_url($module)); ?>"><i data-lucide="arrow-left" aria-hidden="true"></i><span>Back to List</span></a>
   </div>
   <?php if ($error !== ''): ?><div class="adm-alert adm-alert--danger" role="alert"><?php echo e($error); ?></div><?php endif; ?>
   <?php if ($flash !== ''): ?><div class="adm-alert adm-alert--success" role="status"><?php echo e($flash); ?></div><?php endif; ?>
@@ -66,12 +66,19 @@
               $isKindLocked = ($b2Module === 'cities' && $key === 'kind' && $mode === 'edit');
               $isFullWidth = in_array($type, ['textarea', 'file', 'document', 'photos'], true);
               $placeholder = '';
-              if ($b2Module === 'cities' && $key === 'region') { $placeholder = 'e.g. Maharashtra'; }
-              elseif ($b2Module === 'airports' && $key === 'code') { $placeholder = 'e.g. BOM'; }
-              elseif ($type === 'tel') { $placeholder = 'e.g. +91 98765 43210'; }
-              elseif ($type === 'email') { $placeholder = 'e.g. name@company.com'; }
+              if ($b2Module === 'cities' && $key === 'region') { $placeholder = 'e.g. Madhya Pradesh'; }
+              elseif ($b2Module === 'cities' && $key === 'name') { $placeholder = 'Enter city or place name'; }
+              elseif ($b2Module === 'airports' && $key === 'code') { $placeholder = 'e.g. IDR'; }
+              elseif ($b2Module === 'vehicles' && $key === 'name') { $placeholder = 'e.g. Toyota Innova Crysta'; }
+              elseif ($b2Module === 'vehicles' && $key === 'registration') { $placeholder = 'e.g. MP09AB1234'; }
+              elseif ($b2Module === 'vehicles' && $key === 'model') { $placeholder = 'e.g. Innova Crysta 2.4 GX'; }
+              elseif ($b2Module === 'drivers' && $key === 'name') { $placeholder = 'Enter driver full name'; }
+              elseif ($b2Module === 'drivers' && $key === 'license_number') { $placeholder = 'e.g. MP0920200012345'; }
+              elseif ($type === 'tel') { $placeholder = 'Enter mobile number'; }
+              elseif ($type === 'email') { $placeholder = 'Enter email address'; }
+              elseif ($type === 'text') { $placeholder = 'Enter ' . strtolower($label); }
               ?>
-            <div class="adm-field<?php echo $isFullWidth ? ' mod-span-2' : ''; ?>" data-b2-field="<?php echo e($key); ?>">
+            <div class="adm-field<?php echo $isFullWidth ? ' mod-span-full' : ''; ?>" data-b2-field="<?php echo e($key); ?>">
               <?php if ($type === 'checkbox'): ?>
                 <span class="adm-label"><?php echo e($label); ?></span>
                 <label class="vc-toggle" for="b2-<?php echo e($key); ?>">
@@ -111,11 +118,14 @@
                   <textarea class="adm-input mod-textarea" id="b2-<?php echo e($key); ?>" name="<?php echo e($key); ?>" maxlength="<?php echo (int) $field[3]; ?>" placeholder="Enter <?php echo e(strtolower($label)); ?>..."><?php echo e($input[$key]); ?></textarea>
                 <?php elseif (in_array($type, ['file', 'document', 'photos'], true)): ?>
                   <div class="mod-upload-zone">
-                    <i data-lucide="upload" aria-hidden="true"></i>
-                    <span><?php echo $type === 'document' ? 'PDF, JPG, PNG or WebP' : 'JPG, PNG or WebP'; ?> · up to 2 MB per file<?php echo $type === 'photos' ? ' · up to four at a time' : ''; ?></span>
+                    <span class="mod-upload-zone__icon" aria-hidden="true"><i data-lucide="<?php echo $type === 'document' ? 'file-text' : 'image-plus'; ?>"></i></span>
+                    <span class="mod-upload-zone__title"><?php echo $type === 'document' ? 'Choose a document to upload' : ($type === 'photos' ? 'Choose vehicle photos' : 'Choose an image to upload'); ?></span>
+                    <p class="mod-upload-zone__meta"><?php echo $type === 'document' ? 'Supported formats: PDF, JPG, PNG, WebP' : 'Supported formats: JPG, PNG, WebP'; ?> · Max size: 2 MB per file<?php echo $type === 'photos' ? ' · Up to 4 images' : ''; ?></p>
                     <input id="b2-<?php echo e($key); ?>" type="file" name="<?php echo e($key); ?><?php echo $type === 'photos' ? '[]' : ''; ?>" accept=".jpg,.jpeg,.png,.webp<?php echo $type === 'document' ? ',.pdf' : ''; ?>" data-image-preview="#b2-preview-<?php echo e($key); ?>" <?php echo $type === 'photos' ? 'multiple' : ''; ?> <?php echo $required && $record === null ? 'required' : ''; ?>>
+                    <span class="mod-upload-zone__selected" data-file-meta hidden></span>
                     <div id="b2-preview-<?php echo e($key); ?>" class="mod-upload-previews"></div>
-                    <?php if (!empty($record[$key])): ?><span>Leave blank to keep the current file.</span><?php endif; ?>
+                    <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm mod-upload-zone__clear" data-file-clear hidden>Remove selection</button>
+                    <?php if (!empty($record[$key])): ?><p class="adm-field__hint">Leave blank to keep the current file.</p><?php endif; ?>
                   </div>
                 <?php else: ?>
                   <input class="adm-input" id="b2-<?php echo e($key); ?>" name="<?php echo e($key); ?>"

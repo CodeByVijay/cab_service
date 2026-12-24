@@ -1866,3 +1866,199 @@ a.mod-page-btn {
   font-size: 0.84375rem;
   color: var(--adm-muted);
 }
+
+/* ==========================================================================
+   Form UI Standardization (Shared Controls, Hints, Upload Zones & Grids)
+   ========================================================================== */
+
+.mod-span-full {
+  grid-column: 1 / -1;
+}
+
+.adm-field__hint {
+  font-size: 0.78125rem;
+  line-height: 1.4;
+  color: var(--adm-muted);
+  margin: 0;
+}
+
+.adm-input:disabled,
+.adm-input[readonly],
+.mod-textarea:disabled,
+.mod-textarea[readonly] {
+  background-color: var(--adm-surface-subtle);
+  color: var(--adm-muted);
+  border-color: var(--adm-border-subtle);
+  cursor: not-allowed;
+}
+
+.adm-input[readonly] {
+  cursor: default;
+  color: var(--adm-text-secondary);
+}
+
+.mod-textarea--sm {
+  min-height: 4.5rem;
+}
+
+.mod-textarea--lg {
+  min-height: 10rem;
+}
+
+.mod-form-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.875rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--adm-border-subtle);
+}
+
+.mod-form-section:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.mod-form-section__head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.mod-form-section__title {
+  margin: 0;
+  font-family: var(--adm-font-display);
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: var(--adm-primary);
+}
+
+.mod-form-section__sub {
+  margin: 0;
+  font-size: 0.78125rem;
+  color: var(--adm-muted);
+}
+
+.mod-form-actions {
+  align-items: center;
+}
+
+/* ---- Enhanced Upload Dropzone ---- */
+.mod-upload-zone {
+  position: relative;
+  transition: border-color var(--adm-duration-fast) var(--adm-ease-standard),
+              background-color var(--adm-duration-fast) var(--adm-ease-standard);
+}
+
+.mod-upload-zone:hover,
+.mod-upload-zone:focus-within,
+.mod-upload-zone.is-dragover {
+  border-color: var(--adm-accent);
+  background: #FFFBF7;
+}
+
+.mod-upload-zone__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+  background: var(--adm-surface);
+  border: 1px solid var(--adm-border-subtle);
+  color: var(--adm-primary);
+}
+
+.mod-upload-zone__icon svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.mod-upload-zone__title {
+  font-family: var(--adm-font-display);
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--adm-text);
+}
+
+.mod-upload-zone__meta {
+  font-size: 0.78125rem;
+  color: var(--adm-muted);
+  margin: 0;
+}
+
+.mod-upload-zone__selected {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--adm-primary);
+  overflow-wrap: anywhere;
+}
+
+.mod-upload-zone__selected[hidden] {
+  display: none;
+}
+
+.mod-upload-zone__clear {
+  margin-top: 0.2rem;
+}
+
+.mod-upload-zone__clear[hidden] {
+  display: none;
+}
+
+.mod-upload-zone input[type="file"] {
+  min-height: 44px;
+  padding: 0.35rem 0;
+}
+
+.mod-upload-zone .mod-upload-previews {
+  justify-content: center;
+}
+
+.mod-upload-zone .mod-upload-previews:empty {
+  display: none;
+}
+
+.mod-upload-previews img {
+  width: auto;
+  max-width: 14rem;
+  height: auto;
+  max-height: 9rem;
+  object-fit: contain;
+  background: var(--adm-surface);
+  padding: 0.2rem;
+}
+
+.mod-upload-file-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: var(--adm-radius-sm);
+  border: 1px solid var(--adm-border);
+  background: var(--adm-surface);
+  color: var(--adm-text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* ---- Single-column centered compact form card (e.g. Media Upload, Password) ---- */
+.mod-form-card--compact {
+  max-width: 56rem;
+}
+
+/* ---- Mobile checkbox/toggle touch target safety ---- */
+@media (max-width: 767.98px) {
+  .mod-form-actions {
+    padding-bottom: 0.25rem;
+  }
+
+  .mod-upload-zone {
+    padding: 1rem 0.75rem;
+  }
+
+  .mod-upload-previews img {
+    max-width: 100%;
+    max-height: 8rem;
+  }
+}

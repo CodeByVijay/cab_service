@@ -141,8 +141,19 @@ billing_field('currency','Currency',$input,'text',true);billing_field('amount','
 billing_field('date','Payment date',$input,'datetime-local',true);
 billing_field('method','Payment method',$input,'select',true,['cash'=>'Cash','upi'=>'UPI','bank'=>'Bank transfer','other'=>'Other']);
 billing_field('reference','Reference',$input);billing_field('remarks','Remarks',$input,'textarea'); ?>
-<label class="adm-field"><span class="adm-label">Supporting image</span><input class="adm-input" type="file" name="proof" accept="image/jpeg,image/png,image/webp"></label>
-</div><p data-driver-available role="status" hidden></p><button class="adm-btn adm-btn--primary">Submit for review</button></div></form>
+<div class="adm-field mod-span-full">
+  <label class="adm-label" for="driver-proof-upload">Supporting image</label>
+  <div class="mod-upload-zone">
+    <span class="mod-upload-zone__icon" aria-hidden="true"><i data-lucide="image-plus"></i></span>
+    <span class="mod-upload-zone__title">Upload payment proof or receipt (optional)</span>
+    <p class="mod-upload-zone__meta">Supported formats: JPEG, PNG, WebP · Max size: 2 MB</p>
+    <input id="driver-proof-upload" type="file" name="proof" accept="image/jpeg,image/png,image/webp" data-image-preview="#driver-proof-preview">
+    <span class="mod-upload-zone__selected" data-file-meta hidden></span>
+    <div class="mod-upload-previews" id="driver-proof-preview"></div>
+    <button type="button" class="adm-btn adm-btn--ghost adm-btn--sm mod-upload-zone__clear" data-file-clear hidden>Remove selection</button>
+  </div>
+</div>
+</div><p data-driver-available role="status" hidden></p><div class="mod-form-actions"><button class="adm-btn adm-btn--primary">Submit for review</button></div></div></form>
 <?php endif; endif; ?>
 </div>
 <?php require __DIR__.'/app-footer.php'; ?>

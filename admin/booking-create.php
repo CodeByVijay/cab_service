@@ -130,19 +130,27 @@ require __DIR__.'/includes/app-header.php';
       <?php endforeach; ?>
       <label class="adm-field" data-booking-modes="airport"><span class="adm-label">Airport direction</span><select class="adm-input" name="direction"><option value="">Select</option><?php foreach (['pickup'=>'Airport pickup','drop'=>'Airport drop-off'] as $key=>$label): ?><option value="<?php echo e($key); ?>" <?php echo ($input['direction']??'')===$key?'selected':''; ?>><?php echo e($label); ?></option><?php endforeach; ?></select></label>
       <?php foreach ([
-        'pickup_at'=>['Pickup date and time','datetime-local',''],'return_at'=>['Return date and time','datetime-local','round-trip'],
-        'distance_km'=>['Validated road distance (km)','number',''],'duration_minutes'=>['Estimated minutes','number','one-way in-city hourly airport'],
-        'waiting_minutes'=>['Estimated waiting minutes','number',''],'coupon'=>['Coupon','text',''],
-        'name'=>['Passenger name','text',''],'mobile'=>['Mobile','tel',''],'email'=>['Email','email',''],
-        'pickup_address'=>['Pickup address','text',''],'drop_address'=>['Drop address','text','one-way round-trip in-city airport'],
-        'passengers'=>['Passengers','number',''],'luggage'=>['Bags','number',''],'flight'=>['Flight number','text','airport'],
-        'requirements'=>['Special requirements','text',''],
-      ] as $field=>[$label,$type,$modes]): ?>
-        <label class="adm-field" data-booking-modes="<?php echo e($modes); ?>"><span class="adm-label"><?php echo e($label); ?></span><input class="adm-input" type="<?php echo e($type); ?>" name="<?php echo e($field); ?>" value="<?php echo e($input[$field]??''); ?>" <?php echo $field==='distance_km'?'step="0.01"':''; ?>></label>
+        'pickup_at'=>['Pickup date and time','datetime-local','',''],
+        'return_at'=>['Return date and time','datetime-local','round-trip',''],
+        'distance_km'=>['Validated road distance (km)','number','','e.g. 120'],
+        'duration_minutes'=>['Estimated minutes','number','one-way in-city hourly airport','e.g. 90'],
+        'waiting_minutes'=>['Estimated waiting minutes','number','','e.g. 0'],
+        'coupon'=>['Coupon','text','','Enter coupon code (optional)'],
+        'name'=>['Passenger name','text','','Enter passenger full name'],
+        'mobile'=>['Mobile','tel','','Enter mobile number'],
+        'email'=>['Email','email','','Enter email address'],
+        'pickup_address'=>['Pickup address','text','','Enter full pickup address'],
+        'drop_address'=>['Drop address','text','one-way round-trip in-city airport','Enter full drop address'],
+        'passengers'=>['Passengers','number','','e.g. 4'],
+        'luggage'=>['Bags','number','','e.g. 2'],
+        'flight'=>['Flight number','text','airport','e.g. 6E 204'],
+        'requirements'=>['Special requirements','text','','Child seat, luggage carrier, or notes'],
+      ] as $field=>[$label,$type,$modes,$ph]): ?>
+        <label class="adm-field" data-booking-modes="<?php echo e($modes); ?>"><span class="adm-label"><?php echo e($label); ?></span><input class="adm-input" type="<?php echo e($type); ?>" name="<?php echo e($field); ?>" value="<?php echo e($input[$field]??''); ?>" <?php echo $ph!==''?'placeholder="'.e($ph).'"':''; ?> <?php echo $field==='distance_km'?'step="0.01"':''; ?>></label>
       <?php endforeach; ?>
     </div>
     <?php $corporateInput=$input;$corporateContacts=$options['corporate_contacts'];$corporateFixed=false;require __DIR__.'/includes/corporate-booking-fields.php'; ?>
-    <label><input type="checkbox" name="terms" value="1" <?php echo ($input['terms']??'')==='1'?'checked':''; ?>> Customer accepted the booking terms</label>
+    <label class="adm-checkbox-label"><input type="checkbox" class="adm-checkbox" name="terms" value="1" <?php echo ($input['terms']??'')==='1'?'checked':''; ?>> Customer accepted the booking terms</label>
     <?php if ($quote): $estimate=$quote['estimate']; ?>
       <input type="hidden" name="quote" value="<?php echo e($quote['token']); ?>"><input type="hidden" name="accepted" value="<?php echo e(booking_fare_fingerprint($estimate)); ?>">
       <section class="mod-stack"><h3 class="adm-card__title">Estimate: <?php echo e($estimate['currency'].' '.$estimate['payable']); ?></h3>

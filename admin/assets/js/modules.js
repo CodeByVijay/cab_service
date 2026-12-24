@@ -306,31 +306,70 @@
     syncService();
   }
 
-  /* ---- Local File / Image Upload Previews (No Server Upload) ---- */
+  /* ---- Local File / Image Upload Previews (Shared Across Upload Forms) ---- */
+  function formatFileSize(bytes) {
+    if (!bytes || bytes < 1024) {
+      return (bytes || 0) + ' B';
+    }
+    if (bytes < 1024 * 1024) {
+      return (bytes / 1024).toFixed(1) + ' KB';
+    }
+    return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+  }
+
   function initImagePreviews() {
     $(document).on('change', '[data-image-preview]', function () {
       var input = this;
       var target = $(input).attr('data-image-preview');
       var $box = $(target);
+      var $zone = $(input).closest('.mod-upload-zone');
+      var $selected = $zone.find('[data-file-meta]');
+      var $clear = $zone.find('[data-file-clear]');
       if (!$box.length) {
         return;
       }
       $box.empty();
 
       if (!input.files || !input.files.length) {
+        $selected.text('').prop('hidden', true);
+        $clear.prop('hidden', true);
         return;
       }
 
-      for (var i = 0; i < Math.min(input.files.length, 6); i++) {
-        var file = input.files[i];
-        if (file.type && file.type.indexOf('image/') === 0) {
+      var names = [];
+      for (var i = 0; i < input.files.length; i++) {
+        names.push(input.files[i].name + ' (' + formatFileSize(input.files[i].size) + ')');
+      }
+      if ($selected.length) {
+        $selected.text(names.join(', ')).prop('hidden', false);
+      }
+      if ($clear.length) {
+        $clear.prop('hidden', false);
+      }
+
+      for (var j = 0; j < Math.min(input.files.length, 6); j++) {
+        var file = input.files[j];
+        if (file.type && file.type.indexOf('image/') === 0 && window.URL && window.URL.createObjectURL) {
           var url = window.URL.createObjectURL(file);
           $box.append($('<img>', { src: url, alt: file.name }));
         } else {
-          $box.append($('<span class="adm-badge adm-badge--neutral"></span>').text(file.name));
+          $box.append($('<span class="mod-upload-file-chip"></span>').text(file.name + ' · ' + formatFileSize(file.size)));
         }
       }
-      toast('Preview generated locally (no file uploaded).');
+    });
+
+    $(document).on('click', '[data-file-clear]', function () {
+      var $zone = $(this).closest('.mod-upload-zone');
+      var $input = $zone.find('input[type="file"]');
+      $input.val('');
+      $input.trigger('change');
+    });
+
+    $(document).on('dragover dragenter', '.mod-upload-zone', function (e) {
+      e.preventDefault();
+      $(this).addClass('is-dragover');
+    }).on('dragleave dragend drop', '.mod-upload-zone', function () {
+      $(this).removeClass('is-dragover');
     });
   }
 
