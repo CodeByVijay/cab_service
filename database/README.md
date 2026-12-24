@@ -151,3 +151,46 @@ The CLI command prompts for the password without echo. New administrator passwor
 The account uses the seeded owner role. The schema prevents owner deactivation, role reassignment and deletion. The other initial role has dashboard access only. The authorization catalog includes page and action permissions for later module batches.
 
 Recovery email delivery is pending Email Configuration. When delivery is implemented, pass the live token to the delivery adapter without logging it. Redact reset-link query strings from the web server and proxy access logs. Keep database passwords, owner credentials, reset tokens, sessions and real customer information out of schema files. Set an operational retention policy for expired rate buckets, reset records and audit entries.
+
+## Cash collections and deposits
+
+Apply `database/e3_cash_collections.sql` once to an installation with all prior migrations. Fresh installations import `cab.sql`. The schema contains 52 tables. Apply the migration manually to each intended database after a backup.
+
+Cash collections remain payments in the existing ledger. Select a staff member or a driver assigned to the booking when recording a cash payment. Deposits reserve collector cash while pending, and reduce the custody balance only after verification. A collector cannot verify their own staff deposit. Reversing a payment requires sufficient cash to remain after pending and verified deposits. Deposit records and their supporting files remain available for later settlement work.
+
+## Driver advances and settlements
+
+Apply `database/e3_driver_settlements.sql` once after `database/e3_cash_collections.sql`. Fresh installations import `cab.sql`. The E3.2 schema has 54 tables. Apply the migration manually after backing up the intended database. Driver advances and settlement payments are separate from customer collections. Driver cash handovers use existing cash deposits.
+
+Driver history posts balance movements on the review or verification date and posts corrections on the reversal date. Reports group dates in the company time zone. The driver settlement balance includes company advances, eligible expenses and returns recorded as deposits.
+
+
+## Vendor payables and settlements
+
+Apply `database/e3_vendor_management.sql` once after the driver settlement migration. Fresh installations import only `cab.sql`. The resulting schema contains 57 tables. Back up the target database before manual application.
+
+Vendor trip agreements retain the agreed commercial snapshot. Approve a completed trip payout or an explicitly agreed cancellation payout in Vendor Trips & Payables. Record subsequent differences as reviewed booking-linked adjustments. Vendor-paid trip expenses must use the existing Trip Expenses page and a reimbursable code in the saved vendor agreement. Vendor transactions use independent review and vendor-level locking. Pending payments reserve payable balances, and pending returns reserve recoverable advances. History posts verified entries on their review dates and reversals on their reversal dates. Supporting files use the protected project storage and existing backup procedure.
+
+## Corporate accounts, credit and billing
+
+Apply `database/e3_corporate_billing.sql` **manually once**, after the E3.3 vendor migration and a backup. Do not apply previous migrations again. Fresh installations import only `database/cab.sql`. The schema grows from **57 to 60 tables**. The three new tables hold corporate contacts, invoice-trip links and payment allocations. Existing customer, booking, fare, payment and invoice tables remain the source of financial records. Notification templates and events remain 130 and 22.
+
+- Create a Corporate customer in Customer Directory. The existing name is the display name; mobile/email are the main contact details, and notes hold remarks. Legal/tax/address details are optional. Configure payment terms, billing period, facility status and credit limit using credit configuration permission. Corporate Accounts manages multiple employees or authorized booking contacts. Inactive customers cannot accept new bookings; suspended or disabled facilities require an authorized credit exception.
+- Create a booking for the corporate customer and enter separate passenger and corporate billing references. Choose immediate payment, partial verified advance plus credit, or full credit. New requests can have their optional references and arrangement updated before confirmation. Billing identity is snapshotted, and confirmed billing details cannot be edited. Quotations retain their own corporate identity and offer optional passenger overrides. Existing standard discounts, negotiated offers and recurring/special services remain the pricing path.
+- Confirmation locks the account and includes unpaid issued invoices plus applicable confirmed unbilled trips, once each. Pending and rejected payments release no credit. Immediate arrangements require full verified payment; partial arrangements require the agreed verified advance. Exceeding a limit or using a disabled/suspended facility requires exception permission and a reason, retained with the booking and its audit history.
+- Corporate Billing selects a manual completion-date period, with monthly or weekly defaults from the account. Select one completed, finally approved trip for an individual invoice or multiple trips for a consolidated invoice. Trip links prevent duplicate individual/consolidated billing. Trips with different saved billing identities, currencies or tax policies must be invoiced separately. Existing invoices can be referenced on a statement. Issued invoice snapshots and existing numbering remain unchanged by later master updates. Cancel through the existing authorized correction workflow, reversing allocations first.
+- Record corporate account payments once through Payment Transactions, using an existing booking as the ledger reference and the corporate account payment option. Verify through the existing payment/cash controls; then allocate manually across invoices or oldest outstanding first. Select Partial when recording a specified account payment amount; Full Outstanding uses the selected booking's balance. Allocation does not create another payment or receipt. Unallocated funds remain advances. Allocation and payment reversals restore balances. Allocated funds cannot be refunded until their allocations are reversed.
+- Corporate Statements & Outstanding shows current credit, invoice balances, actual-due-date ageing and date-filtered statements. Statements post invoices at issue, payments at verification, and reversals/refunds on their actual action dates. Allocation is not a second account movement. The downloadable statement is explicitly not a tax invoice. All documents use existing TCPDF and authorized private endpoints.
+
+Part A verification: `php bin/check-corporate-billing.php` requires permission to create/drop isolated databases. It imports both schema paths into uniquely named disposable databases, runs corporate smoke checks, generates PDF bytes in memory and removes only its own test databases. It never applies the migration to the configured operational database. The verified local runtime is MySQL 8.4.13 / PHP 8.5.4. PHP 7.3-compatible syntax is retained; an actual PHP 7.3 runtime was not available. Full financial scenarios and concurrency verification belong to Part B; exact MariaDB 10.11.20 runtime and full responsive browser QA remain deferred to E4. **Part A is not rollout approval.**
+
+See [corporate billing verification and changed files](corporate-billing-verification.md).
+
+
+### Corporate billing Part B verification
+
+Part B completed **73 distinct financial, security/receipt and concurrency checks** in isolated databases on MySQL 8.4.13 / PHP 8.5.4. The 35 successful Part A smoke checks were not repeated. Three model defects were fixed: payment-proof input could improperly select account-payment excess treatment, consolidated request replay validated eligibility before idempotency, and permission-restricted corporate profile edits passed an integer term into text validation. No schema change was required; `e3_corporate_billing.sql` and `cab.sql` remain synchronized at **60 tables**, and no operational migration was applied.
+
+`php bin/verify-corporate-finance.php` runs the Part B checks. Targeted modes: `financial`, `regressions`, `credit-permissions`, `security`, `concurrency`, `invoice-concurrency`. Besides isolated database CREATE/DROP privileges, the concurrency verifier requires access to the relevant `performance_schema` lock-wait/connection views. It launches separate local PHP processes, observes actual InnoDB contention, and cleans up only its own synthetic databases and private controller-test workspace. PHP 7.3-compatible source is retained; runtime execution was verified on the installed PHP 8.5.4 only.
+
+The financial/concurrency gate passed on the verified MySQL stack. Deploy using the existing manual backup/migration process. Exact MariaDB 10.11.20 runtime validation and responsive browser QA remain deferred to E4; E4 was not started. See [actual results, corrections, changed files and readiness](corporate-billing-verification.md#part-b-financial-and-concurrency-verification).

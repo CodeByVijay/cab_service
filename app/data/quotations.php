@@ -2,6 +2,7 @@
 
 require_once __DIR__.'/../auth.php';
 require_once __DIR__.'/billing.php';
+require_once __DIR__.'/corporate.php';
 require_once __DIR__.'/../special-trips.php';
 
 function quotation_row(PDO $db,int $id,bool $lock=false): ?array
@@ -93,7 +94,9 @@ function quotation_input(PDO $db,array $input,string $currency,int $actor): arra
     }
     $category = $trip['service']==='driver-only' ? null : pricing_active_master($db,'vehicle_categories',$trip['category_id']);
     $contact = booking_contact([
-        'name'=>$customer['name'],'mobile'=>$customer['mobile'],'email'=>$customer['email'],
+        'name'=>pricing_text($input['passenger_name'] ?? null) ?: $customer['name'],
+        'mobile'=>pricing_text($input['passenger_mobile'] ?? null) ?: $customer['mobile'],
+        'email'=>pricing_text($input['passenger_email'] ?? null) ?: $customer['email'],
         'pickup_address'=>$input['pickup_address'] ?? '', 'drop_address'=>$input['drop_address'] ?? '',
         'passengers'=>$category ? ($input['passengers'] ?? '') : '1', 'luggage'=>$input['luggage'] ?? '',
         'flight'=>$input['flight'] ?? '', 'requirements'=>$input['requirements'] ?? '', 'terms'=>'1',
@@ -163,6 +166,11 @@ function quotation_input(PDO $db,array $input,string $currency,int $actor): arra
     $terms = billing_text($input['terms_text'] ?? null,3000,true);
     $stops = preg_split('/\R/u',billing_text($input['stops'] ?? null,1200),-1,PREG_SPLIT_NO_EMPTY);
     if (count($stops)>12) {throw new DomainException('Enter up to twelve itinerary stops.');}
+    $corporateBilling=null;
+    if ($customer['customer_type']==='corporate') {
+        $values=corporate_booking_values($db,$customer,[]);$corporateBilling=json_decode($values['corporate_snapshot'],true);
+        if (!empty($booking['corporate_snapshot'])) {$corporateBilling=json_decode($booking['corporate_snapshot'],true);}
+    }
     $labels = [
         'pickup'=>$contact['pickup_address'],'drop'=>$contact['drop_address'],
         'vehicle'=>$category['name'] ?? 'Driver only','service'=>booking_modes(true)[$trip['service']],
@@ -174,7 +182,7 @@ function quotation_input(PDO $db,array $input,string $currency,int $actor): arra
         'valid_until'=>$validUntil,'internal_reason'=>$reason ?: null,
         'details'=>json_encode(['quote'=>$quote,'estimate'=>$estimate,'contact'=>$contact,'labels'=>$labels,
             'terms'=>$terms,'financial_terms'=>$financialTerms,'advance_input'=>$advanceInput,'cancellation_fee'=>$feeInput,
-            'stops'=>array_map('trim',$stops),'source_snapshot_id'=>$sourceSnapshotId,'special'=>$special,'has_standard'=>$hasStandard],JSON_THROW_ON_ERROR),
+            'corporate_billing'=>$corporateBilling,'stops'=>array_map('trim',$stops),'source_snapshot_id'=>$sourceSnapshotId,'special'=>$special,'has_standard'=>$hasStandard],JSON_THROW_ON_ERROR),
     ];
 }
 
@@ -275,6 +283,29 @@ function quotation_issue(PDO $db,int $id,int $revision,int $actor): array
         $query->execute([hash('sha256',$token,true),$hash,$actor,$actor,$id]);
         cab_record_activity($db,$actor,'bookings.quotations.issue.'.$id,'success');
         $db->commit();
+        require_once __DIR__ . '/../notification-delivery.php';
+        $qEvent = !empty($row['previous_id']) ? 'quotation.revised' : 'quotation.issued';
+        $qBookingId = !empty($row['source_booking_id']) ? (int) $row['source_booking_id'] : 0;
+        $qCtx = $qBookingId > 0 ? notif_booking_context($db, $qBookingId) : [];
+        $qBase = notif_app_base_url(notif_load_site());
+        $qCtx['reference_type'] = 'quotation';
+        $qCtx['reference_id'] = $id;
+        $qCtx['document'] = ['type' => 'quotation', 'id' => $id, 'booking_id' => $qBookingId];
+        $qCtx['variables'] = array_merge($qCtx['variables'] ?? [], [
+            'quotation_number' => (string) ($row['reference'] ?? ''),
+            'agreed_fare'      => (string) ($row['currency'] ?? 'INR') . ' ' . number_format((float) ($row['offered_fare'] ?? 0), 2),
+            'required_advance' => (string) ($row['currency'] ?? 'INR') . ' ' . number_format((float) ($row['advance'] ?? 0), 2),
+            'quotation_url'    => $qBase !== '' ? ($qBase . '/quotation.php?token=' . urlencode($token)) : '',
+        ]);
+        if (empty($qCtx['recipients']['customer']) && !empty($row['customer_id'])) {
+            $cRow = $db->prepare('SELECT id, name, email, mobile FROM customers WHERE id = ? LIMIT 1');
+            $cRow->execute([(int) $row['customer_id']]);
+            if ($cust = $cRow->fetch()) {
+                $qCtx['recipients']['customer'] = [['id' => (int) $cust['id'], 'name' => (string) $cust['name'], 'email' => (string) ($cust['email'] ?? ''), 'mobile' => (string) ($cust['mobile'] ?? ''), 'language' => 'en']];
+                $qCtx['variables']['customer_name'] = (string) $cust['name'];
+            }
+        }
+        notif_queue_event_safe($db, $qEvent, $qCtx);
         return ['token'=>$token,'code'=>$code];
     } catch (Throwable $failure) {
         $db->rollBack();
@@ -307,6 +338,7 @@ function quotation_accepted_estimate(array $row,array $details): array
             'treatment'=>'estimate','calculation'=>'fixed','amount'=>$difference];
         $estimate['subtotal']=pricing_money(billing_minor($estimate['subtotal'])+$offered-$standard);
     }
+    if (!empty($details['corporate_billing'])) {$estimate['corporate_billing']=$details['corporate_billing'];}
     $estimate['payable']=$row['offered_fare'];
     $estimate['financial_terms']=$details['financial_terms'] ?? [
         'advance'=>['required'=>billing_minor($row['advance']),'window_hours'=>0,'policy'=>null],
@@ -411,6 +443,26 @@ function quotation_respond(PDO $db,int $id,string $decision,string $method,?int 
             ->execute([$decision==='accept' ? 'converted' : 'rejected',$result['id'] ?? null,json_encode($record,JSON_THROW_ON_ERROR),$id]);
         cab_record_activity($db,$actor,'bookings.quotations.'.$decision.'.'.$id,'success');
         $db->commit();
+        require_once __DIR__ . '/../notification-delivery.php';
+        $qBookingId = (int) ($result['id'] ?? ($row['source_booking_id'] ?: 0));
+        $qCtx = $qBookingId > 0 ? notif_booking_context($db, $qBookingId) : [];
+        $qCtx['reference_type'] = 'quotation';
+        $qCtx['reference_id'] = $id;
+        $qCtx['variables'] = array_merge($qCtx['variables'] ?? [], [
+            'quotation_number' => (string) ($row['reference'] ?? ''),
+            'agreed_fare' => (string) ($row['currency'] ?? 'INR') . ' ' . (string) ($row['offered_fare'] ?? ''),
+        ]);
+        if ($decision === 'accept') {
+            notif_queue_event_safe($db, 'quotation.accepted', $qCtx);
+            if (!empty($row['source_booking_id'])) {
+                notif_queue_event_safe($db, 'booking.revised', notif_booking_context($db, (int) $row['source_booking_id'], [
+                    'dedupe_suffix' => 'quotation-revision:' . $id,
+                    'variables' => ['revision_reason' => 'Customer accepted revised quotation ' . (string) ($row['reference'] ?? '')],
+                ]));
+            }
+        } else {
+            notif_queue_event_safe($db, 'quotation.rejected', $qCtx);
+        }
         return $result;
     } catch (Throwable $failure) {
         $db->rollBack();

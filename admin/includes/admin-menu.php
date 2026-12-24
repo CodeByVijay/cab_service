@@ -40,6 +40,7 @@ $admin_menus = [
         'icon'  => 'users',
         'group' => 'operations',
         'items' => [
+            ['id' => 'corporate-accounts', 'label' => 'Corporate Accounts', 'url' => 'corporate-accounts.php', 'implemented' => true],
             ['id' => 'customer-directory', 'label' => 'Customer Directory',  'url' => 'customers.php',          'implemented' => true],
             ['id' => 'enquiries-leads',    'label' => 'Enquiries & Leads',   'url' => 'enquiries.php',          'implemented' => true],
             ['id' => 'follow-ups',         'label' => 'Follow-ups',          'url' => 'follow-ups.php',         'implemented' => true],
@@ -104,11 +105,27 @@ $admin_menus = [
         'icon'  => 'wallet',
         'group' => 'finance',
         'items' => [
+            ['id' => 'driver-advances', 'label' => 'Driver Advances & Expenses', 'url' => 'driver-advances.php', 'implemented' => true],
+            ['id' => 'driver-settlements', 'label' => 'Driver Settlements', 'url' => 'driver-settlements.php', 'implemented' => true],
+            ['id' => 'cash-collections', 'label' => 'Cash Collections & Settlements', 'url' => 'cash-collections.php', 'implemented' => true],
             ['id' => 'payment-transactions', 'label' => 'Payment Transactions', 'url' => 'payments.php',         'implemented' => true],
             ['id' => 'payment-proofs',       'label' => 'Payment Proofs',       'url' => 'payment-proofs.php',   'implemented' => true],
             ['id' => 'pending-payments',     'label' => 'Pending Payments',     'url' => 'pending-payments.php', 'implemented' => true],
+            ['id' => 'corporate-billing', 'label' => 'Corporate Billing', 'url' => 'corporate-billing.php', 'implemented' => true],
+            ['id' => 'corporate-statements', 'label' => 'Corporate Statements & Outstanding', 'url' => 'corporate-statements.php', 'implemented' => true],
             ['id' => 'invoices',             'label' => 'Invoices',             'url' => 'invoices.php',         'implemented' => true],
             ['id' => 'refunds',              'label' => 'Refunds',              'url' => 'refunds.php',          'implemented' => true],
+        ],
+    ],
+    [
+        'id' => 'vendors',
+        'label' => 'Vendors & Attached Vehicles',
+        'icon' => 'building',
+        'group' => 'finance',
+        'items' => [
+            ['id' => 'vendor-trips', 'label' => 'Vendor Trips & Payables', 'url' => 'vendor-trips.php', 'implemented' => true],
+            ['id' => 'vendor-settlements', 'label' => 'Vendor Settlements', 'url' => 'vendor-settlements.php', 'implemented' => true],
+            ['id' => 'vendor-master', 'label' => 'Vendor Master', 'url' => 'vendors.php', 'implemented' => true],
         ],
     ],
     [

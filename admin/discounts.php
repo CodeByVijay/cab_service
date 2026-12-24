@@ -1,4 +1,4 @@
 <?php
 
 $pricingKey = 'discounts';
-require __DIR__ . '/includes/b3/page.php';
+require __DIR__ . '/includes/pricing/page.php';

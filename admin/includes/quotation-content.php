@@ -13,6 +13,9 @@ $quantity=(int)($special['vehicle_count'] ?? 1)*count($special['dates'] ?? [''])
 <p><?php echo e(ucfirst($row['status']==='issued' && $row['valid_until']<=gmdate('Y-m-d H:i:s') ? 'expired' : $row['status']).' · Valid until '.crm_local($row['valid_until'])); ?></p>
 <table cellpadding="5">
   <tr><td width="44%">Customer</td><td width="56%"><?php echo e($contact['name']); ?></td></tr>
+  <?php if (!empty($details['corporate_billing'])): $billing=$details['corporate_billing']; ?>
+  <?php foreach (['company_legal_name'=>'Company legal name','gstin'=>'GSTIN','pan'=>'PAN','billing_address'=>'Billing address','accounts_email'=>'Accounts email','corporate_code'=>'Corporate code'] as $key=>$label): if (!empty($billing[$key])): ?><tr><td><?php echo e($label); ?></td><td><?php echo nl2br(e($billing[$key])); ?></td></tr><?php endif; endforeach; ?>
+  <?php endif; ?>
   <tr><td>Service and vehicle</td><td><?php echo e($route['service'].' · '.$route['vehicle']); ?></td></tr>
   <tr><td>Pickup</td><td><?php echo e(str_replace('T',' ',$details['quote']['pickup_at']).' · '.$route['pickup']); ?></td></tr>
   <?php if (!empty($route['drop'])): ?><tr><td>Drop-off</td><td><?php echo e($route['drop']); ?></td></tr><?php endif; ?>

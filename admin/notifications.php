@@ -2,13 +2,16 @@
 require_once __DIR__ . '/includes/admin-config.php';
 require_once __DIR__ . '/../app/auth.php';
 require_once __DIR__ . '/../app/data/notifications.php';
+require_once __DIR__ . '/includes/billing-fields.php';
 
 $active_menu    = 'notifications';
 $active_submenu = 'notification-overview';
 $page_heading   = 'Notification Overview';
 $breadcrumbs    = ['Notifications', 'Notification Overview'];
-cab_require_admin('notifications.notification-overview.view');
-$db = cab_pdo();
+$staff          = cab_require_admin('notifications.notification-overview.view');
+$actor          = (int) $staff['id'];
+$db             = cab_pdo();
+$canRetry       = cab_admin_can($db, $actor, 'notifications.notification-overview.retry');
 
 $extra_css = ['assets/css/modules.css'];
 $extra_js  = ['assets/js/modules.js'];
@@ -18,7 +21,28 @@ $channels   = notif_channels();
 $recipients = notif_recipients();
 $statuses   = notif_statuses();
 $events     = notif_events_list($db);
-$tones      = ['pending' => 'warning', 'sent' => 'success', 'failed' => 'danger', 'skipped' => 'neutral', 'cancelled' => 'neutral'];
+$tones      = ['pending' => 'warning', 'processing' => 'info', 'accepted' => 'success', 'sent' => 'success', 'failed' => 'danger', 'skipped' => 'neutral', 'cancelled' => 'neutral'];
+$notice     = $_SESSION['notif_overview_notice'] ?? '';
+$error      = $_SESSION['notif_overview_error'] ?? '';
+unset($_SESSION['notif_overview_notice'], $_SESSION['notif_overview_error']);
+
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    if (!$canRetry || !cab_csrf_valid($_POST['csrf'] ?? null)) {
+        http_response_code(403);
+        exit('Access denied or expired form.');
+    }
+    $retryId = filter_var($_POST['retry_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if ($retryId) {
+        try {
+            notif_queue_retry_row($db, (int) $retryId, $actor);
+            $_SESSION['notif_overview_notice'] = 'Notification #' . (int) $retryId . ' queued for retry.';
+        } catch (DomainException $e) {
+            $_SESSION['notif_overview_error'] = $e->getMessage();
+        }
+        header('Location: ' . $pageUrl . '?id=' . (int) $retryId, true, 303);
+        exit;
+    }
+}
 
 $detailId = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
 $detail   = ($detailId !== false && $detailId !== null) ? notif_queue_find($db, (int) $detailId) : null;
@@ -45,7 +69,7 @@ require __DIR__ . '/includes/app-header.php';
   <div class="mod-head">
     <div>
       <h1 class="mod-head__title"><?php echo $detail ? 'Notification #' . (int) $detail['id'] : 'Notification Overview'; ?></h1>
-      <p class="mod-head__sub">Database-connected notification queue and delivery history. Automated dispatch adapters are pending E4 backend integration.</p>
+      <p class="mod-head__sub">Live notification queue and delivery history. "Accepted by Provider" means the SMTP server or API accepted the request, not confirmed recipient delivery.</p>
     </div>
     <?php if ($detail): ?>
       <a href="<?php echo e($pageUrl); ?>" class="adm-btn adm-btn--ghost adm-btn--sm">&larr; Back to Overview</a>
@@ -54,13 +78,24 @@ require __DIR__ . '/includes/app-header.php';
     <?php endif; ?>
   </div>
 
+  <?php if ($notice): ?><div class="adm-alert adm-alert--success" role="status"><?php echo e($notice); ?></div><?php endif; ?>
+  <?php if ($error): ?><div class="adm-alert adm-alert--warning" role="alert"><?php echo e($error); ?></div><?php endif; ?>
   <?php if (!empty($list['migration_missing'])): ?>
     <div class="adm-alert adm-alert--warning" role="alert">Notification tables are not installed yet. Apply <code>database/notification_management.sql</code> to enable live records.</div>
   <?php endif; ?>
 
   <?php if ($detail): ?>
     <section class="adm-card"><div class="adm-card__body mod-stack">
-      <div><span class="adm-badge adm-badge--<?php echo e($tones[$detail['status']] ?? 'neutral'); ?>"><?php echo e($statuses[$detail['status']] ?? ucfirst($detail['status'])); ?></span></div>
+      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.5rem;">
+        <span class="adm-badge adm-badge--<?php echo e($tones[$detail['status']] ?? 'neutral'); ?>"><?php echo e($statuses[$detail['status']] ?? ucfirst($detail['status'])); ?></span>
+        <?php if ($canRetry && $detail['status'] === 'failed' && in_array($detail['channel'], ['email', 'whatsapp'], true)): ?>
+          <form method="post" style="margin:0;">
+            <?php billing_hidden(); ?>
+            <input type="hidden" name="retry_id" value="<?php echo (int) $detail['id']; ?>">
+            <button type="submit" class="adm-btn adm-btn--primary adm-btn--sm">Retry Notification</button>
+          </form>
+        <?php endif; ?>
+      </div>
       <dl class="mod-form-grid mod-form-grid--3">
         <div><dt class="adm-label">Event</dt><dd><?php echo e($detail['event_key']); ?></dd></div>
         <div><dt class="adm-label">Channel</dt><dd><?php echo e($channels[$detail['channel']] ?? $detail['channel']); ?></dd></div>
@@ -107,7 +142,7 @@ require __DIR__ . '/includes/app-header.php';
     <div class="mod-form-grid mod-form-grid--3">
       <div class="adm-card"><div class="adm-card__body"><span class="adm-label">Total Queued</span><div style="font-size:1.5rem;font-weight:800;"><?php echo (int) $summary['total']; ?></div></div></div>
       <div class="adm-card"><div class="adm-card__body"><span class="adm-label">Pending</span><div style="font-size:1.5rem;font-weight:800;"><?php echo (int) $summary['pending']; ?></div></div></div>
-      <div class="adm-card"><div class="adm-card__body"><span class="adm-label">Sent / Failed</span><div style="font-size:1.5rem;font-weight:800;"><?php echo (int) $summary['sent']; ?> / <?php echo (int) $summary['failed']; ?></div></div></div>
+      <div class="adm-card"><div class="adm-card__body"><span class="adm-label">Accepted / Sent / Failed</span><div style="font-size:1.5rem;font-weight:800;"><?php echo (int) ($summary['accepted'] + $summary['sent']); ?> / <?php echo (int) $summary['failed']; ?></div></div></div>
     </div>
 
     <form class="adm-card" method="get"><div class="adm-card__body mod-form-grid mod-form-grid--3">
@@ -159,7 +194,7 @@ require __DIR__ . '/includes/app-header.php';
     </div></form>
 
     <?php if (!$list['rows']): ?>
-      <div class="adm-card mod-empty"><strong>No notifications found.</strong><p style="font-size:0.84375rem;color:var(--adm-muted);margin-top:0.25rem;">External dispatch is disabled until delivery adapters are implemented in E4.</p></div>
+      <div class="adm-card mod-empty"><strong>No notifications found.</strong><p style="font-size:0.84375rem;color:var(--adm-muted);margin-top:0.25rem;">Notifications appear here automatically as bookings, payments, invoices, and refunds are processed.</p></div>
     <?php else: ?>
       <div class="adm-card adm-table-wrap mod-desktop-view">
         <table class="adm-table">

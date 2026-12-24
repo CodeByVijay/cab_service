@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/public-request.php';
-require_once __DIR__ . '/data/b2-masters.php';
+require_once __DIR__ . '/data/masters.php';
+require_once __DIR__ . '/data/system-settings.php';
 require_once __DIR__ . '/bookings.php';
 
 function booking_location_label(array $location): string
@@ -20,7 +21,7 @@ function booking_public_location(array $masters, string $selection): ?int
     return count($matches)===1 ? $matches[0] : null;
 }
 
-function booking_public_search(array $params,array $masters,array $enabled): array
+function booking_public_search(array $params,array $masters,array $enabled,?array $bookingSettings=null): array
 {
     $modes=['one_way'=>'one-way','round_trip'=>'round-trip','local_cab'=>'in-city','hourly_rental'=>'hourly','airport'=>'airport'];
     $key=pricing_text($params['service'] ?? null);
@@ -29,8 +30,13 @@ function booking_public_search(array $params,array $masters,array $enabled): arr
     $date=pricing_text($params['pickup_date'] ?? null);
     $time=pricing_text($params['pickup_time'] ?? null);
     $input=['service'=>$service,'pickup_at'=>$date.'T'.$time,'coupon'=>pricing_text($params['coupon'] ?? null)];
-    $start=cab_business_datetime($input['pickup_at'],cab_business_timezone());
-    if ($start->getTimestamp()<=time()) {throw new DomainException('Choose a future pickup time.');}
+    $zone=cab_business_timezone();
+    $start=cab_business_datetime($input['pickup_at'],$zone);
+    if ($bookingSettings !== null) {
+        settings_validate_booking_time($start,$bookingSettings,$zone);
+    } elseif ($start->getTimestamp()<=time()) {
+        throw new DomainException('Choose a future pickup time.');
+    }
     if ($service==='one-way' || $service==='round-trip') {
         $fromId = pricing_text($params['from_id'] ?? null);
         $toId = pricing_text($params['to_id'] ?? null);
@@ -74,19 +80,48 @@ function booking_public_hint(array $params,string $service): array
     return [];
 }
 
-function booking_guest_grant(int $id): void
+function booking_guest_grant(int $id, string $mode = 'full', ?string $directTokenHashHex = null): void
 {
+    $mode = $mode === 'basic' ? 'basic' : 'full';
     $grants = $_SESSION['booking_access'] ?? [];
-    unset($grants[$id]);
+    $modes = $_SESSION['booking_access_mode'] ?? [];
+    $hashes = $_SESSION['booking_direct_hash'] ?? [];
+    unset($grants[$id], $modes[$id], $hashes[$id]);
     $grants[$id] = time()+1800;
+    $modes[$id] = $mode;
+    if ($directTokenHashHex !== null && $directTokenHashHex !== '') {
+        $hashes[$id] = $directTokenHashHex;
+    }
     $_SESSION['booking_access'] = array_slice($grants,-120,null,true);
+    $_SESSION['booking_access_mode'] = array_slice($modes,-120,null,true);
+    $_SESSION['booking_direct_hash'] = array_slice($hashes,-120,null,true);
     $_SESSION['booking_active'] = $id;
 }
 
-function booking_guest_current(PDO $db,?int $id=null): ?array
+function booking_guest_access_mode(?int $id = null): ?string
 {
     $id = $id ?? ($_SESSION['booking_active'] ?? 0);
-    if (($id && ($_SESSION['booking_access'][$id] ?? 0)>time())) {
+    if ($id && ($_SESSION['booking_access'][$id] ?? 0) > time()) {
+        return $_SESSION['booking_access_mode'][$id] ?? 'full';
+    }
+    return null;
+}
+
+function booking_guest_current(PDO $db, ?int $id = null, bool $requireFull = false): ?array
+{
+    $id = $id ?? ($_SESSION['booking_active'] ?? 0);
+    if ($id && ($_SESSION['booking_access'][$id] ?? 0) > time()) {
+        if ($requireFull && ($_SESSION['booking_access_mode'][$id] ?? 'full') !== 'full') {
+            return null;
+        }
+        // Respect revocation & expiry for sessions granted via a direct tracking link.
+        $sessionHashHex = $_SESSION['booking_direct_hash'][$id] ?? null;
+        if (is_string($sessionHashHex) && $sessionHashHex !== '') {
+            if (!booking_direct_link_active_hash($db, (int)$id, $sessionHashHex)) {
+                unset($_SESSION['booking_access'][$id], $_SESSION['booking_access_mode'][$id], $_SESSION['booking_direct_hash'][$id]);
+                return null;
+            }
+        }
         return booking_detail($db,$id);
     }
     return null;

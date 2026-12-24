@@ -1,7 +1,7 @@
 /**
- * VeloCab Admin Shared Module Interactions (UI Preview Only)
+ * VeloCab Admin Shared Module Interactions
  * Search, status filtering, sorting, conditional forms, local image previews,
- * illustrative fare calculator, unsaved-changes guard & confirmation dialogs.
+ * fare calculator, unsaved-changes guard & confirmation dialogs.
  */
 (function ($) {
   'use strict';
@@ -364,7 +364,7 @@
       }
 
       formDirty = false;
-      toast('UI Preview: Form validated (no database save in this phase).');
+      toast('Form validated.');
     });
 
     window.addEventListener('beforeunload', function (e) {
@@ -375,17 +375,17 @@
     });
   }
 
-  /* ---- Demo Action Confirmation Triggers ---- */
+  /* ---- Action Confirmation Triggers ---- */
   function initConfirmActions() {
     $(document).on('click', '[data-demo-action]', function () {
       var label = $(this).attr('data-demo-action') || 'Action';
-      var detail = $(this).attr('data-demo-detail') || 'This is a UI demonstration only. No record was permanently changed.';
+      var detail = $(this).attr('data-demo-detail') || 'No record was changed.';
       if (window.VeloCabAdmin && typeof window.VeloCabAdmin.preview === 'function') {
-        $('#adm-preview-modal-title').text(label + ' (Demo Preview)');
+        $('#adm-preview-modal-title').text(label);
         $('#adm-preview-modal-text').text(detail);
         $('#adm-preview-modal').addClass('is-open').attr('aria-hidden', 'false');
       } else {
-        toast(label + ' — UI preview only.');
+        toast(label);
       }
     });
   }

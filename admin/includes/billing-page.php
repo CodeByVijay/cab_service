@@ -5,6 +5,7 @@ require_once __DIR__.'/../../app/auth.php';
 require_once __DIR__.'/../../app/data/billing-lists.php';
 require_once __DIR__.'/../../app/data/invoices.php';
 require_once __DIR__.'/../../app/data/payment-proofs.php';
+require_once __DIR__.'/../../app/data/cash-collections.php';
 
 $modules = [
     'payment'=>['payment-transactions','Payment Transactions','payments.php','record','Record Payment'],
@@ -26,9 +27,9 @@ $extra_css = ['assets/css/modules.css','assets/css/billing.css'];
 $extra_js = ['assets/js/modules.js','assets/js/billing.js'];
 $breadcrumbs = ['Payments & Billing',$page_heading];
 $actions = [
-    'payment'=>['record'=>'record','successful'=>'verify','failed'=>'verify','cancelled'=>'verify','reverse'=>'reverse'],
-    'refund'=>['request'=>'request','approved'=>'approve','rejected'=>'approve','processed'=>'process','failed'=>'process','cancelled'=>'approve'],
-    'invoice'=>['issue'=>'issue','cancel'=>'cancel'],
+    'payment'=>['record'=>'record','successful'=>'verify','failed'=>'verify','cancelled'=>'verify','reverse'=>'reverse','send-document'=>'receipt'],
+    'refund'=>['request'=>'request','approved'=>'approve','rejected'=>'approve','processed'=>'process','failed'=>'process','cancelled'=>'approve','send-document'=>'download'],
+    'invoice'=>['issue'=>'issue','cancel'=>'cancel','send-document'=>'download'],
     'pending'=>[],
 ][$billingKind];
 
@@ -86,6 +87,8 @@ if ($mode==='add' && isset($_GET['balance'])) {
             $summary = billing_summary($db,$booking);
             $balance = ['label'=>$summary['final']===null ? 'Estimated outstanding' : 'Final outstanding',
                 'amount'=>pricing_money($summary['outstanding']),'currency'=>$summary['currency'],'status'=>$booking['status']];
+            $balance['corporate_identity']=corporate_booking_profile($db,$booking,false);
+            $balance['corporate_details']=json_decode($booking['corporate_details'] ?? 'null',true);
         }
     }
     header('Content-Type: application/json; charset=UTF-8');
@@ -114,6 +117,42 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
         }
     }
     try {
+        if ($action === 'send-document' && $row) {
+            require_once __DIR__ . '/../../app/notification-delivery.php';
+            $docChannel = $input['doc_channel'] ?? 'email';
+            $recipientType = $input['doc_recipient_type'] ?? 'registered';
+            $docBooking = booking_detail($db, (int) $row['booking_id']);
+            if ($docChannel === 'whatsapp') {
+                $targetContact = trim((string) ($input['doc_whatsapp'] ?? ($docBooking['customer_mobile'] ?? '')));
+            } elseif ($recipientType === 'alternate') {
+                $targetContact = trim((string) ($input['doc_alternate_email'] ?? ''));
+            } elseif ($recipientType === 'corporate') {
+                $targetContact = trim((string) ($input['doc_corporate_email'] ?? ''));
+            } else {
+                $targetContact = trim((string) ($docBooking['customer_email'] ?? ''));
+            }
+            // Enforce document eligibility before queueing manual Send/Resend
+            if ($billingKind === 'payment' && (($row['status'] ?? '') !== 'successful' || !empty($row['reversed_at']))) {
+                throw new DomainException('Receipts can only be sent for verified, non-reversed payments.');
+            }
+            if ($billingKind === 'refund' && ($row['status'] ?? '') !== 'processed') {
+                throw new DomainException('Refund acknowledgements can only be sent for processed refunds.');
+            }
+            if ($billingKind === 'invoice' && empty($row['active_slot'])) {
+                throw new DomainException('Cancelled invoices cannot be sent.');
+            }
+            $recipientName = (string) ($row['customer_name'] ?? ($docBooking['customer_name'] ?? 'Customer'));
+            $docOpts = ['variables' => [
+                'booking_number' => (string) ($row['booking_reference'] ?? ($docBooking['reference'] ?? '')),
+                'invoice_number' => (string) ($row['number'] ?? ''),
+            ]];
+            $queuedId = notif_queue_document($db, $billingKind, (int) $row['id'], (int) $row['booking_id'], $docChannel, $targetContact, $recipientName, $actor, $docOpts);
+            $_SESSION['billing_notice'] = notif_demo_blocked()
+                ? 'Notification #' . $queuedId . ' recorded as skipped (blocked on dedicated demo installation).'
+                : 'Document queued for ' . strtoupper($docChannel) . ' delivery (Notification #' . $queuedId . ').';
+            header('Location: ' . admin_page_url($viewPage . '?id=' . (int) $row['id']), true, 303);
+            exit;
+        }
         if ($billingKind === 'payment') {
             $bookingId = $row ? (int)$row['booking_id'] : pricing_id($input['booking_id'] ?? null);
             if (!$bookingId) {

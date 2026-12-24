@@ -9,4 +9,4 @@ if (!is_string($type) || !isset(pricing_modes()[$type])) {
 }
 
 $pricingKey = $type;
-require __DIR__ . '/includes/b3/page.php';
+require __DIR__ . '/includes/pricing/page.php';

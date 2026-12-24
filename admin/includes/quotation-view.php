@@ -182,6 +182,9 @@
             <?php endforeach; ?>
           </div></details>
         <?php endif; ?>
+        <details><summary class="adm-btn adm-btn--ghost">Passenger contact (separate from billing customer)</summary><div class="mod-form-grid mod-form-grid--3">
+        <?php billing_field('passenger_name','Passenger name (optional override)',$input);billing_field('passenger_mobile','Passenger mobile (optional override)',$input);billing_field('passenger_email','Passenger email (optional override)',$input,'email'); ?>
+        </div></details>
         <h2 class="adm-card__title">Fare and Terms</h2>
         <div class="mod-form-grid mod-form-grid--3">
           <?php billing_field('valid_until','Valid until (company time)',$input,'datetime-local',true);

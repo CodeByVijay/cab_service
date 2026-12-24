@@ -47,17 +47,22 @@ function billing_summary(PDO $db, array $booking, ?array $snapshot = null, ?arra
     $payable = $booking['status'] === 'cancelled' ? (int)($cancellation['fee'] ?? 0) : ($final ?? $estimated);
     $query = $db->prepare("SELECT COALESCE(SUM(amount*100),0) received,
         COALESCE(SUM(CASE WHEN purpose='advance' THEN amount*100 ELSE 0 END),0) advance
-        FROM payments WHERE booking_id=? AND status='successful' AND reversed_at IS NULL");
+        FROM payments WHERE booking_id=? AND corporate_customer_id IS NULL AND status='successful' AND reversed_at IS NULL");
     $query->execute([$id]);
     $totals = $query->fetch();
     $query = $db->prepare("SELECT COALESCE(SUM(r.amount*100),0) FROM refunds r JOIN payments p ON p.id=r.payment_id
-        WHERE p.booking_id=? AND r.status='processed'");
+        WHERE p.booking_id=? AND p.corporate_customer_id IS NULL AND r.status='processed'");
     $query->execute([$id]);
     $refunded = (int) $query->fetchColumn();
     $received = (int) $totals['received'];
+    $q=$db->prepare("SELECT COALESCE(SUM(a.amount*100),0) FROM corporate_payment_allocations a JOIN payments p ON p.id=a.payment_id
+        WHERE a.booking_id=? AND a.reversed_at IS NULL AND p.status='successful' AND p.reversed_at IS NULL");
+    $q->execute([$id]);
+    $allocated=(int)$q->fetchColumn();
+    $received+=$allocated;
     $net = $received - $refunded;
-    $query = $db->prepare('SELECT id FROM invoices WHERE booking_id=? AND active_slot=1');
-    $query->execute([$id]);
+    $query = $db->prepare('SELECT i.id FROM invoices i LEFT JOIN corporate_invoice_trips t ON t.invoice_id=i.id AND t.active_slot=1 WHERE (i.booking_id=? OR t.booking_id=?) AND i.active_slot=1 LIMIT 1');
+    $query->execute([$id,$id]);
     return [
         'currency'=>$snapshot['currency'],'estimated'=>$estimated,'final'=>$final,'payable'=>$payable,
         'received'=>$received,'advance'=>(int)$totals['advance'],'refunded'=>$refunded,'net'=>$net,
@@ -71,10 +76,10 @@ function billing_row(PDO $db, string $type, int $id): ?array
 {
     $sources = [
         'payment'=>"SELECT p.*,b.reference booking_reference,b.customer_name,b.customer_id,
-            a.display_name recorder,v.display_name verifier,x.display_name reverser,c.display_name collector
+            a.display_name recorder,v.display_name verifier,x.display_name reverser,c.display_name collector,dr.name driver_collector
             FROM payments p JOIN bookings b ON b.id=p.booking_id JOIN admin_users a ON a.id=p.recorded_by
             LEFT JOIN admin_users v ON v.id=p.verified_by LEFT JOIN admin_users x ON x.id=p.reversed_by
-            LEFT JOIN admin_users c ON c.id=p.collected_by WHERE p.id=?",
+            LEFT JOIN admin_users c ON c.id=p.collected_by LEFT JOIN drivers dr ON dr.id=p.collector_driver_id WHERE p.id=?",
         'refund'=>"SELECT r.id,r.payment_id,r.request_key,r.amount,r.reason,r.kind,r.status,r.method,r.reference,r.requested_at,
             r.approved_at,r.processed_at,r.history,r.proof_mime,p.booking_id,p.reference payment_reference,p.currency,b.reference booking_reference,b.customer_name,b.cancellation_finance,
             a.display_name requester,v.display_name approver,x.display_name processor
@@ -91,8 +96,11 @@ function billing_row(PDO $db, string $type, int $id): ?array
 
 function billing_transaction(PDO $db, int $bookingId, callable $operation, ?callable $afterRollback=null): int
 {
+    $db->exec('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
     $db->beginTransaction();
     try {
+        require_once __DIR__.'/corporate.php';
+        corporate_lock_booking($db,$bookingId);
         $booking = booking_detail($db, $bookingId, true);
         if (!$booking) {
             throw new DomainException('Select an existing booking.');
@@ -137,12 +145,16 @@ function billing_enabled_methods(array $settings): array
 }
 
 function billing_check_posting(PDO $db,array $booking,array $summary,int $amount,string $currency,string $method,
-    string $reference,int $actor,array $input,?int $id=null): void
+    string $reference,int $actor,array $input,?int $id=null,bool $accountPayment=false): void
 {
     if ($amount<=0 || $currency!==$summary['currency']) {
         throw new DomainException('Enter a verified amount in the booking currency.');
     }
-    if ($amount>$summary['outstanding'] || $booking['status']==='cancelled') {
+    // New account payments pass an already authorized flag; proof POST data cannot set it.
+    if ($id) {
+        $q=$db->prepare('SELECT corporate_customer_id FROM payments WHERE id=?');$q->execute([$id]);$accountPayment=(bool)$q->fetchColumn();
+    }
+    if (!$accountPayment && ($amount>$summary['outstanding'] || $booking['status']==='cancelled')) {
         if (($input['excess'] ?? '')!=='1' || !cab_admin_can($db,$actor,'payments.payment-transactions.excess')) {
             throw new DomainException('This payment exceeds the current booking balance. Use authorized excess payment recording.');
         }
@@ -155,7 +167,9 @@ function billing_check_posting(PDO $db,array $booking,array $summary,int $amount
 
 function billing_payment(PDO $db, int $bookingId, ?int $id, string $action, array $input, int $actor): int
 {
-    return billing_transaction($db, $bookingId, function (array $booking) use ($db,$bookingId,$id,$action,$input,$actor) {
+    $db->exec('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
+    $becameVerified = false;
+    $paymentId = billing_transaction($db, $bookingId, function (array $booking) use ($db,$bookingId,$id,$action,$input,$actor,&$becameVerified) {
         if ($action === 'record') {
             $key = billing_request_key($input['request_key'] ?? null);
             $query = $db->prepare('SELECT id,booking_id,recorded_by FROM payments WHERE request_key=?');
@@ -165,6 +179,10 @@ function billing_payment(PDO $db, int $bookingId, ?int $id, string $action, arra
                     throw new DomainException('Reload the form and try again.');
                 }
                 return (int) $existing['id'];
+            }
+            $accountPayment=($input['corporate_payment'] ?? '')==='1';
+            if ($accountPayment) {
+                corporate_account($db,(int)$booking['customer_id']);corporate_require($db,$actor,'payments.corporate-billing.allocate');
             }
             $summary = billing_summary($db, $booking);
             $purpose = billing_text($input['purpose'] ?? null, 12, true);
@@ -184,11 +202,12 @@ function billing_payment(PDO $db, int $bookingId, ?int $id, string $action, arra
                 throw new DomainException('The payment date cannot be in the future.');
             }
             if ($amount<=0) {throw new DomainException('Enter a positive payment amount.');}
-            if ($amount>$summary['outstanding'] || $booking['status']==='cancelled') {
-                billing_check_posting($db,$booking,$summary,$amount,$summary['currency'],$method,$reference,$actor,$input);
+            if ($accountPayment || $amount>$summary['outstanding'] || $booking['status']==='cancelled') {
+                billing_check_posting($db,$booking,$summary,$amount,$summary['currency'],$method,$reference,$actor,$input,null,$accountPayment);
             }
             $remarks = billing_text($input['remarks'] ?? null, 400);
             $collector = null;
+            $driver = null;
             $stage = null;
             $independent = false;
             $direct = false;
@@ -200,10 +219,18 @@ function billing_payment(PDO $db, int $bookingId, ?int $id, string $action, arra
                 if (!in_array($stage,['office','booking','before-trip','during-trip','after-trip'],true)) {
                     throw new DomainException('Select a valid cash collection stage.');
                 }
-                $collector = pricing_id($input['collected_by'] ?? null) ?? $actor;
-                $query = $db->prepare("SELECT id FROM admin_users WHERE id=? AND status='active'");
-                $query->execute([$collector]);
-                if (!$query->fetchColumn()) {throw new DomainException('Select an active collector.');}
+                $collectorType=billing_text($input['collector_type'] ?? 'staff',10,true);
+                if (!in_array($collectorType,['staff','driver'],true)) {throw new DomainException('Select a valid collector type.');}
+                $driver=$collectorType==='driver' ? pricing_id($input['collector_driver_id'] ?? null) : null;
+                $collector=$collectorType==='staff' ? (pricing_id($input['collected_by'] ?? null) ?? $actor) : null;
+                require_once __DIR__.'/cash-collections.php';
+                cash_collector_lock($db,$collector,$driver,true);
+                if ($driver!==null) {
+                    $query=$db->prepare('SELECT id FROM trip_assignments WHERE booking_id=? AND driver_id=? LIMIT 1');
+                    $query->execute([$bookingId,$driver]);
+                    if (!$query->fetchColumn()) {throw new DomainException('Select a driver assigned to this booking.');}
+                }
+                if ($collectorType==='driver' && !$driver) {throw new DomainException('Select an assigned driver.');}
                 $independent = ($settings['cash_policy'] ?? 'independent')==='independent'
                     || !cab_admin_can($db,$actor,'payments.payment-transactions.cash-direct');
                 $direct = ($input['cash_direct'] ?? '')==='1';
@@ -211,16 +238,24 @@ function billing_payment(PDO $db, int $bookingId, ?int $id, string $action, arra
                     throw new DomainException('This collection requires a separate cash approval.');
                 }
             }
-            if ($direct) {billing_check_posting($db,$booking,$summary,$amount,$summary['currency'],$method,$reference,$actor,$input);}
+            if ($direct) {billing_check_posting($db,$booking,$summary,$amount,$summary['currency'],$method,$reference,$actor,$input,null,$accountPayment);}
             $db->prepare("INSERT INTO payments(booking_id,request_key,amount,currency,method,reference,status,purpose,paid_at,remarks,decision_reason,
-                recorded_by,collected_by,cash_independent,verified_by,verified_at,reference_checked,collection_stage,credited_at)
-                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")->execute([
+                recorded_by,collected_by,collector_driver_id,cash_independent,verified_by,verified_at,reference_checked,collection_stage,credited_at)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")->execute([
                 $bookingId,$key,pricing_money($amount),$summary['currency'],$method,$reference ?: null,$direct?'successful':'pending',
                 $purpose,$paidAt,$remarks ?: null,
-                billing_text($input['reason'] ?? null,400) ?: null,$actor,$collector,(int)$independent,$direct?$actor:null,
+                billing_text($input['reason'] ?? null,400) ?: null,$actor,$collector,$driver,(int)$independent,$direct?$actor:null,
                 $direct?gmdate('Y-m-d H:i:s'):null,(int)$direct,$stage,$direct?$paidAt:null
             ]);
             $id = (int) $db->lastInsertId();
+            if ($accountPayment) {$db->prepare('UPDATE payments SET corporate_customer_id=? WHERE id=?')->execute([$booking['customer_id'],$id]);}
+            if ($direct && $driver!==null) {
+                require_once __DIR__.'/driver-finance.php';
+                driver_finance_check_reservations(driver_finance_balance($db,$driver,$summary['currency']));
+            }
+            if ($direct) {
+                $becameVerified = true;
+            }
         } else {
             $row = $id ? billing_row($db, 'payment', $id) : null;
             if (!$row || (int)$row['booking_id'] !== $bookingId) {
@@ -233,10 +268,29 @@ function billing_payment(PDO $db, int $bookingId, ?int $id, string $action, arra
                 if ($query->fetchColumn()) {
                     throw new DomainException('Resolve the linked refund history before reversing this payment.');
                 }
+                if ($row['method']==='cash' && ($row['collected_by'] || $row['collector_driver_id'])) {
+                    require_once __DIR__.'/cash-collections.php';
+                    $staff=$row['collected_by'] ? (int)$row['collected_by'] : null;
+                    $driver=$row['collector_driver_id'] ? (int)$row['collector_driver_id'] : null;
+                    cash_collector_lock($db,$staff,$driver);
+                    if ($driver===null && cash_balance($db,$staff,$driver,$row['currency'])['available']<billing_minor($row['amount'])) {
+                        throw new DomainException('Resolve deposits reserved against this collector balance before reversing the payment.');
+                    }
+                }
                 $db->prepare('UPDATE payments SET reversed_at=UTC_TIMESTAMP(),reversed_by=?,reversal_reason=? WHERE id=?')
                     ->execute([$actor,$reason,$id]);
+                if ($row['collector_driver_id']) {
+                    require_once __DIR__.'/driver-finance.php';
+                    $finance=driver_finance_balance($db,(int)$row['collector_driver_id'],$row['currency']);
+                    driver_finance_check_reversal($finance,-1);
+                }
             } elseif ($row['status'] === 'pending' && in_array($action, ['successful','failed','cancelled'], true)) {
                 $credit=null;
+                if ($row['method']==='cash' && ($row['collected_by'] || $row['collector_driver_id'])) {
+                    require_once __DIR__.'/cash-collections.php';
+                    cash_collector_lock($db,$row['collected_by'] ? (int)$row['collected_by'] : null,
+                        $row['collector_driver_id'] ? (int)$row['collector_driver_id'] : null);
+                }
                 if ($action === 'successful') {
                     $entered=pricing_text($input['credit_at'] ?? null);
                     $credit=$entered==='' ? $row['paid_at'] : crm_utc(billing_text($entered,25,true));
@@ -252,9 +306,16 @@ function billing_payment(PDO $db, int $bookingId, ?int $id, string $action, arra
                     billing_check_posting($db,$booking,$summary,billing_minor($row['amount']),$row['currency'],
                         $row['method'],$row['reference'] ?? '',$actor,$input,$id);
                 }
-                $reason = billing_text($input['reason'] ?? null,400,$row['method']==='cheque' && $action==='failed');
+                $reason = billing_text($input['reason'] ?? null,400,in_array($row['method'],['cheque','cash'],true) && $action==='failed');
                 $db->prepare('UPDATE payments SET status=?,verified_by=?,verified_at=UTC_TIMESTAMP(),reference_checked=1,
                     decision_reason=?,credited_at=? WHERE id=?')->execute([$action,$actor,$reason ?: null,$credit,$id]);
+                if ($action==='successful' && $row['collector_driver_id']) {
+                    require_once __DIR__.'/driver-finance.php';
+                    driver_finance_check_reservations(driver_finance_balance($db,(int)$row['collector_driver_id'],$row['currency']));
+                }
+                if ($action === 'successful') {
+                    $becameVerified = true;
+                }
             } else {
                 throw new DomainException('This action is unavailable in the current payment state.');
             }
@@ -262,6 +323,24 @@ function billing_payment(PDO $db, int $bookingId, ?int $id, string $action, arra
         cab_record_activity($db, $actor, 'payments.transaction.' . $action . '.' . $id, 'success');
         return $id;
     });
+    if ($becameVerified && $paymentId > 0) {
+        require_once __DIR__ . '/../notification-delivery.php';
+        $pRow = billing_row($db, 'payment', $paymentId);
+        if ($pRow && ($pRow['status'] ?? '') === 'successful' && empty($pRow['reversed_at'])) {
+            $pCtx = notif_booking_context($db, $bookingId, [
+                'reference_type' => 'payment',
+                'reference_id' => $paymentId,
+                'dedupe_suffix' => 'payment:' . $paymentId,
+                'document' => ['type' => 'payment', 'id' => $paymentId, 'booking_id' => $bookingId],
+                'variables' => [
+                    'verified_payment_amount' => (string) ($pRow['currency'] ?? 'INR') . ' ' . number_format((float) ($pRow['amount'] ?? 0), 2),
+                ],
+            ]);
+            notif_queue_event_safe($db, 'payment.verified', $pCtx);
+            notif_queue_event_safe($db, 'payment.receipt_generated', $pCtx);
+        }
+    }
+    return $paymentId;
 }
 
 function billing_refundable(PDO $db, int $paymentId): int
@@ -284,8 +363,12 @@ function billing_refund_available(PDO $db,array $booking,int $paymentId,string $
         $query->execute([$booking['id'],$ignore ?? 0]);
         $reserved=(int)$query->fetchColumn();
         $balance=billing_summary($db,$booking);
-        $available=min($available,max(0,$balance['net']-$balance['payable']-$reserved));
+        if (empty(billing_row($db,'payment',$paymentId)['corporate_customer_id'])) {
+            $available=min($available,max(0,$balance['net']-$balance['payable']-$reserved));
+        }
     }
+    $q=$db->prepare('SELECT COALESCE(SUM(amount*100),0) FROM corporate_payment_allocations WHERE payment_id=? AND reversed_at IS NULL');$q->execute([$paymentId]);
+    $available=max(0,$available-(int)$q->fetchColumn());
     return $available;
 }
 
@@ -303,7 +386,7 @@ function billing_refund(PDO $db, int $paymentId, ?int $id, string $action, array
         throw new DomainException('Select an existing payment.');
     }
     $written=null;
-    return billing_transaction($db,(int)$payment['booking_id'],function (array $booking) use ($db,$paymentId,$id,$action,$input,$actor,&$written) {
+    $refundId = billing_transaction($db,(int)$payment['booking_id'],function (array $booking) use ($db,$paymentId,$id,$action,$input,$actor,&$written) {
         if ($action === 'request') {
             $key = billing_request_key($input['request_key'] ?? null);
             $query = $db->prepare('SELECT id,payment_id,requested_by FROM refunds WHERE request_key=?');
@@ -381,4 +464,17 @@ function billing_refund(PDO $db, int $paymentId, ?int $id, string $action, array
     },static function () use (&$written): void {
         if ($written!==null) {@unlink(cms_media_file_path($written,'payment-evidence'));}
     });
+    if ($action === 'processed' && $refundId > 0) {
+        require_once __DIR__ . '/../notification-delivery.php';
+        $refRow = billing_row($db, 'refund', $refundId);
+        $rAmt = $refRow ? ((string) ($refRow['currency'] ?? $payment['currency'] ?? 'INR') . ' ' . number_format((float) ($refRow['amount'] ?? 0), 2)) : '';
+        $rCtx = notif_booking_context($db, (int) $payment['booking_id'], [
+            'reference_type' => 'refund',
+            'reference_id'   => $refundId,
+            'document'       => ['type' => 'refund', 'id' => $refundId, 'booking_id' => (int) $payment['booking_id']],
+            'variables'      => ['refund_amount' => $rAmt],
+        ]);
+        notif_queue_event_safe($db, 'refund.processed', $rCtx);
+    }
+    return $refundId;
 }

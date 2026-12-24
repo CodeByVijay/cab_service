@@ -1,8 +1,9 @@
 <?php
 require_once __DIR__.'/includes/admin-config.php';
 require_once __DIR__.'/../app/auth.php';
-require_once __DIR__.'/../app/data/b2-masters.php';
+require_once __DIR__.'/../app/data/masters.php';
 require_once __DIR__.'/../app/bookings.php';
+require_once __DIR__.'/../app/data/corporate.php';
 require_once __DIR__.'/../app/data/trips.php';
 require_once __DIR__.'/../app/data/billing-lists.php';
 require_once __DIR__.'/includes/billing-fields.php';
@@ -35,8 +36,9 @@ $permissions=[
     'replace'=>'bookings.ongoing-trips.replace','extend'=>'bookings.ongoing-trips.extend','delay'=>'bookings.upcoming-trips.delay',
     'customer-cancel'=>'bookings.all-bookings.cancel','no-show'=>'bookings.all-bookings.cancel',
     'decline-cancellation'=>'bookings.all-bookings.cancel','waive-advance'=>'bookings.all-bookings.waive-advance',
-    'review-late'=>'bookings.all-bookings.waive-advance',
-    'start'=>'bookings.upcoming-trips.start','complete'=>'bookings.ongoing-trips.complete','actuals'=>'bookings.ongoing-trips.adjust-actuals'
+    'review-late'=>'bookings.all-bookings.waive-advance','corporate-details'=>'bookings.all-bookings.edit',
+    'start'=>'bookings.upcoming-trips.start','complete'=>'bookings.ongoing-trips.complete','actuals'=>'bookings.ongoing-trips.adjust-actuals',
+    'regenerate-link'=>'bookings.all-bookings.edit','revoke-link'=>'bookings.all-bookings.edit','retry-auto-invoice'=>'payments.invoices.issue'
 ];
 $can=[];
 foreach ($permissions as $key=>$permission) {$can[$key]=cab_admin_can($db,$actor,$permission);}
@@ -50,7 +52,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '')==='POST') {
     try {
         foreach (['operation','reason','internal_remarks','pickup_address','drop_address','starts_at','ends_at','started_at','ended_at',
             'replacement_km','replacement_odometer','free_upgrade','odometer_start','odometer_end','actual_km','waiting_minutes','toll','parking','manual_charge','manual_reason','remarks','vehicle_id',
-            'driver_id','waive_cancellation','revision_fingerprint','reschedule_at','reschedule_return'] as $field) {
+            'credit_exception_reason','driver_id','vendor_amount','waive_cancellation','revision_fingerprint','reschedule_at','reschedule_return'] as $field) {
             $submitted[$field]=pricing_text($_POST[$field] ?? null);
         }
         $operation=$submitted['operation'];
@@ -63,8 +65,31 @@ if (($_SERVER['REQUEST_METHOD'] ?? '')==='POST') {
         if (in_array($operation,['reprice','reschedule'],true)) {
             throw new DomainException('Create a revised quotation and obtain customer acceptance for changes to price or schedule.');
         }
-        if ($operation==='confirm-group') {
-            trip_group_confirm($db,(string)($record['group_code'] ?? ''),$actor);
+        if ($operation==='corporate-details') {
+            corporate_booking_save($db,$id,$_POST,$actor);
+        } elseif ($operation==='regenerate-link') {
+            $newToken = booking_direct_link_regenerate($db,$id,$actor);
+            $_SESSION['tracking_link_once'][$id] = $newToken;
+            $_SESSION['booking_notice']='A new secure direct tracking link was generated. Copy it now; it will not be shown again.';
+            header('Location: '.admin_page_url('booking-view.php?id='.$id),true,303);exit;
+        } elseif ($operation==='revoke-link') {
+            booking_direct_link_revoke($db,$id,$actor);
+            unset($_SESSION['tracking_link_once'][$id]);
+            $_SESSION['booking_notice']='The direct tracking link has been revoked.';
+            header('Location: '.admin_page_url('booking-view.php?id='.$id),true,303);exit;
+        } elseif ($operation==='retry-auto-invoice') {
+            require_once __DIR__.'/../app/data/invoices.php';
+            $autoResult = invoice_auto_issue($db,$id,$actor);
+            if ($autoResult['status']==='issued') {
+                $_SESSION['booking_notice']='Final invoice issued successfully.';
+            } elseif ($autoResult['status']==='skipped') {
+                $_SESSION['booking_notice']=$autoResult['error'] ?? 'Automatic invoice skipped.';
+            } else {
+                throw new DomainException($autoResult['error'] ?? 'Automatic invoice retry failed.');
+            }
+            header('Location: '.admin_page_url('booking-view.php?id='.$id),true,303);exit;
+        } elseif ($operation==='confirm-group') {
+            trip_group_confirm($db,(string)($record['group_code'] ?? ''),$actor,$submitted);
         } else {
             trip_manage($db,$id,$operation,$submitted,$actor,$can['actuals']);
         }
@@ -96,6 +121,7 @@ $statusNames=['new'=>'New Request','confirmed'=>'Confirmed','ongoing'=>'Ongoing'
 $page_heading='Booking Details';
 $breadcrumbs=['Bookings',$record['reference']];
 $extra_css=['assets/css/modules.css'];
+$extra_js=['assets/js/corporate-billing.js'];
 require __DIR__.'/includes/app-header.php';
 
 function trip_input(string $name,string $label,string $type,array $submitted,string $default=''): void
@@ -139,6 +165,18 @@ $formSubmitted = static function (array $ops) use ($submitted): array {
     <?php endif; ?>
   </div></section>
 
+  <?php if ($corporate=corporate_booking_profile($db,$record)):
+    $corporateInput=json_decode($record['corporate_details'],true) ?: [];
+    if ($error && ($submitted['operation'] ?? '')==='corporate-details') {$corporateInput=array_filter($_POST,'is_string')+$corporateInput;}
+    $corporateInput['corporate_contact_id']=$corporateInput['authorized_contact']['id'] ?? '';
+    $corporateInput['payment_arrangement']=$record['payment_arrangement'];$corporateInput['corporate_advance']=$record['corporate_advance']; ?>
+  <section class="adm-card"><div class="adm-card__body mod-stack"><h2 class="adm-card__title">Corporate Billing · <?php echo e($corporate['company_legal_name'] ?: $corporate['name']); ?></h2>
+  <p><?php echo e($record['payment_arrangement'].' · '.($corporate['billing_address'] ?? '').' · '.($corporate['gstin'] ?? '')); ?></p>
+  <?php if ($record['status']==='new' && $can['corporate-details']): ?><form method="post" class="mod-stack"><?php billing_hidden(); ?>
+  <?php $corporateContacts=corporate_contacts($db,(int)$record['customer_id']);$corporateFixed=true;require __DIR__.'/includes/corporate-booking-fields.php'; ?>
+  <div><button class="adm-btn adm-btn--soft" name="operation" value="corporate-details">Save Corporate Billing Details</button></div></form>
+  <?php else: ?><dl class="mod-record-card__grid"><?php foreach (corporate_booking_fields() as $key=>$label): if (!empty($corporateInput[$key])): ?><div><dt><?php echo e($label); ?></dt><dd><?php echo e($corporateInput[$key]); ?></dd></div><?php endif; endforeach; ?></dl><?php endif; ?>
+  </div></section><?php endif; ?>
   <?php if (in_array($record['status'],['new','confirmed'],true)
       && cab_admin_can($db,$actor,'bookings.quotations.view') && cab_admin_can($db,$actor,'bookings.quotations.create')): ?>
     <div><a class="adm-btn adm-btn--soft" href="<?php echo e(admin_page_url('quotations.php?action=add&booking='.$id)); ?>">Create Quotation</a></div>
@@ -182,6 +220,9 @@ $formSubmitted = static function (array $ops) use ($submitted): array {
               elseif ($operation==='delay'):
                 trip_input('starts_at','Revised dispatch pickup','datetime-local',$values,crm_local($assignment['starts_at'],'Y-m-d\TH:i'));
               endif;
+              if (cab_admin_can($db,$actor,'vendors.terms.manage')) {
+                  trip_input('vendor_amount','Manually agreed vendor amount (manual terms only)','number',$values);
+              }
               trip_input('ends_at','Scheduled end','datetime-local',$values,crm_local($assignment['ends_at'],'Y-m-d\TH:i'));
               trip_input('reason','Required reason','text',$values);
             ?>
@@ -214,10 +255,52 @@ $formSubmitted = static function (array $ops) use ($submitted): array {
               <a class="adm-btn adm-btn--soft" href="<?php echo e(admin_page_url('invoice-view.php?id='.$financial['invoice_id'])); ?>">View Invoice</a>
             <?php elseif ($record['status']==='completed' && cab_admin_can($db,$actor,'payments.invoices.view') && cab_admin_can($db,$actor,'payments.invoices.issue')): ?>
               <a class="adm-btn adm-btn--soft" href="<?php echo e(admin_page_url('invoices.php?action=add&booking='.$id)); ?>">Issue Invoice</a>
+              <?php if (($record['auto_invoice_status'] ?? '')==='failed'): ?>
+                <form method="post" style="display:inline;">
+                  <input type="hidden" name="csrf" value="<?php echo e(cab_csrf_token()); ?>">
+                  <button type="submit" class="adm-btn adm-btn--primary" name="operation" value="retry-auto-invoice">Retry Auto Invoice</button>
+                </form>
+              <?php endif; ?>
             <?php else: ?><span><?php echo $financial['invoice_id'] ? 'Invoice issued' : 'Invoice pending'; ?></span><?php endif; ?>
           </div>
+          <?php if (empty($financial['invoice_id']) && !empty($record['auto_invoice_status']) && $record['auto_invoice_status']!=='issued'): ?>
+            <p class="adm-alert <?php echo $record['auto_invoice_status']==='failed' ? 'adm-alert--danger' : ''; ?>">
+              <strong>Auto-invoice <?php echo e($record['auto_invoice_status']); ?>:</strong>
+              <?php echo e($record['auto_invoice_error'] ?? 'See booking billing actions.'); ?>
+              <?php if (!empty($record['auto_invoice_attempted_at'])): ?> (<?php echo e(crm_local($record['auto_invoice_attempted_at'])); ?>)<?php endif; ?>
+            </p>
+          <?php endif; ?>
         </div>
       </section>
+  <?php endif; ?>
+
+  <?php if ($can['edit']):
+      $trackingLinkState = booking_direct_link_status($db,$id);
+      $onceToken = $_SESSION['tracking_link_once'][$id] ?? null;
+      unset($_SESSION['tracking_link_once'][$id]);
+      $onceUrl = $onceToken ? booking_tracking_url($onceToken) : null;
+  ?>
+  <section class="adm-card"><div class="adm-card__header"><h2 class="adm-card__title">Secure Tracking Link</h2></div>
+    <div class="adm-card__body mod-stack">
+      <p>Status: <strong><?php echo e(ucfirst($trackingLinkState['state'])); ?></strong>
+        <?php if (!empty($trackingLinkState['expires_at'])): ?> · Expires <?php echo e(crm_local($trackingLinkState['expires_at'])); ?><?php endif; ?>
+        <?php if (!empty($trackingLinkState['revoked_at'])): ?> · Revoked <?php echo e(crm_local($trackingLinkState['revoked_at'])); ?><?php endif; ?>
+      </p>
+      <?php if ($onceUrl): ?>
+        <div class="adm-alert adm-alert--success">
+          <p><strong>Generated Link (shown once — copy now):</strong></p>
+          <input type="text" class="adm-input" value="<?php echo e($onceUrl); ?>" readonly>
+        </div>
+      <?php endif; ?>
+      <form method="post" class="mod-form-actions">
+        <input type="hidden" name="csrf" value="<?php echo e(cab_csrf_token()); ?>">
+        <button type="submit" class="adm-btn adm-btn--soft" name="operation" value="regenerate-link"><?php echo $trackingLinkState['state']==='active' ? 'Regenerate Link' : 'Generate Link'; ?></button>
+        <?php if ($trackingLinkState['state']==='active'): ?>
+          <button type="submit" class="adm-btn adm-btn--ghost" name="operation" value="revoke-link">Revoke Link</button>
+        <?php endif; ?>
+      </form>
+    </div>
+  </section>
   <?php endif; ?>
 
   <?php if ($advance): ?>
@@ -260,6 +343,7 @@ $formSubmitted = static function (array $ops) use ($submitted): array {
     <?php if (($cancellationRequest['status'] ?? '')==='pending'): ?>
       <p><?php echo e('Customer cancellation request · '.crm_local($cancellationRequest['at']).' · '.$cancellationRequest['reason']); ?></p>
     <?php endif; ?>
+    <?php if (!empty($record['corporate_snapshot']) && cab_admin_can($db,$actor,'payments.corporate-billing.exception')) {trip_input('credit_exception_reason','Credit exception reason (required for a limit or facility exception)','text',$submitted);} ?>
     <?php trip_input('reason','Remarks, cancellation decision or waiver reason','text',$formSubmitted(['confirm','cancel','customer-cancel','no-show','decline-cancellation'])); ?>
     <div class="mod-form-actions">
     <?php if ($can['confirm'] && $record['status']==='new' && empty($record['group_code'])): ?><button class="adm-btn adm-btn--primary" name="operation" value="confirm">Confirm Booking</button><?php endif; ?>
@@ -294,6 +378,9 @@ $formSubmitted = static function (array $ops) use ($submitted): array {
           <label class="adm-field"><span class="adm-label">Available driver</span><select class="adm-input" name="driver_id" required><option value="">Select</option><?php foreach ($options['drivers'] as $option): ?><option value="<?php echo (int)$option['id']; ?>" <?php echo (string)($formSubmitted(['assign','reassign'])['driver_id']??($assignment['driver_id']??''))===(string)$option['id']?'selected':''; ?>><?php echo e($option['label']); ?></option><?php endforeach; ?></select></label>
           <?php trip_input('starts_at','Scheduled start','datetime-local',$formSubmitted(['assign','reassign']),crm_local($record['starts_at'],'Y-m-d\TH:i')); ?>
           <?php trip_input('ends_at','Explicit scheduled end','datetime-local',$formSubmitted(['assign','reassign']),($assignment['ends_at']??$record['quoted_end_at'])?crm_local($assignment['ends_at']??$record['quoted_end_at'],'Y-m-d\TH:i'):''); ?>
+          <?php if (cab_admin_can($db,$actor,'vendors.terms.manage')) {
+              trip_input('vendor_amount','Manually agreed vendor amount (manual terms only)','number',$formSubmitted(['assign','reassign']));
+          } ?>
           <?php trip_input('reason','Assignment remarks','text',$formSubmitted(['assign','reassign'])); ?>
         </div><div><button class="adm-btn adm-btn--primary" name="operation" value="<?php echo $assignment?'reassign':'assign'; ?>"><?php echo $assignment?'Reassign':'Reserve Vehicle and Driver'; ?></button></div>
       </form>

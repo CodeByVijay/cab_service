@@ -2,6 +2,7 @@
 require_once __DIR__ . '/includes/admin-config.php';
 require_once __DIR__ . '/../app/auth.php';
 require_once __DIR__ . '/../app/data/notifications.php';
+require_once __DIR__ . '/../app/notification-delivery.php';
 require_once __DIR__ . '/includes/billing-fields.php';
 
 $active_menu    = 'settings';
@@ -16,18 +17,68 @@ $canTest        = cab_admin_can($db, $actor, 'settings.whatsapp-configuration.te
 
 $extra_css = ['assets/css/modules.css', 'assets/css/billing.css'];
 $extra_js  = ['assets/js/modules.js', 'assets/js/notifications.js'];
-$saved     = notif_company_config($db, 'whatsapp', notif_whatsapp_defaults($site));
-$hasCred   = !empty($saved['credential']);
-$hasVerify = !empty($saved['verify_token']);
+$saved       = notif_company_config($db, 'whatsapp', notif_whatsapp_defaults($site));
+$hasCred     = !empty($saved['credential']);
+$hasVerify   = !empty($saved['verify_token']);
+$keyReady    = cab_secret_key_configured();
+$demoBlocked = notif_demo_blocked();
 $waTemplates = notif_templates_list($db, ['channel' => 'whatsapp', 'status' => 'active']);
-$error     = '';
-$notice    = $_SESSION['wa_config_notice'] ?? '';
-unset($_SESSION['wa_config_notice']);
+$error       = '';
+$notice      = $_SESSION['wa_config_notice'] ?? '';
+$testNotice  = $_SESSION['wa_config_test_notice'] ?? '';
+$testError   = $_SESSION['wa_config_test_error'] ?? '';
+unset($_SESSION['wa_config_notice'], $_SESSION['wa_config_test_notice'], $_SESSION['wa_config_test_error']);
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
-    if (!$canEdit || !cab_csrf_valid($_POST['csrf'] ?? null)) {
+    if (!cab_csrf_valid($_POST['csrf'] ?? null)) {
         http_response_code(403);
         exit('Access denied or expired form.');
+    }
+    $action = is_string($_POST['action'] ?? null) ? $_POST['action'] : 'save';
+
+    if ($action === 'test_connection' || $action === 'test_message') {
+        if (!$canTest) {
+            http_response_code(403);
+            exit('Access denied.');
+        }
+        if ($demoBlocked) {
+            $_SESSION['wa_config_test_error'] = 'External WhatsApp tests and test messages are blocked on dedicated demo installations.';
+        } elseif ($action === 'test_connection') {
+            $res = notif_whatsapp_test_connection($saved);
+            if ($res['ok']) {
+                $_SESSION['wa_config_test_notice'] = $res['message'];
+            } else {
+                $_SESSION['wa_config_test_error'] = $res['message'];
+            }
+            cab_record_activity($db, $actor, 'settings.whatsapp-configuration.test-connection', $res['ok'] ? 'success' : 'failed');
+        } else {
+            $mobile = is_string($_POST['test_mobile'] ?? null) ? trim($_POST['test_mobile']) : '';
+            $tplId = (int) ($_POST['test_template_id'] ?? 0);
+            $waOptions = [];
+            $body = 'Test message from ' . ($site['business_name'] ?? 'VeloCab') . ' at ' . gmdate('Y-m-d H:i:s') . ' UTC.';
+            if ($tplId > 0) {
+                $tpl = notif_template_find($db, $tplId);
+                if ($tpl && $tpl['channel'] === 'whatsapp') {
+                    $waOptions['template_name'] = (string) $tpl['provider_template_name'];
+                    $waOptions['template_lang'] = (string) ($tpl['provider_template_lang'] ?: $tpl['language']);
+                    $body = notif_render_template((string) $tpl['body'], notif_sample_values($site), false);
+                }
+            }
+            $res = notif_send_whatsapp($saved, $mobile, $body, $waOptions);
+            if ($res['ok']) {
+                $_SESSION['wa_config_test_notice'] = $res['summary'] . ' (Note: provider acceptance does not guarantee recipient delivery.)';
+            } else {
+                $_SESSION['wa_config_test_error'] = $res['error'] ?: 'Test WhatsApp message failed.';
+            }
+            cab_record_activity($db, $actor, 'settings.whatsapp-configuration.test-message', $res['ok'] ? 'success' : 'failed');
+        }
+        header('Location: ' . admin_page_url('whatsapp-configuration.php'), true, 303);
+        exit;
+    }
+
+    if (!$canEdit) {
+        http_response_code(403);
+        exit('Access denied.');
     }
     try {
         notif_whatsapp_save($db, $_POST, $saved, $actor);
@@ -51,6 +102,12 @@ require __DIR__ . '/includes/app-header.php';
     <a href="<?php echo e(admin_page_url('message-templates.php')); ?>" class="adm-btn adm-btn--soft adm-btn--sm">Message Templates</a>
   </div>
 
+  <?php if (!$keyReady): ?>
+    <div class="adm-alert adm-alert--warning" role="alert">Encryption key missing: set <code>app_secret_key</code> (32+ random characters) in <code>config/database.local.php</code> before saving new WhatsApp credentials.</div>
+  <?php endif; ?>
+  <?php if ($demoBlocked): ?>
+    <div class="adm-alert adm-alert--info" role="status">Dedicated demo installation: external WhatsApp API calls and test messages are blocked server-side regardless of Demo Mode.</div>
+  <?php endif; ?>
   <?php if ($error): ?><div class="adm-alert adm-alert--warning" role="alert"><?php echo e($error); ?></div><?php endif; ?>
   <?php if ($notice): ?><div class="adm-alert adm-alert--success" role="status"><?php echo e($notice); ?></div><?php endif; ?>
 
@@ -62,7 +119,7 @@ require __DIR__ . '/includes/app-header.php';
           <input type="checkbox" class="adm-checkbox" name="enabled" value="1" <?php echo !empty($saved['enabled']) ? 'checked' : ''; ?>>
           <span class="vc-toggle__track" aria-hidden="true"></span><span>Enable WhatsApp Sending</span>
         </label>
-        <span class="adm-badge adm-badge--<?php echo !empty($saved['enabled']) ? 'warning' : 'neutral'; ?>"><?php echo !empty($saved['enabled']) ? 'Configured (Adapter Pending)' : 'Disabled'; ?></span>
+        <span class="adm-badge adm-badge--<?php echo !empty($saved['enabled']) ? 'success' : 'neutral'; ?>"><?php echo !empty($saved['enabled']) ? 'Enabled' : 'Disabled'; ?></span>
       </div>
 
       <div class="mod-form-grid mod-form-grid--3">
@@ -138,6 +195,21 @@ require __DIR__ . '/includes/app-header.php';
         </label>
       </div>
 
+      <div class="mod-form-grid mod-form-grid--2" data-wa-provider="compatible_api">
+        <label class="adm-field"><span class="adm-label">Custom Request Headers (JSON)</span>
+          <textarea class="adm-input" name="request_headers_json" rows="3" placeholder='{"X-Custom-Header":"{{credential}}"}'><?php echo e($saved['request_headers_json'] ?? ''); ?></textarea>
+        </label>
+        <label class="adm-field"><span class="adm-label">Payload Template (JSON)<span data-required-mark aria-hidden="true" hidden> *</span></span>
+          <textarea class="adm-input" name="payload_template_json" rows="3" placeholder='{"to":"{{to}}","message":"{{message}}","template":"{{template_name}}","lang":"{{template_lang}}","params":"{{params_json}}"}'><?php echo e($saved['payload_template_json'] ?? ''); ?></textarea>
+        </label>
+        <label class="adm-field"><span class="adm-label">Success Response JSON Key (optional)</span>
+          <input type="text" class="adm-input" name="success_response_key" value="<?php echo e($saved['success_response_key'] ?? ''); ?>" placeholder="status or data.ok">
+        </label>
+        <label class="adm-field"><span class="adm-label">Expected Success Value (optional)</span>
+          <input type="text" class="adm-input" name="success_response_value" value="<?php echo e($saved['success_response_value'] ?? ''); ?>" placeholder="true or accepted">
+        </label>
+      </div>
+
       <?php if ($canEdit): ?>
         <div class="mod-form-actions">
           <button type="submit" class="adm-btn adm-btn--primary">Save WhatsApp Configuration</button>
@@ -149,22 +221,27 @@ require __DIR__ . '/includes/app-header.php';
 
   <section class="adm-card"><div class="adm-card__body mod-stack">
     <h2 class="adm-card__title">Test Configuration</h2>
-    <div class="adm-alert adm-alert--info" role="status">Integration pending: WhatsApp API connection tests and test message delivery are disabled until Codex implements provider adapters in E4.</div>
-    <div class="mod-form-grid mod-form-grid--3">
-      <label class="adm-field"><span class="adm-label">Test Recipient Mobile (with country code)</span>
-        <input type="tel" class="adm-input" placeholder="+91 9876543210" disabled>
-      </label>
-      <label class="adm-field"><span class="adm-label">Test Template</span>
-        <select class="adm-input" disabled>
-          <option value="">Select template</option>
-          <?php foreach ($waTemplates as $tpl): ?><option value="<?php echo (int) $tpl['id']; ?>"><?php echo e($tpl['name']); ?></option><?php endforeach; ?>
-        </select>
-      </label>
-    </div>
-    <div class="mod-form-actions">
-      <button type="button" class="adm-btn adm-btn--soft" disabled <?php echo $canTest ? '' : 'title="Permission required"'; ?>>Test API Connection</button>
-      <button type="button" class="adm-btn adm-btn--primary" disabled <?php echo $canTest ? '' : 'title="Permission required"'; ?>>Send Test WhatsApp Message</button>
-    </div>
+    <?php if ($testNotice): ?><div class="adm-alert adm-alert--success" role="status"><?php echo e($testNotice); ?></div><?php endif; ?>
+    <?php if ($testError): ?><div class="adm-alert adm-alert--warning" role="alert"><?php echo e($testError); ?></div><?php endif; ?>
+    <p style="font-size:0.84375rem;color:var(--adm-muted);">Tests use the currently saved HTTPS configuration. Only public HTTPS endpoints on port 443 are permitted.</p>
+    <form method="post" class="mod-stack">
+      <?php billing_hidden(); ?>
+      <div class="mod-form-grid mod-form-grid--3">
+        <label class="adm-field"><span class="adm-label">Test Recipient Mobile (with country code)</span>
+          <input type="tel" class="adm-input" name="test_mobile" placeholder="+91 9876543210" <?php echo ($canTest && !$demoBlocked) ? '' : 'disabled'; ?>>
+        </label>
+        <label class="adm-field"><span class="adm-label">Test Template (optional)</span>
+          <select class="adm-input" name="test_template_id" <?php echo ($canTest && !$demoBlocked) ? '' : 'disabled'; ?>>
+            <option value="">Plain text test message</option>
+            <?php foreach ($waTemplates as $tpl): ?><option value="<?php echo (int) $tpl['id']; ?>"><?php echo e($tpl['name']); ?></option><?php endforeach; ?>
+          </select>
+        </label>
+      </div>
+      <div class="mod-form-actions">
+        <button type="submit" name="action" value="test_connection" class="adm-btn adm-btn--soft" <?php echo ($canTest && !$demoBlocked) ? '' : 'disabled'; ?>>Test API Connection</button>
+        <button type="submit" name="action" value="test_message" class="adm-btn adm-btn--primary" <?php echo ($canTest && !$demoBlocked) ? '' : 'disabled'; ?>>Send Test WhatsApp Message</button>
+      </div>
+    </form>
   </div></section>
 </div>
 <?php require __DIR__ . '/includes/app-footer.php'; ?>

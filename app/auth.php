@@ -23,7 +23,7 @@ function cab_private_headers(): void
 function cab_auth_unavailable(): void
 {
     // PDO exceptions and their arguments may include deployment credentials.
-    error_log('VeloCab B1: authentication service unavailable.');
+    error_log('VeloCab: authentication service unavailable.');
     cab_private_headers();
     http_response_code(503);
     exit('The admin service is temporarily unavailable.');
@@ -128,6 +128,19 @@ function cab_require_admin(string $permission): array
         if ($user === null) {
             header('Location: ' . admin_page_url('login.php'), true, 303);
             exit;
+        }
+        $scriptBase = basename((string) ($_SERVER['SCRIPT_NAME'] ?? ''));
+        if (!in_array($scriptBase, ['change-password.php', 'logout.php'], true)) {
+            require_once __DIR__ . '/data/staff-accounts.php';
+            if (staff_must_change_password(cab_pdo(), (int) $user['id'])) {
+                if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'GET') {
+                    cab_record_activity(cab_pdo(), (int) $user['id'], 'auth.password_change_required', 'denied');
+                    http_response_code(403);
+                    exit('Password change required before performing this action.');
+                }
+                header('Location: ' . admin_page_url('change-password.php'), true, 303);
+                exit;
+            }
         }
         if (!cab_admin_can(cab_pdo(), (int) $user['id'], $permission)) {
             cab_record_activity(cab_pdo(), (int) $user['id'], 'auth.authorization', 'denied');

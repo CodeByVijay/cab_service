@@ -22,7 +22,7 @@ function b2_record_url(array $module, string $action, ?int $id = null): string
 
 function b2_file_url(string $module, int $id, ?int $image = null): string
 {
-    return admin_page_url('b2-file.php?' . http_build_query(['module' => $module, 'id' => $id, 'image' => $image]));
+    return admin_page_url('record-file.php?' . http_build_query(['module' => $module, 'id' => $id, 'image' => $image]));
 }
 
 function b2_label(array $module, string $column): string

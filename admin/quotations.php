@@ -73,6 +73,8 @@ if ($mode==='add' && $sourceBooking) {
 } elseif ($mode==='add' && $customer) {
     $input['customer_id'] = $customer;
 }
+if ($row) {$input += ['passenger_name'=>$details['contact']['name'],'passenger_mobile'=>$details['contact']['mobile'],'passenger_email'=>$details['contact']['email']];}
+if ($mode==='add' && $sourceBooking && isset($booking)) {$input += ['passenger_name'=>$booking['customer_name'],'passenger_mobile'=>$booking['customer_mobile'],'passenger_email'=>$booking['customer_email']];}
 $input += ['passengers'=>'1','luggage'=>'0'];
 $error = '';
 $notice = $_SESSION['quotation_notice'] ?? '';

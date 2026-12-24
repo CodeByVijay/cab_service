@@ -17,9 +17,17 @@ function crm_catalog(): array
     return [
         'customers'=>['table'=>'customers','page'=>'customers.php','title'=>'Customer Directory','permission'=>'crm.customer-directory','add'=>'Add Customer','sort'=>'name','filters'=>['status','source'],
             'fields'=>[
-                'name'=>$text('Full name',120,true),'mobile'=>['Mobile','mobile',true,16],'alternate_mobile'=>['Alternate mobile','mobile',false,16],
+                'name'=>$text('Display / full name',120,true),'mobile'=>['Mobile','mobile',true,16],'alternate_mobile'=>['Alternate mobile','mobile',false,16],
                 'email'=>['Email','email',false,254],'address'=>$text('Address',400),'city_id'=>$ref('City','locations','name',false),
-                'customer_type'=>['Customer type','select',true,['individual'=>'Individual','corporate'=>'Corporate','agent'=>'Agent']],
+                'customer_type'=>['Customer type','select',true,['individual'=>'Personal','corporate'=>'Corporate','agent'=>'Agent']],
+                'company_legal_name'=>$text('Company legal name',180),'gstin'=>$text('GSTIN',15),'pan'=>$text('PAN',10),
+                'registered_address'=>$text('Registered address',400),'billing_address'=>$text('Billing address',400),
+                'contact_person'=>$text('Contact person',120),'accounts_email'=>['Accounts email','email',false,254],
+                'corporate_code'=>$text('Corporate customer code',40),
+                'payment_terms_days'=>['Payment due period (days)','text',false,4],
+                'billing_period'=>['Billing period','select',false,['weekly'=>'Weekly','monthly'=>'Monthly','manual'=>'Manual']],
+                'credit_limit'=>['Credit limit','decimal',false,0],
+                'credit_status'=>['Credit facility','select',false,['disabled'=>'Disabled','enabled'=>'Enabled','suspended'=>'Suspended']],
                 'source'=>['Source','select',true,$source],'notes'=>$notes,
                 'status'=>['Status','select',true,['active'=>'Active','inactive'=>'Inactive']]],
             'columns'=>['name','mobile','email','city_id','customer_type','source','status']],
@@ -218,7 +226,13 @@ function crm_save(PDO $db, string $key, ?int $id, array $input, string $operatio
                 $db->prepare('UPDATE customers SET status=? WHERE id=?')->execute([$operation === 'activate' ? 'active' : 'inactive',$id]);
             }
         } else {
+            if ($key==='customers' && !cab_admin_can($db,$actor,'payments.corporate-billing.credit')) {
+                foreach (['credit_limit'=>'0.00','credit_status'=>'disabled','payment_terms_days'=>'30'] as $field=>$default) {$input[$field]=(string)($before[$field] ?? $default);}
+            }
             $fields=$module['fields'];
+            if ($key==='customers' && ($input['customer_type'] ?? '')!=='corporate') {
+                foreach (['company_legal_name','gstin','pan','registered_address','billing_address','contact_person','accounts_email','corporate_code','payment_terms_days','billing_period','credit_limit','credit_status'] as $field) {unset($fields[$field]);}
+            }
             unset($fields['status'],$fields['recorded_by'],$fields['completion_remarks']);
             if ($key === 'enquiries') {
                 unset($fields['lost_reason']);
@@ -267,6 +281,10 @@ function crm_save(PDO $db, string $key, ?int $id, array $input, string $operatio
                     throw new DomainException('Only open follow-ups can be edited or rescheduled.');
                 }
                 $values=crm_fields($fields,$input);
+            }
+            if ($key === 'customers') {
+                require_once __DIR__.'/corporate.php';
+                $values=corporate_customer_values($db,$values,$before,$actor);
             }
             crm_link_check($db,$values);
             if ($key === 'communications') {

@@ -3,6 +3,7 @@ require_once __DIR__ . '/data/crm.php';
 require_once __DIR__ . '/data/bookings.php';
 require_once __DIR__ . '/data/billing.php';
 require_once __DIR__ . '/data/booking-policies.php';
+require_once __DIR__ . '/data/system-settings.php';
 
 function booking_modes(bool $special=false): array
 {
@@ -75,18 +76,31 @@ function booking_quote_input(PDO $db, array $input, bool $operator): array
     return $quote;
 }
 
-function booking_contact(array $input, array $quote): array
+function booking_contact(array $input, array $quote, array $settings = []): array
 {
+    $cf = $settings['customer_fields'] ?? [];
+    $isReq = static function (string $key, bool $default) use ($cf): bool {
+        if (!isset($cf[$key])) {
+            return $default;
+        }
+        return $cf[$key] === 'required';
+    };
+    $dropDefault = !in_array($quote['service'],['hourly','driver-only'],true);
+    $dropRequired = in_array($quote['service'],['hourly','driver-only'],true) ? false : $isReq('drop_address',$dropDefault);
     $fields=[
         'name'=>['Name','text',true,120],'mobile'=>['Mobile','mobile',true,16],
-        'email'=>['Email','email',false,254],'pickup_address'=>['Pickup address','text',true,400],
-        'drop_address'=>['Drop address','text',!in_array($quote['service'],['hourly','driver-only'],true),400],
-        'passengers'=>['Passengers','ref',true,0],'luggage'=>['Luggage','ref',false,0],
-        'flight'=>['Flight','text',false,40],'requirements'=>['Requirements','textarea',false,4000],
+        'email'=>['Email','email',$isReq('email',false),254],
+        'pickup_address'=>['Pickup address','text',true,400],
+        'drop_address'=>['Drop address','text',$dropRequired,400],
+        'passengers'=>['Passengers','ref',$isReq('passengers',true),0],
+        'luggage'=>['Luggage','ref',$isReq('luggage',false),0],
+        'flight'=>['Flight','text',false,40],
+        'requirements'=>['Requirements','textarea',$isReq('special_instructions',false),4000],
     ];
     $input['flight']=$quote['service']==='airport' ? ($input['flight'] ?? '') : '';
-    if (($input['luggage'] ?? '')==='0') {$input['luggage']='';}
+    if (($input['luggage'] ?? '')==='0' && !$isReq('luggage',false)) {$input['luggage']='';}
     $data=crm_fields($fields,$input);
+    $data['passengers']=$data['passengers'] ?? 1;
     $data['luggage']=$data['luggage'] ?? 0;
     if (($input['terms'] ?? '')!=='1') {
         throw new DomainException('Confirm acceptance of the booking terms.');
@@ -146,7 +160,9 @@ function booking_submit_quote(PDO $db, string $token, string $accepted, array $i
     if ($actor!==null && booking_quote_input($db,$input,true)!==$quote['input']) {
         throw new DomainException('Trip details changed. Calculate a new estimate before submitting.');
     }
-    $contact=booking_contact($input,$quote['input']);
+    $settings = $actor === null ? settings_load($db,'booking-settings',settings_booking_defaults()) : [];
+    $contact=booking_contact($input,$quote['input'],$settings);
+    if ($actor!==null) {$contact['corporate_input']=$input;}
     $result=booking_create($db,$quote['input'],$contact,$token,$accepted,$currency,$actor,$enquiry,$customer);
     if (!empty($result['changed'])) {
         $_SESSION['booking_quotes'][$token]['estimate']=$result['estimate'];

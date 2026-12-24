@@ -113,7 +113,7 @@
 
     var title = pageName || moduleName || 'Module Preview';
     var msg = 'The "' + title + '" view inside ' + (moduleName || 'this module') +
-      ' is part of the approved 72-page admin navigation hierarchy and will be built in an upcoming UI phase. No backend or CRUD logic is connected yet.';
+      ' is not available for your current account permissions.';
 
     $('#adm-preview-modal-title').text(title);
     $('#adm-preview-modal-text').text(msg);

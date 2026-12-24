@@ -30,7 +30,7 @@ function payment_proof_submit(PDO $db,int $bookingId,array $input,?array $upload
         throw new DomainException('Offline evidence recording permission is required.');
     }
     $written=null;
-    return billing_transaction($db,$bookingId,function(array $booking) use ($db,$bookingId,$input,$upload,$actor,&$written): int {
+    $proofId = billing_transaction($db,$bookingId,function(array $booking) use ($db,$bookingId,$input,$upload,$actor,&$written): int {
         $key = billing_request_key($input['request_key'] ?? null);
         $query = $db->prepare('SELECT id,booking_id,submitted_by FROM payment_proofs WHERE request_key=?');
         $query->execute([$key]);
@@ -89,6 +89,23 @@ function payment_proof_submit(PDO $db,int $bookingId,array $input,?array $upload
     },static function () use (&$written): void {
         if ($written!==null) {@unlink(cms_media_file_path($written,'payment-evidence'));}
     });
+    if ($proofId > 0) {
+        require_once __DIR__ . '/../notification-delivery.php';
+        $pfRow = payment_proof_row($db, $proofId);
+        if ($pfRow && ($pfRow['status'] ?? '') === 'pending') {
+            $pfCtx = notif_booking_context($db, $bookingId, [
+                'reference_type' => 'payment_proof',
+                'reference_id' => $proofId,
+                'dedupe_suffix' => 'proof-submit:' . $proofId,
+                'variables' => [
+                    'submitted_amount' => (string) ($pfRow['currency'] ?? 'INR') . ' ' . number_format((float) ($pfRow['amount'] ?? 0), 2),
+                    'payment_reference' => (string) ($pfRow['reference'] ?? ''),
+                ],
+            ]);
+            notif_queue_event_safe($db, 'payment.proof_submitted', $pfCtx);
+        }
+    }
+    return $proofId;
 }
 
 function payment_proof_row(PDO $db,int $id): ?array
@@ -154,7 +171,8 @@ function payment_proof_resolve(PDO $db,int $id,string $action,array $input,int $
     if (!$row || !isset($permissions[$action]) || !cab_admin_can($db,$actor,'payments.payment-proofs.'.$permissions[$action])) {
         throw new DomainException('Payment evidence or review permission is unavailable.');
     }
-    return billing_transaction($db,(int)$row['booking_id'],function(array $booking) use ($db,$id,$action,$input,$actor): int {
+    $resolvedPaymentId = null;
+    $resolvedId = billing_transaction($db,(int)$row['booking_id'],function(array $booking) use ($db,$id,$action,$input,$actor,&$resolvedPaymentId): int {
         $proof=payment_proof_row($db,$id);
         if ($proof['status']!=='pending') {
             throw new DomainException('This proof already has a decision.');
@@ -180,6 +198,7 @@ function payment_proof_resolve(PDO $db,int $id,string $action,array $input,int $
                     $proof['purpose'],$at,$proof['remarks'],$proof['submitted_by'] ?? $actor,$actor,
                     $proof['submitted_by']===null?'customer-proof':'offline-proof',$reason ?: null,$at]);
             $payment=(int)$db->lastInsertId();
+            $resolvedPaymentId = $payment;
             $status='approved';
         }
         $db->prepare('UPDATE payment_proofs SET status=?,resolved_by=?,resolved_at=UTC_TIMESTAMP(),decision_reason=?,payment_id=? WHERE id=?')
@@ -187,6 +206,26 @@ function payment_proof_resolve(PDO $db,int $id,string $action,array $input,int $
         cab_record_activity($db,$actor,'payments.proof.'.$action.'.'.$id,'success');
         return $id;
     });
+    require_once __DIR__ . '/../notification-delivery.php';
+    $pCtx = notif_booking_context($db, (int) $row['booking_id'], [
+        'dedupe_suffix' => 'proof:' . $id,
+        'variables' => [
+            'verified_payment_amount' => (string) ($row['currency'] ?? 'INR') . ' ' . number_format((float) ($action === 'approve' ? ($input['amount'] ?? $row['amount'] ?? 0) : ($row['amount'] ?? 0)), 2),
+        ],
+    ]);
+    if ($action === 'approve') {
+        notif_queue_event_safe($db, 'payment.verified', $pCtx);
+        if ($resolvedPaymentId) {
+            $rCtx = $pCtx;
+            $rCtx['reference_type'] = 'payment';
+            $rCtx['reference_id'] = $resolvedPaymentId;
+            $rCtx['document'] = ['type' => 'payment', 'id' => $resolvedPaymentId, 'booking_id' => (int) $row['booking_id']];
+            notif_queue_event_safe($db, 'payment.receipt_generated', $rCtx);
+        }
+    } else {
+        notif_queue_event_safe($db, 'payment.rejected', $pCtx);
+    }
+    return $resolvedId;
 }
 
 function payment_send_private_image(array $file,string $name): void
@@ -223,11 +262,11 @@ function payment_save_evidence(?array $upload): array
 function booking_payment_history(PDO $db,int $booking): array
 {
     $query=$db->prepare("SELECT id,amount,currency,method,purpose,COALESCE(credited_at,paid_at) paid_at,status,reversed_at FROM payments
-        WHERE booking_id=? AND status='successful' ORDER BY paid_at DESC,id DESC");
+        WHERE booking_id=? AND corporate_customer_id IS NULL AND status='successful' ORDER BY paid_at DESC,id DESC");
     $query->execute([$booking]);
     $payments=$query->fetchAll();
     $query=$db->prepare('SELECT r.id,r.amount,r.status,r.requested_at,r.processed_at FROM refunds r
-        JOIN payments p ON p.id=r.payment_id WHERE p.booking_id=? ORDER BY r.id DESC');
+        JOIN payments p ON p.id=r.payment_id WHERE p.booking_id=? AND p.corporate_customer_id IS NULL ORDER BY r.id DESC');
     $query->execute([$booking]);
     return ['payments'=>$payments,'refunds'=>$query->fetchAll()];
 }

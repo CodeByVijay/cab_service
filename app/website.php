@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__.'/data/cms-media.php';
+require_once __DIR__.'/data/system-settings.php';
 
 function website_settings(array $site): array
 {
@@ -28,7 +29,12 @@ function website_settings(array $site): array
             if (array_key_exists($key,$seo)) {$site[$key]=$seo[$key];}
         }
         if (!empty($seo['og_image_id'])) {$site['og_image']=website_image($db,$seo['og_image_id'],$site['og_image']);}
-        $site['demo_mode'] = false;
+        $bookingSettings = settings_load($db, 'booking-settings', settings_booking_defaults());
+        $enabledPublic = settings_enabled_public_services($bookingSettings);
+        if ($enabledPublic) {
+            $site['enabled_services'] = $enabledPublic;
+        }
+        $site['demo_mode'] = settings_demo_mode($db);
     } catch (PDOException $failure) {
         // Keep the site configuration available on the installation and database error screens.
     } catch (RuntimeException $failure) {

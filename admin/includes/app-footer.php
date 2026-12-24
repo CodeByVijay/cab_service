@@ -10,14 +10,14 @@ $extra_js = isset($extra_js) && is_array($extra_js) ? $extra_js : [];
     <footer class="adm-app-footer">
       <span>&copy; <?php echo date('Y'); ?> <?php echo e($admin_brand['copyright_owner']); ?> · <?php echo e($admin_brand['portal_label']); ?></span>
       <?php
-        $live_modules = ['bookings', 'crm', 'fleet', 'drivers', 'locations', 'pricing', 'payments', 'website', 'notifications', 'users', 'account'];
+        $live_modules = ['bookings', 'crm', 'fleet', 'drivers', 'locations', 'pricing', 'payments', 'vendors', 'website', 'reports', 'notifications', 'users', 'account'];
         if (in_array($active_menu ?? '', $live_modules, true) || ($active_menu ?? '')==='settings'
-            && in_array($active_submenu ?? '',['company-profile','branding-theme','contact-support','seo-metadata','payment-settings','tax-invoice-settings','email-configuration','whatsapp-configuration','booking-settings','integration-settings'],true)) {
+            && in_array($active_submenu ?? '',['company-profile','branding-theme','contact-support','seo-metadata','payment-settings','tax-invoice-settings','email-configuration','whatsapp-configuration','booking-settings','booking-policies','integration-settings'],true)) {
             $footer_mode_label = 'Database-connected operations';
         } elseif (($active_menu ?? '') === 'dashboard') {
             $footer_mode_label = 'Live operations';
         } else {
-            $footer_mode_label = 'UI Preview Mode — Illustrative Sample Data';
+            $footer_mode_label = 'Operations console';
         }
       ?>
       <span><?php echo e($footer_mode_label); ?></span>
@@ -172,7 +172,7 @@ $extra_js = isset($extra_js) && is_array($extra_js) ? $extra_js : [];
       </button>
     </div>
     <p class="adm-modal__text" id="adm-preview-modal-text">
-      This module is registered in the approved navigation hierarchy and will be implemented in an upcoming UI phase.
+      This module is not available for your current account permissions.
     </p>
     <div style="display:flex;justify-content:flex-end;gap:0.625rem;">
       <button type="button" class="adm-btn adm-btn--primary adm-btn--sm" data-close-modal>Got it</button>

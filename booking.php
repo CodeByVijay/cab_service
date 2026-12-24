@@ -7,6 +7,16 @@ $error='';
 $quote=null;
 $values=[];
 $token='';
+$bookingSettings = settings_booking_defaults();
+try {
+    $bookingSettings = settings_load(cab_pdo(), 'booking-settings', settings_booking_defaults());
+} catch (Throwable $ignore) {
+    // Keep defaults if database is unavailable.
+}
+$cf = $bookingSettings['customer_fields'] ?? [];
+$cfReq = static function (string $key, bool $default) use ($cf): bool {
+    return isset($cf[$key]) ? ($cf[$key] === 'required') : $default;
+};
 try {
     $token=pricing_text($_GET['quote'] ?? $_POST['quote'] ?? null);
     $quote=booking_session_quote($token,false);
@@ -63,15 +73,16 @@ include __DIR__.'/includes/header.php';
       <input type="hidden" name="accepted" value="<?php echo e(booking_fare_fingerprint($estimate)); ?>">
       <h2 class="text-lg font-bold">Passenger Details</h2>
       <div class="grid sm:grid-cols-2 gap-4">
-      <?php foreach (['name'=>['Full name','text',true],'mobile'=>['Mobile number','tel',true],'email'=>['Email','email',false],
-          'passengers'=>['Passengers','number',true],'luggage'=>['Bags','number',false]] as $key=>[$label,$type,$required]): ?>
-        <label class="field-label"><?php echo e($label); ?><input class="form-input" name="<?php echo e($key); ?>" type="<?php echo e($type); ?>" value="<?php echo e($values[$key] ?? ($key==='passengers'?'1':'')); ?>" <?php echo $required?'required':''; ?> min="<?php echo $key==='passengers'?'1':'0'; ?>"></label>
+      <?php foreach (['name'=>['Full name','text',true],'mobile'=>['Mobile number','tel',true],'email'=>['Email','email',$cfReq('email',false)],
+          'passengers'=>['Passengers','number',$cfReq('passengers',true)],'luggage'=>['Bags','number',$cfReq('luggage',false)]] as $key=>[$label,$type,$required]): ?>
+        <label class="field-label"><?php echo e($label); ?><?php echo $required ? ' *' : ''; ?><input class="form-input" name="<?php echo e($key); ?>" type="<?php echo e($type); ?>" value="<?php echo e($values[$key] ?? ($key==='passengers'?'1':'')); ?>" <?php echo $required?'required':''; ?> min="<?php echo $key==='passengers'?'1':'0'; ?>"></label>
       <?php endforeach; ?>
       </div>
-      <label class="field-label">Pickup Address<textarea class="form-input" name="pickup_address" required><?php echo e($values['pickup_address'] ?? ''); ?></textarea></label>
-      <label class="field-label">Drop Address<textarea class="form-input" name="drop_address" <?php echo $service==='hourly'?'':'required'; ?>><?php echo e($values['drop_address'] ?? ''); ?></textarea></label>
+      <?php $dropRequired = $service==='hourly' ? false : $cfReq('drop_address',true); $reqNotes = $cfReq('special_instructions',false); ?>
+      <label class="field-label">Pickup Address *<textarea class="form-input" name="pickup_address" required><?php echo e($values['pickup_address'] ?? ''); ?></textarea></label>
+      <label class="field-label">Drop Address<?php echo $dropRequired ? ' *' : ''; ?><textarea class="form-input" name="drop_address" <?php echo $dropRequired?'required':''; ?>><?php echo e($values['drop_address'] ?? ''); ?></textarea></label>
       <?php if ($service==='airport'): ?><label class="field-label">Flight Number<input class="form-input" name="flight" value="<?php echo e($values['flight'] ?? ''); ?>"></label><?php endif; ?>
-      <label class="field-label">Special Requirements<textarea class="form-input" name="requirements"><?php echo e($values['requirements'] ?? ''); ?></textarea></label>
+      <label class="field-label">Special Requirements<?php echo $reqNotes ? ' *' : ''; ?><textarea class="form-input" name="requirements" <?php echo $reqNotes?'required':''; ?>><?php echo e($values['requirements'] ?? ''); ?></textarea></label>
       <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="terms" value="1" required <?php echo ($values['terms'] ?? '')==='1'?'checked':''; ?>> <span>I accept the <a class="underline" href="<?php echo e(page_url('terms.php')); ?>" target="_blank" rel="noopener">booking terms</a>.</span></label>
       <button class="btn-accent w-full" type="submit">Send Booking Request</button>
     </form>

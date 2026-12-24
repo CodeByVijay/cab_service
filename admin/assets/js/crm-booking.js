@@ -118,11 +118,11 @@
     $form.on('change', 'select', sync);
     field('customer_id').on('change', function () {
       var contact = $(this).find(':selected').data('contact');
-      if (contact && typeof contact === 'object') {
+      if ($(this).find(':selected').attr('data-customer-type') !== 'corporate' && contact && typeof contact === 'object') {
         $.each(contact, function (name, value) { field(name).val(value || ''); });
       }
     });
-    var quoteFields = '[name=service],[name=category_id],[name=pickup_id],[name=drop_id],[name=location_id],[name=area_id],[name=airport_id],[name=terminal_id],[name=direction],[name=package_id],[name=fare_rule_id],[name=pickup_at],[name=return_at],[name=distance_km],[name=duration_minutes],[name=waiting_minutes],[name=coupon]';
+    var quoteFields = '[name=customer_id],[name=service],[name=category_id],[name=pickup_id],[name=drop_id],[name=location_id],[name=area_id],[name=airport_id],[name=terminal_id],[name=direction],[name=package_id],[name=fare_rule_id],[name=pickup_at],[name=return_at],[name=distance_km],[name=duration_minutes],[name=waiting_minutes],[name=coupon]';
     $form.on('input change', quoteFields, function () { $('#submit-booking-request').prop('disabled', true); });
     $form.on('reset', function () {
       window.setTimeout(function () { sync(); $('#submit-booking-request').prop('disabled', true); }, 0);

@@ -20,7 +20,6 @@ if (($active_submenu ?? '') !== 'change-password') {
 }
 
 require_once __DIR__ . '/admin-menu.php';
-require_once __DIR__ . '/dashboard-data.php';
 
 $admin_initial = mb_substr($admin_account['display_name'], 0, 1, 'UTF-8');
 $admin_initial = mb_strtoupper($admin_initial, 'UTF-8');
@@ -32,11 +31,6 @@ $extra_css      = isset($extra_css) && is_array($extra_css) ? $extra_css : [];
 $site_home_url  = admin_app_base_path() !== '' ? admin_app_base_path() . '/' : '/';
 
 $unread_count = 0;
-foreach ($demo_notifications as $note) {
-    if (!empty($note['unread'])) {
-        $unread_count++;
-    }
-}
 
 // Group menus cleanly for structured sidebar presentation
 $grouped_menus = [];
@@ -271,6 +265,10 @@ foreach ($admin_menus as $menu) {
           <div id="adm-search-results" class="adm-search-results" role="listbox" aria-label="Menu search results"></div>
         </div>
 
+        <?php if (!empty($admin_brand['demo_mode'])): ?>
+        <span class="adm-badge adm-badge--warning" title="Demo Mode active — external payment and notification delivery disabled">DEMO MODE</span>
+        <?php endif; ?>
+
         <!-- Customer Website Shortcut -->
         <a href="<?php echo e($site_home_url); ?>" class="adm-btn adm-btn--ghost adm-btn--sm adm-topbar__site-link" target="_blank" rel="noopener">
           <i data-lucide="globe" aria-hidden="true"></i>
@@ -295,21 +293,15 @@ foreach ($admin_menus as $menu) {
           <div id="adm-notif-dropdown" class="adm-dropdown" role="menu">
             <div class="adm-dropdown__head">
               <span>Notifications</span>
-              <span class="adm-badge adm-badge--warning">Demo</span>
+              <?php if (!empty($admin_brand['demo_mode'])): ?><span class="adm-badge adm-badge--warning">Demo</span><?php endif; ?>
             </div>
-            <?php foreach ($demo_notifications as $note): ?>
-            <a
-              href="<?php echo e(admin_page_url('notifications.php')); ?>"
-              class="adm-dropdown__item"
-              role="menuitem"
-            >
-              <i data-lucide="<?php echo !empty($note['unread']) ? 'dot' : 'check'; ?>" aria-hidden="true"></i>
+            <a href="<?php echo e(admin_page_url('notifications.php')); ?>" class="adm-dropdown__item" role="menuitem">
+              <i data-lucide="bell" aria-hidden="true"></i>
               <span>
-                <strong style="display:block;color:var(--adm-text);font-size:0.8125rem;"><?php echo e($note['title']); ?></strong>
-                <span style="display:block;color:var(--adm-muted);font-size:0.75rem;"><?php echo e($note['detail']); ?> · <?php echo e($note['time']); ?></span>
+                <strong style="display:block;color:var(--adm-text);font-size:0.8125rem;">View Notifications</strong>
+                <span style="display:block;color:var(--adm-muted);font-size:0.75rem;">Open queue &amp; delivery logs</span>
               </span>
             </a>
-            <?php endforeach; ?>
           </div>
         </div>
 

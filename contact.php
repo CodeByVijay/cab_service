@@ -1,7 +1,7 @@
 <?php
 require_once __DIR__ . '/config/site.php';
 require_once __DIR__ . '/app/public-request.php';
-require_once __DIR__ . '/app/data/b2-masters.php';
+require_once __DIR__ . '/app/data/masters.php';
 require_once __DIR__ . '/app/data/crm.php';
 require_once __DIR__.'/app/special-trips.php';
 

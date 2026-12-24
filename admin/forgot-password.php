@@ -1,7 +1,6 @@
 <?php
 /**
- * Admin Forgot Password Page (UI Only)
- * No email delivery, OTP, reset tokens, or backend recovery logic in this phase.
+ * Admin Forgot Password Page
  */
 require_once __DIR__ . '/includes/admin-config.php';
 require_once __DIR__ . '/../app/auth.php';

@@ -110,7 +110,15 @@
               <div data-payment-cash>
                 <?php billing_field('collection_stage','Cash collection stage',$input,'select',true,[
                     'office'=>'At office','booking'=>'During booking','before-trip'=>'Before trip','during-trip'=>'During trip','after-trip'=>'After trip']);
-                billing_field('collected_by','Collector administrator ID (blank uses your account)',$input,'number'); ?>
+                $cashOptions=cash_options($db);
+                billing_field('collector_type','Collector type',$input+['collector_type'=>'staff'],'select',true,['staff'=>'Staff / admin','driver'=>'Assigned driver']);
+                ?><div data-collector-choice="staff"><?php
+                billing_field('collected_by','Collector',$input+['collected_by'=>(string)$actor],'select',true,
+                    [''=>'Select staff']+array_column($cashOptions['staff'],'name','id'));
+                ?></div><div data-collector-choice="driver"><?php
+                billing_field('collector_driver_id','Assigned driver',$input,'select',true,
+                    [''=>'Select assigned driver']+array_column($cashOptions['driver'],'name','id'));
+                ?></div><?php ?>
                 <?php if (($paymentSettings['cash_policy'] ?? '')==='trusted' && cab_admin_can($db,$actor,'payments.payment-transactions.cash-direct')): ?>
                   <label class="adm-checkbox-label"><input name="cash_direct" type="checkbox" value="1"> Verify this cash receipt now</label>
                 <?php endif; ?>
@@ -132,26 +140,19 @@
                 billing_field('exemption','Approved exemption reason (optional)',$input);
             }
             ?>
-            <fieldset class="adm-field mod-span-2" data-billing-type-group>
-              <legend class="adm-label">Billing Type (UI Foundation)</legend>
-              <div class="vc-radio-group">
-                <label class="vc-radio-pill"><input type="radio" name="billing_type" value="personal" checked> Personal Billing</label>
-                <label class="vc-radio-pill"><input type="radio" name="billing_type" value="company"> Company / Corporate Billing</label>
-              </div>
-              <p style="font-size:0.78rem;color:var(--adm-muted);margin-top:0.35rem;">Optional corporate metadata fields are prepared here; database persistence of extra corporate columns is pending Codex E3/E4.</p>
-              <div class="mod-form-grid mod-form-grid--3" data-corporate-billing-fields hidden style="margin-top:0.5rem;">
-                <label class="adm-field"><span class="adm-label">Company Legal Name</span><input type="text" class="adm-input" name="corp_company_name" disabled></label>
-                <label class="adm-field"><span class="adm-label">Accounts / Billing Email</span><input type="email" class="adm-input" name="corp_billing_email" disabled></label>
-                <label class="adm-field"><span class="adm-label">Employee Name</span><input type="text" class="adm-input" name="corp_employee_name" disabled></label>
-                <label class="adm-field"><span class="adm-label">Employee ID (optional)</span><input type="text" class="adm-input" name="corp_employee_id" disabled></label>
-                <label class="adm-field"><span class="adm-label">Department (optional)</span><input type="text" class="adm-input" name="corp_department" disabled></label>
-                <label class="adm-field"><span class="adm-label">Cost Centre (optional)</span><input type="text" class="adm-input" name="corp_cost_centre" disabled></label>
-                <label class="adm-field"><span class="adm-label">PO / Reference Number (optional)</span><input type="text" class="adm-input" name="corp_po_number" disabled></label>
+            <fieldset class="adm-field mod-span-2" data-booking-corporate-preview hidden>
+              <legend class="adm-label">Corporate Billing</legend>
+              <p>Billing identity and employee references use the saved booking snapshot.</p>
+              <div class="mod-form-grid mod-form-grid--3" data-corporate-billing-fields>
+                <?php foreach (['corp_company_name'=>'Company legal name']+corporate_booking_fields() as $key=>$label): ?>
+                <label class="adm-field"><span class="adm-label"><?php echo e($label); ?></span><input class="adm-input" data-corporate-preview="<?php echo e($key); ?>" readonly disabled></label>
+                <?php endforeach; ?>
               </div>
             </fieldset>
             <?php
         endif; ?>
       </div>
+      <?php if ($billingKind==='payment' && cab_admin_can($db,$actor,'payments.corporate-billing.allocate')): ?><label class="adm-btn adm-btn--ghost" data-corporate-payment hidden><input type="checkbox" name="corporate_payment" value="1" <?php echo ($input['corporate_payment'] ?? $_GET['corporate'] ?? '')==='1'?'checked':''; ?>> Corporate account payment / unallocated advance (requires a corporate booking)</label><?php endif; ?>
       <?php if ($billingKind==='payment'): ?><p>Manual payments are recorded as pending until staff verify receipt.</p><?php endif; ?>
       <div class="mod-form-actions"><button class="adm-btn adm-btn--primary"><?php echo e($createLabel); ?></button></div>
     </div>

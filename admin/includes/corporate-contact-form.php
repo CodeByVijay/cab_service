@@ -1,0 +1,3 @@
+<form method="post" class="mod-stack"><?php billing_hidden(); ?><input type="hidden" name="operation" value="contact"><input type="hidden" name="contact_id" value="<?php echo (int)($contactInput['contact_id'] ?? 0) ?: ''; ?>">
+<div class="mod-form-grid mod-form-grid--3"><?php foreach (['name'=>'Contact name','employee_id'=>'Employee ID','department'=>'Department','mobile'=>'Mobile','email'=>'Email'] as $key=>$label) {billing_field($key,$label,$contactInput,$key==='email'?'email':'text',$key==='name');}billing_field('status','Status',$contactInput+['status'=>'active'],'select',true,['active'=>'Active','inactive'=>'Inactive']); ?></div><div><button class="adm-btn adm-btn--soft">Save Contact</button></div>
+</form>

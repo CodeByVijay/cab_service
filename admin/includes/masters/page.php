@@ -2,7 +2,7 @@
 
 require_once __DIR__ . '/../admin-config.php';
 require_once __DIR__ . '/../../../app/auth.php';
-require_once __DIR__ . '/../../../app/data/b2-masters.php';
+require_once __DIR__ . '/../../../app/data/masters.php';
 require_once __DIR__ . '/validation.php';
 require_once __DIR__ . '/view-helpers.php';
 

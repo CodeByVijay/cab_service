@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/billing.php';
+require_once __DIR__ . '/corporate.php';
 
 function invoice_discount_share(int $taxable,int $discount,int $subtotal): int
 {
@@ -81,12 +82,14 @@ function invoice_fare(array $snapshot, array $actual, array $tax, string $place)
 
 function invoice_issue(PDO $db, int $bookingId, array $input, int $actor): int
 {
-    return billing_transaction($db, $bookingId, function (array $booking) use ($db,$bookingId,$input,$actor) {
-        $snapshot = booking_snapshot_latest($db, $bookingId);
-        $actual = trip_actual_record($db, $bookingId);
-        if ($booking['status'] !== 'completed' || !isset($actual['final_payable'])) {
-            throw new DomainException('Issue a final invoice after the trip is completed.');
+    $issuedNumber = '';
+    $issuedId = billing_transaction($db, $bookingId, function (array $booking) use ($db,$bookingId,$input,$actor,&$issuedNumber) {
+        require_once __DIR__.'/corporate.php';
+        $corporate=json_decode($booking['corporate_snapshot'] ?? 'null',true);
+        if (!$corporate) {
+            $q=$db->prepare("SELECT * FROM customers WHERE id=? AND customer_type='corporate'");$q->execute([$booking['customer_id']]);$corporate=$q->fetch() ?: null;
         }
+        if ($corporate) {corporate_require($db,$actor,'payments.corporate-billing.issue');}
         $key = billing_request_key($input['request_key'] ?? null);
         $query = $db->prepare('SELECT id,booking_id,issued_by FROM invoices WHERE request_key=?');
         $query->execute([$key]);
@@ -95,6 +98,25 @@ function invoice_issue(PDO $db, int $bookingId, array $input, int $actor): int
                 throw new DomainException('Reload the invoice form and try again.');
             }
             return (int)$existing['id'];
+        }
+        $batch=[$booking];
+        $ids=$input['corporate_booking_ids'] ?? [];
+        if ($ids) {
+            if (!$corporate || !is_array($ids) || count($ids)>100) {throw new DomainException('Select up to 100 corporate trips.');}
+            $ids=array_unique(array_map('pricing_id',$ids));sort($ids,SORT_NUMERIC);
+            if (!in_array($bookingId,$ids,true)) {throw new DomainException('Include the selected booking.');}
+            corporate_dates($input['period_start'] ?? '',$input['period_end'] ?? '');
+            $eligible=array_column(corporate_eligible($db,(int)$booking['customer_id'],$input['period_start'],$input['period_end']),null,'id');
+            $batch=[];
+            foreach ($ids as $tripId) {
+                if (!isset($eligible[$tripId])) {throw new DomainException('A selected trip is not eligible. Use a statement for trips already invoiced.');}
+                $batch[]=booking_detail($db,$tripId,true);
+            }
+        }
+        $snapshot = booking_snapshot_latest($db, $bookingId);
+        $actual = trip_actual_record($db, $bookingId);
+        if ($booking['status'] !== 'completed' || !isset($actual['final_payable'],$actual['completed_by'])) {
+            throw new DomainException('Issue a final invoice after the trip is completed.');
         }
         $summary = billing_summary($db,$booking,$snapshot,$actual);
         if ($summary['invoice_id']) {
@@ -136,7 +158,7 @@ function invoice_issue(PDO $db, int $bookingId, array $input, int $actor): int
         if ($billingState!=='' && !preg_match('/\A[0-9]{2}\z/',$billingState)) {
             throw new DomainException('Enter the two-digit customer billing state code.');
         }
-        $gstin = strtoupper(billing_text($input['gstin'] ?? null, 15));
+        $gstin = strtoupper(billing_text($corporate ? ($corporate['gstin'] ?? null) : ($input['gstin'] ?? null), 15));
         if ($gstin !== '' && !preg_match('/\A[0-9]{2}[A-Z0-9]{13}\z/', $gstin)) {
             throw new DomainException('Enter a valid customer GSTIN format.');
         }
@@ -147,7 +169,7 @@ function invoice_issue(PDO $db, int $bookingId, array $input, int $actor): int
         $query->execute([$booking['customer_id']]);
         $customerAddress = (string)$query->fetchColumn();
         $fare = invoice_fare($snapshot, $actual, $tax, $place);
-        $billingAddress = billing_text($input['billing_address'] ?? null,400) ?: $customerAddress;
+        $billingAddress = $corporate ? ($corporate['billing_address'] ?: ($corporate['registered_address'] ?: '')) : (billing_text($input['billing_address'] ?? null,400) ?: $customerAddress);
         $now = new DateTimeImmutable('now', cab_business_timezone());
         $year = (int)$now->format('Y');
         $prefix = $settings['prefix'] ?? 'INV';
@@ -180,17 +202,82 @@ function invoice_issue(PDO $db, int $bookingId, array $input, int $actor): int
                 'agreed_fare'=>$snapshot['payable']],
             'issue_date'=>$now->format('d M Y'),
         ];
+        if ($corporate) {
+            $details['customer']['name']=$corporate['company_legal_name'] ?: $corporate['name'];
+            $details['customer']['email']=$corporate['accounts_email'] ?: ($corporate['email'] ?? '');
+            $details['customer']['phone']=$corporate['mobile'] ?? '';
+            $details['corporate']=$corporate;
+            $references=json_decode($booking['corporate_details'] ?? 'null',true) ?: [];
+            foreach (corporate_booking_fields() as $field=>$label) {$details['customer'][substr($field,5)]=$references[$field] ?? '';}
+            if (!empty($references['corp_billing_email'])) {$details['customer']['email']=$references['corp_billing_email'];}
+            if (!empty($references['authorized_contact'])) {$details['customer']['authorized_contact']=$references['authorized_contact']['name'];}
+            $details['due_date']=$now->modify('+'.(int)$corporate['payment_terms_days'].' days')->format('Y-m-d');
+            $details['trips']=[];
+            $combined=['lines'=>[],'subtotal'=>0,'discount'=>0,'discount_name'=>'Agreed trip discounts','before_tax'=>0,'tax'=>[],'total'=>0];
+            $paid=0;
+            foreach ($batch as $tripBooking) {
+                $tripSnapshot=booking_snapshot_latest($db,(int)$tripBooking['id']);
+                $tripActual=trip_actual_record($db,(int)$tripBooking['id']);
+                $tripEstimate=json_decode($tripSnapshot['breakdown'],true,512,JSON_THROW_ON_ERROR);
+                if ($tripSnapshot['currency']!==$summary['currency']) {throw new DomainException('All selected trips must use the same currency.');}
+                $tripCorporate=json_decode($tripBooking['corporate_snapshot'] ?? 'null',true) ?: $corporate;
+                foreach (['company_legal_name','gstin','billing_address','registered_address'] as $field) {
+                    if (($tripCorporate[$field] ?? '')!==($corporate[$field] ?? '')) {throw new DomainException('Bill trips with different billing identities separately.');}
+                }
+                $tripTax=$tripEstimate['financial_terms']['tax'] ?? $settings;
+                $tripDate=crm_local($tripBooking['starts_at'],'Y-m-d');
+                if ((!empty($tripTax['effective_from']) && $tripDate<$tripTax['effective_from']) || (!empty($tripTax['effective_to']) && $tripDate>$tripTax['effective_to']) || $exemption!=='') {$tripTax['enabled']=false;}
+                foreach (['enabled','gst','gstin','state_code','rate'] as $field) {
+                    if (($tripTax[$field] ?? null)!==($tax[$field] ?? null)) {throw new DomainException('Bill trips with different tax policies separately.');}
+                }
+                $tripFare=invoice_fare($tripSnapshot,$tripActual,$tripTax,$place);
+                $tripRefs=json_decode($tripBooking['corporate_details'] ?? 'null',true) ?: [];
+                $tripSummary=billing_summary($db,$tripBooking,$tripSnapshot,$tripActual);$paid+=$tripSummary['net'];
+                $details['trips'][]=['reference'=>$tripBooking['reference'],'pickup_at'=>crm_local($tripBooking['starts_at']),
+                    'ended_at'=>crm_local($tripActual['ended_at']),'pickup'=>$tripBooking['pickup_address'],'drop'=>$tripBooking['drop_address'],
+                    'service'=>booking_modes(true)[$tripBooking['service']],'details'=>$tripRefs,'fare'=>$tripFare];
+                foreach (['subtotal','discount','before_tax','total'] as $field) {$combined[$field]+=$tripFare[$field];}
+                foreach ($tripFare['lines'] as $line) {$line['label']=$tripBooking['reference'].' · '.$line['label'];$combined['lines'][]=$line;}
+                foreach ($tripFare['tax'] as $label=>$amount) {$combined['tax'][$label]=($combined['tax'][$label] ?? 0)+$amount;}
+            }
+            $fare=$combined;$details['fare']=$fare;
+            $details['summary']['net']=$paid;$details['summary']['outstanding']=max(0,$fare['total']-$paid);
+            $details['period_start']=$input['period_start'] ?? null;$details['period_end']=$input['period_end'] ?? null;
+        }
+        if ($fare['total']>999999999999) {throw new DomainException('The combined invoice exceeds the supported amount. Select fewer trips.');}
         $db->prepare('INSERT INTO invoices(booking_id,request_key,number,snapshot,total,currency,issued_by) VALUES(?,?,?,?,?,?,?)')
             ->execute([$bookingId,$key,$number,json_encode($details,JSON_THROW_ON_ERROR),pricing_money($fare['total']),$summary['currency'],$actor]);
         $id = (int)$db->lastInsertId();
+        if ($corporate) {
+            $db->prepare('UPDATE invoices SET corporate_customer_id=?,due_date=?,period_start=?,period_end=? WHERE id=?')->execute([
+                $booking['customer_id'],$details['due_date'],$details['period_start'],$details['period_end'],$id]);
+            foreach ($batch as $tripBooking) {$db->prepare('INSERT INTO corporate_invoice_trips(invoice_id,booking_id) VALUES(?,?)')->execute([$id,$tripBooking['id']]);}
+        }
+        $issuedNumber = (string) $number;
         cab_record_activity($db,$actor,'payments.invoice.issue.'.$id,'success');
         return $id;
     });
+    if ($issuedId > 0) {
+        require_once __DIR__ . '/../notification-delivery.php';
+        $iCtx = notif_booking_context($db, $bookingId, [
+            'reference_type' => 'invoice',
+            'reference_id'   => $issuedId,
+            'document'       => ['type' => 'invoice', 'id' => $issuedId, 'booking_id' => $bookingId],
+            'variables'      => ['invoice_number' => $issuedNumber],
+        ]);
+        notif_queue_event_safe($db, 'invoice.generated', $iCtx);
+    }
+    return $issuedId;
 }
 
 function invoice_cancel(PDO $db, array $invoice, array $input, int $actor): void
 {
     billing_transaction($db,(int)$invoice['booking_id'],function () use ($db,$invoice,$input,$actor) {
+        if (!empty($invoice['corporate_customer_id'])) {
+            corporate_require($db,$actor,'payments.invoices.cancel');
+        }
+        $q=$db->prepare('SELECT id FROM corporate_payment_allocations WHERE invoice_id=? AND reversed_at IS NULL LIMIT 1');$q->execute([$invoice['id']]);
+        if ($q->fetchColumn()) {throw new DomainException('Reverse the invoice allocations before cancelling this invoice.');}
         $reason = billing_text($input['reason'] ?? null,400,true);
         $query = $db->prepare('UPDATE invoices SET active_slot=NULL,cancelled_at=UTC_TIMESTAMP(),cancelled_by=?,cancellation_reason=?
             WHERE id=? AND active_slot=1');
@@ -198,7 +285,68 @@ function invoice_cancel(PDO $db, array $invoice, array $input, int $actor): void
         if (!$query->rowCount()) {
             throw new DomainException('The invoice is already cancelled.');
         }
+        $db->prepare('UPDATE corporate_invoice_trips SET active_slot=NULL WHERE invoice_id=?')->execute([$invoice['id']]);
         cab_record_activity($db,$actor,'payments.invoice.cancel.'.$invoice['id'],'success');
         return (int)$invoice['id'];
     });
+}
+
+function invoice_auto_record_state(PDO $db, int $bookingId, string $status, ?string $error = null): void
+{
+    $safeError = $error !== null ? mb_substr(trim($error), 0, 255, 'UTF-8') : null;
+    $db->prepare('UPDATE bookings SET auto_invoice_status=?, auto_invoice_error=?, auto_invoice_attempted_at=UTC_TIMESTAMP() WHERE id=?')
+        ->execute([$status, $safeError, $bookingId]);
+}
+
+function invoice_auto_issue(PDO $db, int $bookingId, int $actor): array
+{
+    try {
+        $booking = booking_detail($db, $bookingId);
+        if (!$booking) {
+            return ['status' => 'failed', 'invoice_id' => null, 'error' => 'Booking not found.'];
+        }
+        $actual = trip_actual_record($db, $bookingId);
+        if ($booking['status'] !== 'completed' || !isset($actual['final_payable'], $actual['completed_by'])) {
+            return ['status' => 'skipped', 'invoice_id' => null, 'error' => 'Trip is not completed with an approved final fare.'];
+        }
+        $summary = billing_summary($db, $booking, null, $actual);
+        if ($summary['invoice_id']) {
+            invoice_auto_record_state($db, $bookingId, 'issued', null);
+            return ['status' => 'issued', 'invoice_id' => (int)$summary['invoice_id'], 'error' => null];
+        }
+        // Corporate trips configured for consolidated/periodic billing must not auto-issue individual invoices.
+        $corporate = json_decode($booking['corporate_snapshot'] ?? 'null', true);
+        if (!$corporate) {
+            $q = $db->prepare("SELECT * FROM customers WHERE id=? AND customer_type='corporate' LIMIT 1");
+            $q->execute([$booking['customer_id']]);
+            $corporate = $q->fetch() ?: null;
+        }
+        if ($corporate) {
+            $period = $corporate['billing_period'] ?? 'monthly';
+            // Consolidated billing eligibility is determined strictly by billing_period,
+            // never by payment_arrangement ('credit' per-trip accounts still receive individual invoices).
+            if ($period !== 'per-trip') {
+                $msg = 'Corporate consolidated billing: issue via Corporate Billing.';
+                invoice_auto_record_state($db, $bookingId, 'skipped', $msg);
+                return ['status' => 'skipped', 'invoice_id' => null, 'error' => $msg];
+            }
+        }
+        // Deterministic request key prevents duplicate invoices across retries or concurrent requests.
+        $requestKeyHex = hash('sha256', 'auto-invoice:' . $bookingId);
+        $invoiceId = invoice_issue($db, $bookingId, ['request_key' => $requestKeyHex], $actor);
+        invoice_auto_record_state($db, $bookingId, 'issued', null);
+        return ['status' => 'issued', 'invoice_id' => $invoiceId, 'error' => null];
+    } catch (DomainException $failure) {
+        $msg = $failure->getMessage();
+        invoice_auto_record_state($db, $bookingId, 'failed', $msg);
+        return ['status' => 'failed', 'invoice_id' => null, 'error' => $msg];
+    } catch (Throwable $failure) {
+        $msg = 'Automatic invoice generation failed. Retry from booking billing actions.';
+        error_log('VeloCab: auto invoice failed for booking ' . $bookingId);
+        try {
+            invoice_auto_record_state($db, $bookingId, 'failed', $msg);
+        } catch (Throwable $ignored) {
+        }
+        return ['status' => 'failed', 'invoice_id' => null, 'error' => $msg];
+    }
 }

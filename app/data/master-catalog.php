@@ -107,6 +107,7 @@ function b2_catalog(): array
             'fields' => [
                 'name' => ['Vehicle name', 'text', true, 120], 'registration' => ['Registration number', 'text', true, 32],
                 'category_id' => ['Category', 'ref', true, ['vehicle_categories', 'name']],
+                'vendor_id' => ['Attached vendor (blank for company owned)', 'ref', false, ['vendors','name']],
                 'make' => ['Make', 'text', false, 80], 'model' => ['Model', 'text', false, 80],
                 'model_year' => ['Manufacturing year', 'int', false, [1886, (int) date('Y') + 1]],
                 'fuel' => ['Fuel type', 'select', true, ['cng'=>'CNG', 'petrol'=>'Petrol', 'diesel'=>'Diesel', 'hybrid'=>'Hybrid', 'electric'=>'Electric', 'other'=>'Other'], 'petrol'],

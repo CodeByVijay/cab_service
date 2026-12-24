@@ -1,7 +1,7 @@
 <?php
 /**
  * Data/Model functions for Admin Users, Roles & Permissions, Activity Logs, and My Account.
- * Reuses existing B1 tables, permissions, owner triggers and cab_record_activity().
+ * Reuses existing auth tables, permissions, owner triggers and cab_record_activity().
  */
 
 function staff_module_labels(): array

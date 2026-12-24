@@ -207,8 +207,7 @@ function settings_integration_save(PDO $db, array $input, array $existing, int $
         throw new DomainException('At least one distance calculation source must remain enabled.');
     }
 
-    // Note: Private server-side API credentials are intentionally NOT persisted here
-    // until Codex implements encrypted/environment-backed secret storage in E4.
+    // Note: Private server-side API credentials are not persisted without encrypted/environment-backed storage.
     $data = [
         'google_maps' => [
             'enabled'              => $mapsEnabled,
@@ -225,4 +224,113 @@ function settings_integration_save(PDO $db, array $input, array $existing, int $
         ],
     ];
     settings_store($db, 'integrations', $data, $actorId, 'settings.integration-settings.edit');
+}
+
+function settings_demo_installation(): bool
+{
+    try {
+        $config = cab_database_config();
+        return !empty($config['demo_installation']);
+    } catch (Throwable $e) {
+        return false;
+    }
+}
+
+function settings_demo_mode(PDO $db): bool
+{
+    if (!settings_demo_installation()) {
+        return false;
+    }
+    $saved = settings_load($db, 'demo-mode', ['demo' => ['enabled' => false]]);
+    return !empty($saved['demo']['enabled']);
+}
+
+function settings_demo_mode_save(PDO $db, bool $enabled, int $actorId): void
+{
+    if ($enabled && !settings_demo_installation()) {
+        throw new DomainException('Demo Mode can only be enabled on an explicitly configured dedicated demo installation (demo_installation => true in config/database.local.php).');
+    }
+    settings_store($db, 'demo-mode', ['demo' => ['enabled' => $enabled]], $actorId, 'settings.demo-mode.edit');
+}
+
+function settings_enabled_public_services(array $bookingSettings): array
+{
+    $map = [
+        'one-way'    => 'one_way',
+        'round-trip' => 'round_trip',
+        'in-city'    => 'local_cab',
+        'hourly'     => 'hourly_rental',
+        'airport'    => 'airport',
+    ];
+    $services = $bookingSettings['services'] ?? [];
+    $enabled = [];
+    foreach ($map as $internal => $public) {
+        if (!array_key_exists($internal, $services) || !empty($services[$internal])) {
+            $enabled[] = $public;
+        }
+    }
+    return $enabled;
+}
+
+function settings_validate_booking_time(DateTimeImmutable $pickup, array $bookingSettings, ?DateTimeZone $zone = null): void
+{
+    $zone = $zone ?? cab_business_timezone();
+    $now = new DateTimeImmutable('now', $zone);
+    $pickupLocal = $pickup->setTimezone($zone);
+    $rules = $bookingSettings['time_rules'] ?? [];
+    $minAdvance = max(0, (int) ($rules['min_advance_minutes'] ?? 0));
+    $maxDays = max(1, (int) ($rules['max_future_days'] ?? 365));
+    $sameDayEnabled = !array_key_exists('same_day_enabled', $rules) || !empty($rules['same_day_enabled']);
+    $sameDayNotice = max(0, (int) ($rules['same_day_notice_minutes'] ?? 0));
+
+    $diffSeconds = $pickupLocal->getTimestamp() - $now->getTimestamp();
+    if ($diffSeconds <= 0) {
+        throw new DomainException('Choose a future pickup time.');
+    }
+
+    $isSameDay = $pickupLocal->format('Y-m-d') === $now->format('Y-m-d');
+    if ($isSameDay && !$sameDayEnabled) {
+        throw new DomainException('Same-day bookings are currently disabled. Please choose a pickup date starting tomorrow.');
+    }
+
+    $requiredMinutes = $minAdvance;
+    if ($isSameDay && $sameDayNotice > $requiredMinutes) {
+        $requiredMinutes = $sameDayNotice;
+    }
+    if ($requiredMinutes > 0 && $diffSeconds < ($requiredMinutes * 60)) {
+        throw new DomainException('Pickup time must be at least ' . $requiredMinutes . ' minutes from now.');
+    }
+
+    $maxDate = $now->modify('+' . $maxDays . ' days')->setTime(23, 59, 59);
+    if ($pickupLocal->getTimestamp() > $maxDate->getTimestamp()) {
+        throw new DomainException('Bookings cannot be made more than ' . $maxDays . ' days in advance.');
+    }
+}
+
+function settings_validate_modification_notice(string $startsAtUtc, array $bookingSettings, string $kind = 'modification'): void
+{
+    $mod = $bookingSettings['modification'] ?? [];
+    $modEnabled = !array_key_exists('modification_enabled', $mod) || !empty($mod['modification_enabled']);
+    $rescheduleEnabled = !array_key_exists('reschedule_enabled', $mod) || !empty($mod['reschedule_enabled']);
+
+    if ($kind === 'reschedule' && !$rescheduleEnabled) {
+        throw new DomainException('Booking rescheduling is currently disabled in Booking Settings.');
+    }
+    if (!$modEnabled) {
+        throw new DomainException('Booking modifications are currently disabled in Booking Settings.');
+    }
+
+    $noticeMinutes = max(0, (int) ($mod['min_notice_minutes'] ?? 0));
+    if ($noticeMinutes <= 0 || $startsAtUtc === '') {
+        return;
+    }
+    $utc = new DateTimeZone('UTC');
+    $start = DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $startsAtUtc, $utc);
+    if (!$start) {
+        return;
+    }
+    $remaining = $start->getTimestamp() - time();
+    if ($remaining < ($noticeMinutes * 60)) {
+        throw new DomainException('Changes require at least ' . $noticeMinutes . ' minutes notice before pickup.');
+    }
 }

@@ -23,7 +23,8 @@ try {
     }
     $masters=booking_options($db);
     $params=($_SERVER['REQUEST_METHOD'] ?? '')==='POST' ? $_POST : $_GET;
-    $input=booking_public_search($params,$masters,$site['enabled_services']);
+    $bookingSettings=settings_load($db,'booking-settings',settings_booking_defaults());
+    $input=booking_public_search($params,$masters,$site['enabled_services'],$bookingSettings);
     $serviceLabel=booking_modes()[$input['service']];
     $now=time();
     $previousQuotes=array_filter($_SESSION['booking_quotes'] ?? [], static function (array $quote) use ($now) {

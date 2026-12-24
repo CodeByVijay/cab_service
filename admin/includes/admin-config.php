@@ -81,7 +81,7 @@ function admin_page_url(string $page): string
 
 /**
  * Centralized White-Label Admin Branding Configuration
- * Static defaults sourced from config/site.php for UI phase.
+ * Defaults sourced from config/site.php until database company settings load.
  */
 $admin_brand = [
     // Identity

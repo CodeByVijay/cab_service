@@ -2,6 +2,7 @@
 require_once __DIR__ . '/includes/admin-config.php';
 require_once __DIR__ . '/../app/auth.php';
 require_once __DIR__ . '/../app/data/notifications.php';
+require_once __DIR__ . '/../app/notification-delivery.php';
 require_once __DIR__ . '/includes/billing-fields.php';
 
 $active_menu    = 'settings';
@@ -16,16 +17,62 @@ $canTest        = cab_admin_can($db, $actor, 'settings.email-configuration.test'
 
 $extra_css = ['assets/css/modules.css', 'assets/css/billing.css'];
 $extra_js  = ['assets/js/modules.js', 'assets/js/notifications.js'];
-$saved     = notif_company_config($db, 'email', notif_email_defaults($site));
+$saved       = notif_company_config($db, 'email', notif_email_defaults($site));
 $hasPassword = !empty($saved['password']);
-$error     = '';
-$notice    = $_SESSION['email_config_notice'] ?? '';
-unset($_SESSION['email_config_notice']);
+$keyReady    = cab_secret_key_configured();
+$demoBlocked = notif_demo_blocked();
+$error       = '';
+$notice      = $_SESSION['email_config_notice'] ?? '';
+$testNotice  = $_SESSION['email_config_test_notice'] ?? '';
+$testError   = $_SESSION['email_config_test_error'] ?? '';
+unset($_SESSION['email_config_notice'], $_SESSION['email_config_test_notice'], $_SESSION['email_config_test_error']);
 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
-    if (!$canEdit || !cab_csrf_valid($_POST['csrf'] ?? null)) {
+    if (!cab_csrf_valid($_POST['csrf'] ?? null)) {
         http_response_code(403);
         exit('Access denied or expired form.');
+    }
+    $action = is_string($_POST['action'] ?? null) ? $_POST['action'] : 'save';
+
+    if ($action === 'test_connection' || $action === 'test_email') {
+        if (!$canTest) {
+            http_response_code(403);
+            exit('Access denied.');
+        }
+        if ($demoBlocked) {
+            $_SESSION['email_config_test_error'] = 'External SMTP tests and test emails are blocked on dedicated demo installations.';
+        } elseif ($action === 'test_connection') {
+            $res = notif_smtp_test_connection($saved);
+            if ($res['ok']) {
+                $_SESSION['email_config_test_notice'] = $res['message'];
+            } else {
+                $_SESSION['email_config_test_error'] = $res['message'];
+            }
+            cab_record_activity($db, $actor, 'settings.email-configuration.test-connection', $res['ok'] ? 'success' : 'failed');
+        } else {
+            $recipient = notif_clean_email((string) ($_POST['test_recipient'] ?? ''));
+            if ($recipient === '') {
+                $_SESSION['email_config_test_error'] = 'Enter a valid test recipient email address.';
+            } else {
+                $company = (string) ($site['business_name'] ?? 'VeloCab');
+                $subject = 'SMTP Test Email — ' . $company;
+                $body = '<p>Hello,</p><p>This is a test email from <strong>' . e($company) . '</strong> confirming that your SMTP configuration accepted this message.</p><p>Sent at: ' . gmdate('Y-m-d H:i:s') . ' UTC</p>';
+                $res = notif_send_email($saved, $recipient, 'Test Recipient', $subject, $body, true);
+                if ($res['ok']) {
+                    $_SESSION['email_config_test_notice'] = $res['summary'] . ' (Note: provider acceptance does not guarantee inbox delivery.)';
+                } else {
+                    $_SESSION['email_config_test_error'] = $res['error'] ?: 'Test email failed.';
+                }
+                cab_record_activity($db, $actor, 'settings.email-configuration.test-email', $res['ok'] ? 'success' : 'failed');
+            }
+        }
+        header('Location: ' . admin_page_url('email-configuration.php'), true, 303);
+        exit;
+    }
+
+    if (!$canEdit) {
+        http_response_code(403);
+        exit('Access denied.');
     }
     try {
         notif_email_save($db, $_POST, $saved, $actor);
@@ -44,10 +91,16 @@ require __DIR__ . '/includes/app-header.php';
   <div class="mod-head">
     <div>
       <h1 class="mod-head__title">Email Configuration</h1>
-      <p class="mod-head__sub">Configure SMTP settings for future E4 email delivery. Saved passwords are never displayed.</p>
+      <p class="mod-head__sub">Configure SMTP settings for email delivery via local PHPMailer. Saved passwords are encrypted at rest and never displayed.</p>
     </div>
   </div>
 
+  <?php if (!$keyReady): ?>
+    <div class="adm-alert adm-alert--warning" role="alert">Encryption key missing: set <code>app_secret_key</code> (32+ random characters) in <code>config/database.local.php</code> before saving a new SMTP password.</div>
+  <?php endif; ?>
+  <?php if ($demoBlocked): ?>
+    <div class="adm-alert adm-alert--info" role="status">Dedicated demo installation: external SMTP connections and test emails are blocked server-side regardless of Demo Mode.</div>
+  <?php endif; ?>
   <?php if ($error): ?><div class="adm-alert adm-alert--warning" role="alert"><?php echo e($error); ?></div><?php endif; ?>
   <?php if ($notice): ?><div class="adm-alert adm-alert--success" role="status"><?php echo e($notice); ?></div><?php endif; ?>
 
@@ -126,16 +179,21 @@ require __DIR__ . '/includes/app-header.php';
 
   <section class="adm-card"><div class="adm-card__body mod-stack">
     <h2 class="adm-card__title">Test Configuration</h2>
-    <div class="adm-alert adm-alert--info" role="status">Integration pending: SMTP connection tests and test email delivery are disabled until Codex implements the E4 email adapter.</div>
-    <div class="mod-form-grid mod-form-grid--3">
-      <label class="adm-field"><span class="adm-label">Test Recipient Email</span>
-        <input type="email" class="adm-input" placeholder="recipient@example.com" disabled>
-      </label>
-    </div>
-    <div class="mod-form-actions">
-      <button type="button" class="adm-btn adm-btn--soft" disabled <?php echo $canTest ? '' : 'title="Permission required"'; ?>>Test SMTP Connection</button>
-      <button type="button" class="adm-btn adm-btn--primary" disabled <?php echo $canTest ? '' : 'title="Permission required"'; ?>>Send Test Email</button>
-    </div>
+    <?php if ($testNotice): ?><div class="adm-alert adm-alert--success" role="status"><?php echo e($testNotice); ?></div><?php endif; ?>
+    <?php if ($testError): ?><div class="adm-alert adm-alert--warning" role="alert"><?php echo e($testError); ?></div><?php endif; ?>
+    <p style="font-size:0.84375rem;color:var(--adm-muted);">Tests use the currently saved configuration. Save changes first before running a test.</p>
+    <form method="post" class="mod-stack">
+      <?php billing_hidden(); ?>
+      <div class="mod-form-grid mod-form-grid--3">
+        <label class="adm-field"><span class="adm-label">Test Recipient Email</span>
+          <input type="email" class="adm-input" name="test_recipient" placeholder="recipient@example.com" <?php echo ($canTest && !$demoBlocked) ? '' : 'disabled'; ?>>
+        </label>
+      </div>
+      <div class="mod-form-actions">
+        <button type="submit" name="action" value="test_connection" class="adm-btn adm-btn--soft" <?php echo ($canTest && !$demoBlocked) ? '' : 'disabled'; ?>>Test SMTP Connection</button>
+        <button type="submit" name="action" value="test_email" class="adm-btn adm-btn--primary" <?php echo ($canTest && !$demoBlocked) ? '' : 'disabled'; ?>>Send Test Email</button>
+      </div>
+    </form>
   </div></section>
 </div>
 <?php require __DIR__ . '/includes/app-footer.php'; ?>

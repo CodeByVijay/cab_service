@@ -120,10 +120,19 @@ function booking_create(PDO $db,array $quote,array $contact,string $request,stri
         }
         if ($actor===null && $agreed===null) {
             $quote=booking_quote_input($db,$quote,false);
+            $bookingSettings = settings_load($db,'booking-settings',settings_booking_defaults());
+            if (array_key_exists($quote['service'],$bookingSettings['services']) && empty($bookingSettings['services'][$quote['service']])) {
+                throw new DomainException('This booking service is currently disabled.');
+            }
             booking_public_scope($quote,booking_options($db));
         }
-        $trip=pricing_context($db,$quote,cab_business_timezone());
-        if ($trip['start']->getTimestamp() <= time()) {throw new DomainException('Select a future pickup time.');}
+        $zone=cab_business_timezone();
+        $trip=pricing_context($db,$quote,$zone);
+        if ($actor===null && $agreed===null) {
+            settings_validate_booking_time($trip['start'],$bookingSettings,$zone);
+        } elseif ($trip['start']->getTimestamp() <= time()) {
+            throw new DomainException('Select a future pickup time.');
+        }
         $category=$trip['service']==='driver-only' && $agreed!==null ? null : pricing_active_master($db,'vehicle_categories',$trip['category_id']);
         if ($actor===null && $category && !(int)$category['visible']) {throw new DomainException('This category is no longer published.');}
         if ($category && ($contact['passengers']>(int)$category['seats'] || $contact['luggage']>(int)$category['luggage'])) {
@@ -147,23 +156,38 @@ function booking_create(PDO $db,array $quote,array $contact,string $request,stri
             $customer=(int)$lead['customer_id'];
         }
         $customer=$customer??crm_resolve_customer($db,$contact,$actor===null?'web':'walk-in');
-        booking_customer_active($db,$customer);
+        $account=booking_customer_active($db,$customer);
         $reference='VC-'.strtoupper(bin2hex(random_bytes(12)));
         $tracking=bin2hex(random_bytes(24));
+        $directToken=bin2hex(random_bytes(32));
+        $directExpiry=gmdate('Y-m-d H:i:s',time()+90*86400);
         $utc=new DateTimeZone('UTC');
         $end=$trip['end'];
         $quotedEnd=$end ? $end->setTimezone($utc)->format('Y-m-d H:i:s')
             : ($trip['minutes']===null ? null : gmdate('Y-m-d H:i:s',$trip['start']->getTimestamp()+60*$trip['minutes']));
-        $insert=$db->prepare('INSERT INTO bookings(reference,request_key,tracking_hash,customer_id,enquiry_id,source,created_by,service,category_id,
+        $insert=$db->prepare('INSERT INTO bookings(reference,request_key,tracking_hash,direct_tracking_hash,direct_tracking_expires_at,customer_id,enquiry_id,source,created_by,service,category_id,
           pickup_id,drop_id,location_id,area_id,airport_id,terminal_id,package_id,direction,starts_at,return_at,quoted_end_at,
           customer_name,customer_mobile,customer_email,pickup_address,drop_address,passengers,luggage,flight,requirements,terms_accepted_at)
-          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP())');
-        $insert->execute([$reference,$requestHash,hash('sha256',$tracking,true),$customer,$enquiry,$actor===null?'web':'admin',$actor,$trip['service'],$trip['category_id'],
+          VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,UTC_TIMESTAMP())');
+        $insert->execute([$reference,$requestHash,hash('sha256',$tracking,true),hash('sha256',$directToken,true),$directExpiry,$customer,$enquiry,$actor===null?'web':'admin',$actor,$trip['service'],$trip['category_id'],
             $trip['pickup_id'],$trip['drop_id'],$trip['location_id'],$trip['area_id'],$trip['airport_id'],$trip['terminal_id'],$trip['package_id'],$trip['direction'] ?: null,
             $trip['start']->setTimezone($utc)->format('Y-m-d H:i:s'),$end?$end->setTimezone($utc)->format('Y-m-d H:i:s'):null,
             $quotedEnd,$contact['name'],$contact['mobile'],$contact['email'],
             $contact['pickup_address'],$contact['drop_address'],$contact['passengers'],$contact['luggage'],$contact['flight'],$contact['requirements']]);
         $id=(int)$db->lastInsertId();
+        if ($account['customer_type']==='corporate') {
+            require_once __DIR__.'/corporate.php';
+            $corporate=corporate_booking_values($db,$account,$actor===null?[]:($contact['corporate_input'] ?? []));
+            if (!empty($estimate['corporate_billing']) && (int)$estimate['corporate_billing']['id']===$customer) {
+                $corporate['corporate_snapshot']=json_encode($estimate['corporate_billing'],JSON_THROW_ON_ERROR);
+            }
+            if (billing_minor($corporate['corporate_advance'])>billing_minor($estimate['payable'])) {throw new DomainException('The corporate advance cannot exceed the accepted fare.');}
+            $db->prepare('UPDATE bookings SET corporate_details=?,corporate_snapshot=?,payment_arrangement=?,corporate_advance=? WHERE id=?')->execute(array_merge(array_values($corporate),[$id]));
+            $estimate['corporate_billing']=json_decode($corporate['corporate_snapshot'],true);
+            $estimate['corporate_details']=json_decode($corporate['corporate_details'],true);
+            $estimate['corporate_payment_arrangement']=['mode'=>$corporate['payment_arrangement'],'advance'=>$corporate['corporate_advance']];
+            $estimate['commercial_arrangement']=isset($estimate['quotation'])?'quotation':(!empty($estimate['discount']['id'])?'approved-discount':'standard');
+        }
         if (isset($agreed['quotation']['group_code'])) {
             $db->prepare('UPDATE bookings SET group_code=? WHERE id=?')->execute([$agreed['quotation']['group_code'],$id]);
         }
@@ -178,8 +202,30 @@ function booking_create(PDO $db,array $quote,array $contact,string $request,stri
             cab_record_activity($db,$actor,'crm.enquiries-leads.convert','success');
         }
         cab_record_activity($db,$actor,'bookings.create-booking.create','success');
-        if ($ownsTransaction) {$db->commit();}
-        return ['id'=>$id,'reference'=>$reference,'tracking'=>$tracking];
+        if ($ownsTransaction) {
+            $db->commit();
+            require_once __DIR__ . '/../notification-delivery.php';
+            notif_queue_event_safe($db, 'booking.requested', notif_booking_context($db, $id, [
+                'direct_tracking_token' => $directToken,
+                'document' => ['type' => 'confirmation', 'id' => $id, 'booking_id' => $id],
+            ]));
+            $advRequired = isset($estimate['financial_terms']['advance']['required'])
+                ? (int) $estimate['financial_terms']['advance']['required']
+                : 0;
+            if ($advRequired > 0) {
+                $advCurrency = (string) ($estimate['currency'] ?? 'INR');
+                $advDeadline = (string) ($estimate['financial_terms']['advance']['deadline'] ?? '');
+                notif_queue_event_safe($db, 'payment.advance_required', notif_booking_context($db, $id, [
+                    'direct_tracking_token' => $directToken,
+                    'dedupe_suffix' => 'booking-create',
+                    'variables' => [
+                        'required_advance' => $advCurrency . ' ' . pricing_money($advRequired),
+                        'advance_deadline' => $advDeadline,
+                    ],
+                ]));
+            }
+        }
+        return ['id'=>$id,'reference'=>$reference,'tracking'=>$tracking,'direct_token'=>$directToken,'direct_expires_at'=>$directExpiry];
     } catch (Throwable $failure) {
         if ($ownsTransaction && $db->inTransaction()) {$db->rollBack();}
         throw $failure;
@@ -235,6 +281,174 @@ function booking_tracking_record(PDO $db,string $reference,?string $token,?int $
     return $row;
 }
 
+function booking_tracking_settings(PDO $db): array
+{
+    require_once __DIR__.'/system-settings.php';
+    $defaults = settings_booking_defaults();
+    $saved = settings_load($db, 'booking-settings', $defaults);
+    $tracking = $saved['tracking'] ?? $defaults['tracking'];
+    $mobileRef = !empty($tracking['mobile_reference_enabled']);
+    $directLink = !empty($tracking['direct_link_enabled']);
+    // Ensure at least one implemented tracking method remains available.
+    if (!$mobileRef && !$directLink) {
+        $mobileRef = true;
+        $directLink = true;
+    }
+    return [
+        'mobile_reference_enabled' => $mobileRef,
+        'direct_link_enabled' => $directLink,
+        'mobile_otp_enabled' => false,
+    ];
+}
+
+function booking_normalize_mobile(string $mobile): string
+{
+    return preg_replace('/[^0-9]/', '', $mobile);
+}
+
+function booking_tracking_basic(PDO $db, string $reference, string $mobile): ?array
+{
+    $reference = strtoupper(trim($reference));
+    $digits = booking_normalize_mobile($mobile);
+    if (!preg_match('/\AVC-[A-F0-9]{24}\z/', $reference) || strlen($digits) < 7 || strlen($digits) > 15) {
+        return null;
+    }
+    $q = $db->prepare('SELECT b.id, b.reference, b.service, b.starts_at, b.status, b.customer_mobile,
+            c.name AS category, p.name AS pickup_label, d.name AS drop_label, l.name AS city_label,
+            a.name AS airport_name
+        FROM bookings b
+        LEFT JOIN vehicle_categories c ON c.id = b.category_id
+        LEFT JOIN locations p ON p.id = b.pickup_id
+        LEFT JOIN locations d ON d.id = b.drop_id
+        LEFT JOIN locations l ON l.id = b.location_id
+        LEFT JOIN airports a ON a.id = b.airport_id
+        WHERE b.reference = ?
+        LIMIT 1');
+    $q->execute([$reference]);
+    $row = $q->fetch();
+    if (!$row) {
+        return null;
+    }
+    $stored = booking_normalize_mobile((string)$row['customer_mobile']);
+    $match = ($stored !== '' && hash_equals($stored, $digits));
+    if (!$match && strlen($stored) >= 10 && strlen($digits) >= 10) {
+        $match = hash_equals(substr($stored, -10), substr($digits, -10));
+    }
+    if (!$match) {
+        return null;
+    }
+    // Return basic booking status only — no PII, full addresses, driver, payment, corporate or document data.
+    return [
+        'id' => (int)$row['id'],
+        'reference' => $row['reference'],
+        'service' => $row['service'],
+        'starts_at' => $row['starts_at'],
+        'status' => $row['status'],
+        'category' => $row['category'] ?: 'Driver only',
+        'pickup_label' => $row['pickup_label'] ?: ($row['city_label'] ?: null),
+        'drop_label' => $row['drop_label'] ?: ($row['airport_name'] ?: null),
+    ];
+}
+
+function booking_tracking_direct(PDO $db, string $token): ?array
+{
+    $token = strtolower(trim($token));
+    if (!preg_match('/\A[0-9a-f]{64}\z/', $token)) {
+        return null;
+    }
+    $hash = hash('sha256', $token, true);
+    $q = $db->prepare('SELECT id, direct_tracking_expires_at, direct_tracking_revoked_at
+        FROM bookings
+        WHERE direct_tracking_hash = ?
+        LIMIT 1');
+    $q->execute([$hash]);
+    $row = $q->fetch();
+    if (!$row) {
+        return null;
+    }
+    if (!empty($row['direct_tracking_revoked_at'])) {
+        return null;
+    }
+    if (!empty($row['direct_tracking_expires_at']) && $row['direct_tracking_expires_at'] <= gmdate('Y-m-d H:i:s')) {
+        return null;
+    }
+    return booking_tracking_record($db, '', null, (int)$row['id']);
+}
+
+function booking_direct_link_regenerate(PDO $db, int $bookingId, int $actor, int $expiryDays = 90): string
+{
+    $expiryDays = max(1, min(365, $expiryDays));
+    $token = bin2hex(random_bytes(32));
+    $hash = hash('sha256', $token, true);
+    $expiresAt = gmdate('Y-m-d H:i:s', time() + $expiryDays * 86400);
+    $q = $db->prepare('UPDATE bookings
+        SET direct_tracking_hash = ?, direct_tracking_expires_at = ?, direct_tracking_revoked_at = NULL
+        WHERE id = ?');
+    $q->execute([$hash, $expiresAt, $bookingId]);
+    if (!$q->rowCount()) {
+        $check = $db->prepare('SELECT id FROM bookings WHERE id = ?');
+        $check->execute([$bookingId]);
+        if (!$check->fetchColumn()) {
+            throw new DomainException('Booking not found.');
+        }
+    }
+    cab_record_activity($db, $actor, 'bookings.tracking.regenerate.' . $bookingId, 'success');
+    return $token;
+}
+
+function booking_direct_link_revoke(PDO $db, int $bookingId, int $actor): void
+{
+    $q = $db->prepare('UPDATE bookings
+        SET direct_tracking_revoked_at = UTC_TIMESTAMP()
+        WHERE id = ? AND direct_tracking_hash IS NOT NULL AND direct_tracking_revoked_at IS NULL');
+    $q->execute([$bookingId]);
+    cab_record_activity($db, $actor, 'bookings.tracking.revoke.' . $bookingId, 'success');
+}
+
+function booking_direct_link_status(PDO $db, int $bookingId): array
+{
+    $q = $db->prepare('SELECT direct_tracking_hash IS NOT NULL AS has_token,
+            direct_tracking_expires_at, direct_tracking_revoked_at
+        FROM bookings WHERE id = ? LIMIT 1');
+    $q->execute([$bookingId]);
+    $row = $q->fetch();
+    if (!$row || empty($row['has_token'])) {
+        return ['state' => 'none', 'expires_at' => null, 'revoked_at' => null];
+    }
+    if (!empty($row['direct_tracking_revoked_at'])) {
+        return ['state' => 'revoked', 'expires_at' => $row['direct_tracking_expires_at'], 'revoked_at' => $row['direct_tracking_revoked_at']];
+    }
+    if (!empty($row['direct_tracking_expires_at']) && $row['direct_tracking_expires_at'] <= gmdate('Y-m-d H:i:s')) {
+        return ['state' => 'expired', 'expires_at' => $row['direct_tracking_expires_at'], 'revoked_at' => null];
+    }
+    return ['state' => 'active', 'expires_at' => $row['direct_tracking_expires_at'], 'revoked_at' => null];
+}
+
+function booking_direct_link_active_hash(PDO $db, int $bookingId, string $expectedHashHex): bool
+{
+    $q = $db->prepare('SELECT direct_tracking_hash, direct_tracking_expires_at, direct_tracking_revoked_at
+        FROM bookings WHERE id = ? LIMIT 1');
+    $q->execute([$bookingId]);
+    $row = $q->fetch();
+    if (!$row || empty($row['direct_tracking_hash']) || !empty($row['direct_tracking_revoked_at'])) {
+        return false;
+    }
+    if (!empty($row['direct_tracking_expires_at']) && $row['direct_tracking_expires_at'] <= gmdate('Y-m-d H:i:s')) {
+        return false;
+    }
+    return hash_equals(bin2hex($row['direct_tracking_hash']), $expectedHashHex);
+}
+
+function booking_tracking_url(string $token): string
+{
+    $rel = 'track-booking.php?token=' . urlencode($token);
+    if (function_exists('page_url')) {
+        return page_url($rel);
+    }
+    $prefix = function_exists('base_path') ? rtrim(base_path(), '/') : '';
+    return $prefix . '/' . $rel;
+}
+
 function booking_category_photo(PDO $db,int $category): ?array
 {
     $q=$db->prepare("SELECT f.mime_type,f.size_bytes,f.file_data FROM vehicle_categories c
@@ -257,7 +471,8 @@ function booking_admin_options(PDO $db): array
 {
     $options=booking_options($db,false);
     $options['fare_choices']=$db->query("SELECT id,name,category_id,service FROM fare_rules WHERE status='active' AND service<>'hourly' ORDER BY name,id")->fetchAll();
-    $options['customers']=$db->query("SELECT id,name,mobile,email FROM customers WHERE status='active' ORDER BY name,id")->fetchAll();
+    $options['customers']=$db->query("SELECT id,name,mobile,email,customer_type FROM customers WHERE status='active' ORDER BY name,id")->fetchAll();
+    $options['corporate_contacts']=$db->query("SELECT * FROM corporate_contacts WHERE status='active' ORDER BY name,id")->fetchAll();
     return $options;
 }
 
@@ -348,6 +563,11 @@ function booking_accept_revision(PDO $db,array $booking,array $quote,array $cont
         throw new DomainException('Release the existing assignment before accepting a changed trip.');
     }
     $trip=pricing_context($db,$quote,cab_business_timezone());
+    $bookingSettings=settings_load($db,'booking-settings',settings_booking_defaults());
+    $oldStart=DateTimeImmutable::createFromFormat('Y-m-d H:i:s',(string)$booking['starts_at'],new DateTimeZone('UTC'));
+    $newStartUtc=$trip['start']->setTimezone(new DateTimeZone('UTC'))->format('Y-m-d H:i:s');
+    $modKind=($oldStart && $oldStart->format('Y-m-d H:i:s')!==$newStartUtc) ? 'reschedule' : 'modification';
+    settings_validate_modification_notice((string)$booking['starts_at'],$bookingSettings,$modKind);
     if ($trip['start']->getTimestamp()<=time()) {
         throw new DomainException('The revised pickup time must be in the future.');
     }

@@ -19,7 +19,7 @@ function trip_ready(PDO $db,array $booking,?int $vehicle,int $driver,string $sta
     $driverOnly=$booking['service']==='driver-only';
     $v=null;
     if ($vehicle) {
-        $q=$db->prepare('SELECT category_id,status,availability,seats,luggage FROM vehicles WHERE id=? FOR UPDATE');
+        $q=$db->prepare('SELECT category_id,status,availability,seats,luggage,vendor_id FROM vehicles WHERE id=? FOR UPDATE');
         $q->execute([$vehicle]); $v=$q->fetch();
     }
     $q=$db->prepare('SELECT status,availability,licence_expiry FROM drivers WHERE id=? FOR UPDATE');
@@ -29,6 +29,11 @@ function trip_ready(PDO $db,array $booking,?int $vehicle,int $driver,string $sta
             || (int)$v['seats']<(int)$booking['passengers'] || (int)$v['luggage']<(int)$booking['luggage']
             || $v['status']!=='active' || $v['availability']!=='available'))) {
         throw new DomainException('Select available resources that meet the agreed service and capacity.');
+    }
+    if ($vehicle && !empty($v['vendor_id'])) {
+        require_once __DIR__.'/vendors.php';
+        $vendor=vendor_row($db,(int)$v['vendor_id'],true);
+        if (!$vendor || $vendor['status']!=='active') {throw new DomainException('The attached vehicle vendor is inactive.');}
     }
     $first=crm_local($start,'Y-m-d');
     $last=crm_local($end,'Y-m-d');
@@ -154,9 +159,12 @@ function trip_actual_values(array $input,array $actual,array $snapshot,bool $man
     foreach ($expenses as $expense) {
         if ($expense['payer']!=='operator') {continue;}
         if ($expense['status']==='pending') {throw new DomainException('Approve or reject each operator expense before completion.');}
-        if ($expense['status']==='approved') {
+        if ($expense['status']==='approved' && empty($expense['reversed_at'])) {
             $code=$expense['expense_code'];
-            $lines[$code]=($lines[$code] ?? 0)+billing_minor($expense['amount']);
+            if (!empty($expense['funding']) && ($estimate['expense_responsibility'][$code]['treatment'] ?? '')!=='actual') {
+                continue;
+            }
+            $lines[$code]=($lines[$code] ?? 0)+billing_minor($expense['approved_amount'] ?? $expense['amount']);
         }
     }
     if ($manual) {$lines['manual']=$manual;}
@@ -181,8 +189,11 @@ function trip_check_confirmation_resources(PDO $db,array $booking,array $resourc
 
 function trip_manage(PDO $db,int $id,string $action,array $input,int $actor,bool $manualAllowed): void
 {
+    $db->exec('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
     $db->beginTransaction();
     try {
+        require_once __DIR__.'/corporate.php';
+        corporate_lock_booking($db,$id);
         $booking=booking_detail($db,$id,true);
         if (!$booking) {throw new DomainException('Booking not found.');}
         $status=$booking['status'];
@@ -205,6 +216,7 @@ function trip_manage(PDO $db,int $id,string $action,array $input,int $actor,bool
         } elseif ($action==='decline-cancellation') {
             booking_decline_cancellation($db,$booking,$reason,$actor);
         } elseif ($action==='confirm' && $status==='new') {
+            corporate_confirm($db,$booking,$input,$actor);
             booking_advance_confirm($db,$booking);
             if ($booking['service']==='round-trip' && empty($booking['return_at'])) {
                 throw new DomainException('Obtain acceptance of the return schedule before confirming an open-return trip.');
@@ -244,6 +256,8 @@ function trip_manage(PDO $db,int $id,string $action,array $input,int $actor,bool
             }
             $db->prepare("INSERT INTO trip_assignments(booking_id,vehicle_id,driver_id,assigned_by,starts_at,ends_at,status,active_slot,remarks)
                          VALUES(?,?,?,?,?,?,'reserved',1,?)")->execute([$id,$vehicle,$driver,$actor,$start,$end,$reason ?: null]);
+            require_once __DIR__.'/vendor-commercials.php';
+            vendor_assignment_snapshot($db,(int)$db->lastInsertId(),$actor,$input);
         } elseif (in_array($action,['replace','extend','delay'],true) && $assignment
             && in_array($status,['confirmed','ongoing'],true)) {
             if ($reason==='') {throw new DomainException('Provide a reason for this dispatch change.');}
@@ -276,6 +290,8 @@ function trip_manage(PDO $db,int $id,string $action,array $input,int $actor,bool
             trip_close($db,(int)$assignment['id'],$actor,$action==='extend' ? 'extended' : 'reassigned',$reason);
             $db->prepare("INSERT INTO trip_assignments(booking_id,vehicle_id,driver_id,assigned_by,starts_at,ends_at,status,active_slot,remarks)
                 VALUES(?,?,?,?,?,?,?,1,?)")->execute([$id,$vehicle,$driver,$actor,$start,$end,$status==='ongoing' ? 'ongoing' : 'reserved',$reason]);
+            require_once __DIR__.'/vendor-commercials.php';
+            vendor_assignment_snapshot($db,(int)$db->lastInsertId(),$actor,$input);
             if ($action==='delay') {
                 booking_history_add($db,$id,$actor,$status,$status,'Dispatch delay: '.mb_substr($reason,0,380,'UTF-8'));
             }
@@ -331,6 +347,29 @@ function trip_manage(PDO $db,int $id,string $action,array $input,int $actor,bool
         }
         cab_record_activity($db,$actor,'bookings.'.$action,'success');
         $db->commit();
+        require_once __DIR__ . '/../notification-delivery.php';
+        $tripEventMap = [
+            'confirm'  => 'booking.confirmed',
+            'assign'   => 'driver.assigned',
+            'reassign' => 'driver.assigned',
+            'start'    => 'trip.started',
+            'complete' => 'trip.completed',
+            'cancel'   => 'booking.cancelled',
+        ];
+        if (isset($tripEventMap[$action])) {
+            $tOverrides = ['dedupe_suffix' => $action . ':' . $next];
+            if ($action === 'cancel' && $reason !== '') {
+                $tOverrides['variables'] = ['cancellation_reason' => $reason];
+            }
+            if ($action === 'confirm') {
+                $tOverrides['document'] = ['type' => 'confirmation', 'id' => $id, 'booking_id' => $id];
+            }
+            notif_queue_event_safe($db, $tripEventMap[$action], notif_booking_context($db, $id, $tOverrides));
+        }
+        if ($action==='complete' && $next==='completed') {
+            require_once __DIR__.'/invoices.php';
+            invoice_auto_issue($db,$id,$actor);
+        }
     } catch (Throwable $failure) {
         if ($db->inTransaction()) {$db->rollBack();}
         throw $failure;
@@ -339,6 +378,7 @@ function trip_manage(PDO $db,int $id,string $action,array $input,int $actor,bool
 
 function booking_reprice(PDO $db,int $id,int $actor,string $accepted,string $reason,string $currency,?string $reschedule=null,?string $return=null): array
 {
+    $db->exec('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
     $db->beginTransaction();
     try {
         $record=booking_detail($db,$id,true);
@@ -375,6 +415,15 @@ function booking_reprice(PDO $db,int $id,int $actor,string $accepted,string $rea
         }
         cab_record_activity($db,$actor,'bookings.all-bookings.reprice','success');
         $db->commit();
+        require_once __DIR__ . '/../notification-delivery.php';
+        $revOverrides = [
+            'dedupe_suffix' => 'reprice:' . ($reschedule !== null ? $reschedule : 'fare') . ':' . substr(hash('sha256', $reason . '|' . ($estimate['payable'] ?? '')), 0, 12),
+            'variables' => [
+                'revision_reason' => $reason,
+                'agreed_fare' => $currency . ' ' . (string) ($estimate['payable'] ?? ''),
+            ],
+        ];
+        notif_queue_event_safe($db, 'booking.revised', notif_booking_context($db, $id, $revOverrides));
         return [];
     } catch (Throwable $failure) {
         if ($db->inTransaction()) {$db->rollBack();}
@@ -408,10 +457,14 @@ function trip_actual_record(PDO $db,int $id): ?array
     return $q->fetch() ?: null;
 }
 
-function trip_group_confirm(PDO $db,string $group,int $actor): int
+function trip_group_confirm(PDO $db,string $group,int $actor,array $input=[]): int
 {
+    $db->exec('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
     $db->beginTransaction();
     try {
+        require_once __DIR__.'/corporate.php';
+        $query=$db->prepare('SELECT id FROM bookings WHERE group_code=? ORDER BY customer_id,id');$query->execute([$group]);
+        foreach ($query->fetchAll() as $item) {corporate_lock_booking($db,(int)$item['id']);}
         $query=$db->prepare('SELECT * FROM bookings WHERE group_code=? ORDER BY id FOR UPDATE');
         $query->execute([$group]);
         $rows=$query->fetchAll();
@@ -421,7 +474,9 @@ function trip_group_confirm(PDO $db,string $group,int $actor): int
                 $row['service']==='round-trip' && !$row['return_at']) {
                 throw new DomainException('The linked bookings no longer share a confirmable outcome. Review the group before confirming.');
             }
+            corporate_confirm($db,$row,$input,$actor);
             booking_advance_confirm($db,$row);
+            $db->prepare("UPDATE bookings SET status='confirmed' WHERE id=?")->execute([$row['id']]);
         }
         $query=$db->prepare("UPDATE bookings SET status='confirmed' WHERE id=? AND status='new'");
         foreach ($rows as $row) {

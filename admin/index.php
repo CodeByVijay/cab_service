@@ -16,7 +16,7 @@ $extra_js       = ['assets/js/dashboard.js','assets/js/dashboard-metrics.js'];
 
 require __DIR__ . '/includes/app-header.php';
 
-require_once __DIR__ . '/../app/data/b2-masters.php';
+require_once __DIR__ . '/../app/data/masters.php';
 require_once __DIR__ . '/../app/bookings.php';
 require_once __DIR__ . '/../app/data/booking-dashboard.php';
 require_once __DIR__ . '/../app/data/billing-lists.php';
@@ -30,6 +30,11 @@ $financeLabel = static function (array $amounts): string {
     foreach ($amounts as $code=>$amount) {$labels[] = billing_amount((int)$amount,$code);}
     return $labels ? implode(' · ',$labels) : '0';
 };
+$dashboard_date_ranges = [
+    'today' => ['label' => 'Today'],
+    '7d'    => ['label' => 'Last 7 Days'],
+    '30d'   => ['label' => 'Last 30 Days'],
+];
 foreach (['today'=>1,'7d'=>7,'30d'=>30] as $rangeKey=>$days) {
     $dashboard_date_ranges[$rangeKey] = ['label'=>$dashboard_date_ranges[$rangeKey]['label'],
         'bookings_dir'=>'neutral','avail_vehicles'=>$resources['vehicles_free'],'total_vehicles'=>$resources['vehicles_total'],

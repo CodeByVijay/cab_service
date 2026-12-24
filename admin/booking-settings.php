@@ -69,7 +69,7 @@ require __DIR__ . '/includes/app-header.php';
   <?php if ($notice): ?><div class="adm-alert adm-alert--success" role="status"><?php echo e($notice); ?></div><?php endif; ?>
 
   <div class="adm-alert adm-alert--info" role="status">
-    <strong>Runtime status:</strong> Manual booking confirmation, advance/cancellation policies, pricing packages and special services are already enforced by existing modules. New time-window, optional-field and modification-notice toggles stored here require E4 Codex runtime enforcement before affecting public checkout.
+    <strong>Runtime status:</strong> Service availability, booking time windows, same-day rules, configurable customer fields and modification/rescheduling notice rules are actively enforced across public search, checkout and booking revisions. Mobile Number + Booking Reference and Secure Direct Tracking Link are active; Mobile OTP is disabled.
   </div>
 
   <form method="post" class="mod-stack" data-booking-settings>
@@ -92,7 +92,7 @@ require __DIR__ . '/includes/app-header.php';
       </div></section>
 
       <section class="adm-card"><div class="adm-card__body mod-stack">
-        <h2 class="adm-card__title">Booking Time Rules <span class="adm-badge adm-badge--warning">Config Ready — E4 Runtime Pending</span></h2>
+        <h2 class="adm-card__title">Booking Time Rules <span class="adm-badge adm-badge--success">Enforced</span></h2>
         <div class="mod-form-grid mod-form-grid--3">
           <label class="adm-field"><span class="adm-label">Minimum Advance Booking Time (minutes) *</span>
             <input type="number" class="adm-input" name="time_rules[min_advance_minutes]" min="0" max="10080" value="<?php echo (int) $saved['time_rules']['min_advance_minutes']; ?>" required>
@@ -131,7 +131,7 @@ require __DIR__ . '/includes/app-header.php';
       </div></section>
 
       <section class="adm-card"><div class="adm-card__body mod-stack">
-        <h2 class="adm-card__title">Booking Modification &amp; Rescheduling <span class="adm-badge adm-badge--warning">Uses E1 Revisions — Notice Pending E4</span></h2>
+        <h2 class="adm-card__title">Booking Modification &amp; Rescheduling <span class="adm-badge adm-badge--success">Enforced</span></h2>
         <div class="mod-form-grid mod-form-grid--3">
           <label class="adm-checkbox-label vc-toggle">
             <input type="checkbox" class="adm-checkbox" name="modification[modification_enabled]" value="1" data-mod-toggle <?php echo !empty($saved['modification']['modification_enabled']) ? 'checked' : ''; ?>>
@@ -148,8 +148,8 @@ require __DIR__ . '/includes/app-header.php';
       </div></section>
 
       <section class="adm-card"><div class="adm-card__body mod-stack">
-        <h2 class="adm-card__title">Customer Booking Tracking <span class="adm-badge adm-badge--warning">Config Ready — E4 Backend Pending</span></h2>
-        <p style="font-size:0.8125rem;color:var(--adm-muted);">Existing secure reference + private tracking code verification remains active until the replacement E4 tracking backend is implemented. At least one non-OTP method must stay enabled.</p>
+        <h2 class="adm-card__title">Customer Booking Tracking <span class="adm-badge adm-badge--success">Active</span></h2>
+        <p style="font-size:0.8125rem;color:var(--adm-muted);">Mobile Number + Booking Reference (basic status only) and Secure Direct Tracking Link (full details &amp; documents) are active. Legacy reference + private tracking code remains supported for existing bookings. Mobile OTP is disabled and deferred.</p>
         <div class="mod-form-grid mod-form-grid--3">
           <label class="adm-checkbox-label vc-toggle">
             <input type="checkbox" class="adm-checkbox" name="tracking[mobile_reference_enabled]" value="1" <?php echo !empty($saved['tracking']['mobile_reference_enabled']) ? 'checked' : ''; ?>>
@@ -160,8 +160,8 @@ require __DIR__ . '/includes/app-header.php';
             <span class="vc-toggle__track" aria-hidden="true"></span><span>Secure Direct Tracking Link (Full details &amp; documents)</span>
           </label>
           <label class="adm-checkbox-label vc-toggle">
-            <input type="checkbox" class="adm-checkbox" name="tracking[mobile_otp_enabled]" value="1" <?php echo !empty($saved['tracking']['mobile_otp_enabled']) ? 'checked' : ''; ?>>
-            <span class="vc-toggle__track" aria-hidden="true"></span><span>Mobile Number + OTP (Optional; provider charges may apply)</span>
+            <input type="checkbox" class="adm-checkbox" name="tracking[mobile_otp_enabled]" value="1" disabled>
+            <span class="vc-toggle__track" aria-hidden="true"></span><span>Mobile Number + OTP (Disabled — Deferred)</span>
           </label>
         </div>
       </div></section>

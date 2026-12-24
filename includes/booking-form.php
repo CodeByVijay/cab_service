@@ -11,11 +11,19 @@ if (!is_string($default_service) || !in_array($default_service, $site['enabled_s
     $default_service = $site['enabled_services'][0] ?? 'one_way';
 }
 try {
-    $widgetMasters = booking_options(cab_pdo());
+    $widgetDb = cab_pdo();
+    $widgetMasters = booking_options($widgetDb);
+    $widgetBookingSettings = settings_load($widgetDb, 'booking-settings', settings_booking_defaults());
 } catch (Throwable $failure) {
     $widgetMasters = ['locations'=>[], 'airports'=>[], 'terminals'=>[], 'areas'=>[], 'packages'=>[]];
+    $widgetBookingSettings = settings_booking_defaults();
 }
 $today = new DateTimeImmutable('today', cab_business_timezone());
+$timeRules = $widgetBookingSettings['time_rules'] ?? [];
+$sameDayAllowed = !array_key_exists('same_day_enabled', $timeRules) || !empty($timeRules['same_day_enabled']);
+$maxFutureDays = max(1, (int) ($timeRules['max_future_days'] ?? 90));
+$min_date_iso = $sameDayAllowed ? $today->format('Y-m-d') : $today->modify('+1 day')->format('Y-m-d');
+$max_date_iso = $today->modify('+' . $maxFutureDays . ' days')->format('Y-m-d');
 $tomorrow = $today->modify('+1 day')->format('Y-m-d');
 $three_days = $today->modify('+3 days')->format('Y-m-d');
 $prefill_from = pricing_text($prefill_from ?? $_GET['from'] ?? null);
@@ -246,7 +254,7 @@ $prefill_to_id = booking_public_location($widgetMasters, $prefill_to);
         <div class="booking-pair booking-schedule">
           <div>
             <label for="bf-date" class="field-label">Pickup Date</label>
-            <input type="date" id="bf-date" name="pickup_date" min="<?php echo e($today_iso); ?>" value="<?php echo e($prefill_date); ?>" class="form-input">
+            <input type="date" id="bf-date" name="pickup_date" min="<?php echo e($min_date_iso); ?>" max="<?php echo e($max_date_iso); ?>" value="<?php echo e($prefill_date); ?>" class="form-input">
             <p class="field-error hidden"></p>
           </div>
 
@@ -258,7 +266,7 @@ $prefill_to_id = booking_public_location($widgetMasters, $prefill_to);
 
           <div class="booking-field booking-return<?php echo $default_service === 'round_trip' ? '' : ' hidden'; ?>" data-modes="round_trip">
             <label for="bf-return-date" class="field-label">Return Date</label>
-            <input type="date" id="bf-return-date" name="return_date" min="<?php echo e($today_iso); ?>" value="<?php echo e($prefill_return_date); ?>" class="form-input">
+            <input type="date" id="bf-return-date" name="return_date" min="<?php echo e($min_date_iso); ?>" max="<?php echo e($max_date_iso); ?>" value="<?php echo e($prefill_return_date); ?>" class="form-input">
             <p class="field-error hidden"></p>
           </div>
         </div>

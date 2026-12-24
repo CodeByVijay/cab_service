@@ -233,6 +233,10 @@ function booking_advance_state(PDO $db,array $booking,?array $summary=null,?arra
     $snapshot = $snapshot ?? booking_snapshot_latest($db,(int)$booking['id']);
     $estimate = json_decode($snapshot['breakdown'],true,512,JSON_THROW_ON_ERROR);
     $advance = $estimate['financial_terms']['advance'] ?? ['required'=>0,'deadline'=>null,'policy'=>null];
+    if (!empty($booking['corporate_snapshot'])) {
+        $advance=['required'=>$booking['payment_arrangement']==='immediate'?billing_minor($snapshot['payable']):billing_minor($booking['corporate_advance']),
+            'deadline'=>null,'policy'=>null];
+    }
     $summary = $summary ?? billing_summary($db,$booking,$snapshot);
     $override = json_decode($booking['advance_override'] ?? 'null',true,512,JSON_THROW_ON_ERROR);
     if (($override['snapshot'] ?? 0)!==(int)$snapshot['id']) {

@@ -2,10 +2,10 @@
 
 require_once __DIR__ . '/../admin-config.php';
 require_once __DIR__ . '/../../../app/auth.php';
-require_once __DIR__ . '/../../../app/data/b2-masters.php';
+require_once __DIR__ . '/../../../app/data/masters.php';
 require_once __DIR__ . '/../../../app/data/crm.php';
 require_once __DIR__ . '/../../../app/data/bookings.php';
-require_once __DIR__ . '/../b2/view-helpers.php';
+require_once __DIR__ . '/../masters/view-helpers.php';
 
 $module=crm_catalog()[$crmKey];
 [$active_menu,$active_submenu]=explode('.',$module['permission'],2);
@@ -46,6 +46,10 @@ $choices=[];
 $input=[];
 foreach ($fields as $field=>[$label,$type,$required,$limit]) {
     $input[$field]=(string)($record[$field] ?? '');
+    if ($crmKey==='customers' && $mode==='add') {
+        $defaults=['customer_type'=>($_GET['customer_type'] ?? '')==='corporate'?'corporate':'individual','payment_terms_days'=>'30','credit_limit'=>'0.00','credit_status'=>'disabled','billing_period'=>'monthly'];
+        if (isset($defaults[$field])) {$input[$field]=$defaults[$field];}
+    }
     if ($mode === 'add' && $field === 'status') { $input[$field]=$crmKey === 'enquiries'?'new':'open'; }
     if ($type === 'datetime-local' && $input[$field] !== '') { $input[$field]=crm_local($input[$field],'Y-m-d\TH:i'); }
     if ($type === 'ref' && in_array($mode,['add','edit'],true) && $field !== 'recorded_by') {
@@ -117,7 +121,7 @@ if ($mode === 'list') {
 $page_heading=$module['title'];
 $breadcrumbs=['Customers & CRM',$page_heading];
 $extra_css=['assets/css/modules.css'];
-$extra_js=['assets/js/crm-booking.js'];
+$extra_js=['assets/js/crm-booking.js','assets/js/corporate-billing.js'];
 require __DIR__ . '/../app-header.php';
 require __DIR__ . '/view.php';
 require __DIR__ . '/../app-footer.php';

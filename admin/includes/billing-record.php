@@ -5,11 +5,12 @@ if ($billingKind==='payment' && $row['reversed_at']) {
 }
 $detail = ['Booking'=>$row['booking_reference'],'Customer'=>$row['customer_name']];
 if ($billingKind==='payment') {
+    if (!empty($row['corporate_customer_id'])) {$detail['Allocation scope']='Corporate account payment / advance';}
     $detail += ['Amount'=>$row['currency'].' '.$row['amount'],'Purpose'=>ucfirst($row['purpose']),
         'Method'=>billing_methods()[$row['method']],'Source'=>['staff'=>'Staff entry','customer-proof'=>'Customer proof','offline-proof'=>'Offline proof'][$row['channel']],'Reference'=>$row['reference'],
         'Payment date'=>crm_local($row['paid_at']),'Recorded by'=>$row['recorder'],'Verified by'=>$row['verifier'],
         'Resolved at'=>$row['verified_at'] ? crm_local($row['verified_at']) : null,'Remarks'=>$row['remarks'],
-        'Collected by'=>$row['collector'],'Collection stage'=>$row['collection_stage'],
+        'Collected by'=>$row['collector'] ?? ($row['driver_collector'] ?? null),'Collection stage'=>$row['collection_stage'],
         'Credit or clearance date'=>$row['credited_at'] ? crm_local($row['credited_at']) : null,'Decision remarks'=>$row['decision_reason'],'Reversed by'=>$row['reverser'],'Reversed at'=>$row['reversed_at'] ? crm_local($row['reversed_at']) : null,
         'Reversal reason'=>$row['reversal_reason']];
     $available = $displayStatus==='pending' ? ['successful'=>'Verify receipt','failed'=>$row['method']==='cheque' ? 'Record bounced or rejected cheque' : 'Mark Failed','cancelled'=>'Cancel Payment']
@@ -41,6 +42,11 @@ if ($billingKind==='payment') {
   <?php elseif ($billingKind==='invoice'):
       $invoiceDetails = json_decode($row['snapshot'],true,512,JSON_THROW_ON_ERROR);
       $balance = billing_summary($db,booking_detail($db,(int)$row['booking_id']));
+      if (!empty($row['corporate_customer_id'])) {
+          $balance['net']=0;
+          foreach (corporate_invoice_bookings($db,(int)$row['id']) as $tripBooking) {$balance['net']+=billing_summary($db,$tripBooking)['net'];}
+          $balance['outstanding']=corporate_invoice_outstanding($db,$row);
+      }
       ?><div class="billing-document"><?php require __DIR__.'/invoice-content.php'; ?></div>
       <p>Current net received <?php echo e(billing_amount($balance['net'],$row['currency'])); ?>
         · Current outstanding <?php echo e(billing_amount($balance['outstanding'],$row['currency'])); ?></p>
@@ -70,46 +76,39 @@ if ($billingKind==='payment') {
   </div>
 </div></section>
 
-<?php if (($billingKind==='invoice' && $can('download')) || ($billingKind==='payment' && $displayStatus==='successful' && $can('receipt'))): ?>
+<?php if (($billingKind==='invoice' && $displayStatus==='issued' && $can('download')) || ($billingKind==='payment' && $displayStatus==='successful' && $can('receipt')) || ($billingKind==='refund' && $displayStatus==='processed' && $can('download'))):
+  require_once __DIR__ . '/../../app/data/notifications.php';
+  require_once __DIR__ . '/../../app/notification-delivery.php';
+  $docBooking = booking_detail($db, (int) $row['booking_id']);
+  $docCorpSnap = !empty($docBooking['corporate_snapshot']) ? json_decode((string) $docBooking['corporate_snapshot'], true) : null;
+  $docCorpDet = !empty($docBooking['corporate_details']) ? json_decode((string) $docBooking['corporate_details'], true) : null;
+  $docCorpEmail = (is_array($docCorpDet) && !empty($docCorpDet['corp_billing_email'])) ? (string) $docCorpDet['corp_billing_email'] : (is_array($docCorpSnap) ? (string) ($docCorpSnap['accounts_email'] ?? '') : '');
+  $docDemoBlocked = notif_demo_blocked();
+  $docHistory = notif_document_history($db, [$billingKind, 'doc_' . $billingKind], (int) $row['id'], 10);
+?>
 <details class="adm-card" data-send-document>
-  <summary class="adm-card__body" style="cursor:pointer;font-weight:700;">Send / Resend Document &amp; Delivery History <span class="adm-badge adm-badge--info">Delivery Pending E4</span></summary>
-  <div class="adm-card__body mod-stack" style="border-top:1px solid var(--adm-border-subtle);">
-    <p style="font-size:0.8125rem;color:var(--adm-muted);">Prepared UI reusing existing notification templates and queue. Automated email/WhatsApp sending is disabled until Codex E4 implements delivery adapters.</p>
+  <summary class="adm-card__body" style="cursor:pointer;font-weight:700;">Send / Resend Document &amp; Delivery History <?php if ($docDemoBlocked): ?><span class="adm-badge adm-badge--warning">Demo Blocked</span><?php endif; ?></summary>
+  <form method="post" class="adm-card__body mod-stack" style="border-top:1px solid var(--adm-border-subtle);">
+    <?php billing_hidden(); ?>
+    <input type="hidden" name="operation" value="send-document">
+    <p style="font-size:0.8125rem;color:var(--adm-muted);"><?php echo $docDemoBlocked ? 'External email and WhatsApp delivery is blocked on this dedicated demo installation. Queued attempts will be logged as skipped.' : 'Queue this document for delivery via email (with PDF attachment) or WhatsApp using configured provider settings.'; ?></p>
     <fieldset class="adm-field">
       <legend class="adm-label">Recipient Email</legend>
       <div class="vc-radio-group">
-        <label class="vc-radio-pill"><input type="radio" name="doc_recipient_type" value="registered" checked> Registered Customer Email</label>
-        <label class="vc-radio-pill"><input type="radio" name="doc_recipient_type" value="corporate"> Company Billing Email</label>
+        <label class="vc-radio-pill"><input type="radio" name="doc_recipient_type" value="registered" checked> Registered Customer Email<?php echo !empty($docBooking['customer_email']) ? ' (' . e($docBooking['customer_email']) . ')' : ''; ?></label>
+        <label class="vc-radio-pill"><input type="radio" name="doc_recipient_type" value="corporate"> Company Billing Email<?php echo $docCorpEmail !== '' ? ' (' . e($docCorpEmail) . ')' : ''; ?></label>
         <label class="vc-radio-pill"><input type="radio" name="doc_recipient_type" value="alternate"> Alternate Email</label>
       </div>
     </fieldset>
     <div class="mod-form-grid mod-form-grid--3">
-      <label class="adm-field" data-doc-email-field="corporate" hidden><span class="adm-label">Company Billing Email *</span><input type="email" class="adm-input" name="doc_corporate_email" placeholder="accounts@company.com" disabled></label>
+      <label class="adm-field" data-doc-email-field="corporate" hidden><span class="adm-label">Company Billing Email *</span><input type="email" class="adm-input" name="doc_corporate_email" value="<?php echo e($docCorpEmail); ?>" placeholder="accounts@company.com" disabled></label>
       <label class="adm-field" data-doc-email-field="alternate" hidden><span class="adm-label">Alternate Recipient Email *</span><input type="email" class="adm-input" name="doc_alternate_email" placeholder="recipient@example.com" disabled></label>
-      <label class="adm-field"><span class="adm-label">Subject</span><input type="text" class="adm-input" name="doc_subject" value="<?php echo e(($billingKind==='invoice' ? 'Invoice '.$row['number'] : 'Payment Receipt #'.$row['id']).' — '.$row['booking_reference']); ?>"></label>
-      <label class="adm-field"><span class="adm-label">Optional Message</span><input type="text" class="adm-input" name="doc_message" maxlength="400" placeholder="Add a short note"></label>
+      <label class="adm-field"><span class="adm-label">WhatsApp Mobile</span><input type="tel" class="adm-input" name="doc_whatsapp" value="<?php echo e($docBooking['customer_mobile'] ?? ''); ?>" placeholder="+919876543210"></label>
     </div>
-    <fieldset class="adm-field" data-send-all-docs>
-      <legend class="adm-label">Documents to Include</legend>
-      <div style="display:flex;flex-wrap:wrap;gap:0.75rem;margin-top:0.25rem;">
-        <label class="adm-checkbox-label"><input type="checkbox" class="adm-checkbox js-doc-all" checked> <strong>Select All Available</strong></label>
-        <label class="adm-checkbox-label"><input type="checkbox" class="adm-checkbox js-doc-item" checked> <?php echo e($billingKind==='invoice' ? 'Invoice '.$row['number'] : 'Payment Receipt #'.$row['id']); ?></label>
-      </div>
-    </fieldset>
     <div class="mod-form-actions">
-      <button type="button" class="adm-btn adm-btn--primary" disabled title="Automated delivery pending E4">Send via Email (Pending E4)</button>
-      <button type="button" class="adm-btn adm-btn--soft" disabled title="Automated delivery pending E4">Share via WhatsApp (Pending E4)</button>
+      <button type="submit" name="doc_channel" value="email" class="adm-btn adm-btn--primary">Send via Email (PDF)</button>
+      <button type="submit" name="doc_channel" value="whatsapp" class="adm-btn adm-btn--soft">Share via WhatsApp</button>
     </div>
-    <?php
-    $docHistory = [];
-    try {
-        $histStmt = $db->prepare('SELECT id, channel, recipient_contact, status, failure_reason, created_at FROM notification_queue WHERE reference_type = ? AND reference_id = ? ORDER BY created_at DESC LIMIT 10');
-        $histStmt->execute([$billingKind, (int)$row['id']]);
-        $docHistory = $histStmt->fetchAll();
-    } catch (PDOException $e) {
-        $docHistory = [];
-    }
-    ?>
     <div>
       <strong class="adm-label">Sending History</strong>
       <?php if (!$docHistory): ?>
@@ -120,7 +119,7 @@ if ($billingKind==='payment') {
         <?php endforeach; ?></ul>
       <?php endif; ?>
     </div>
-  </div>
+  </form>
 </details>
 <?php endif; ?>
 <?php foreach ($available as $action=>$label): if (!$can($actions[$action])) {continue;} ?>
@@ -138,7 +137,7 @@ if ($billingKind==='payment') {
         <?php if ($action==='successful' && $row['method']!=='cash') {
             billing_field('credit_at','Actual credit or clearance date',$input+['credit_at'=>$row['method']==='cheque' ? '' : crm_local($row['paid_at'],'Y-m-d\TH:i')],'datetime-local',$row['method']==='cheque');
         }
-        billing_field('reason','Verification remarks',$input,'textarea',$row['method']==='cheque' && $action==='failed'); ?>
+        billing_field('reason','Verification remarks',$input,'textarea',in_array($row['method'],['cheque','cash'],true) && $action==='failed'); ?>
         <?php if ($action==='successful' && cab_admin_can($db,$actor,'payments.payment-transactions.excess')): ?>
           <label class="adm-checkbox-label"><input type="checkbox" name="excess" value="1"> Record verified excess with the reason above</label>
         <?php endif; ?>

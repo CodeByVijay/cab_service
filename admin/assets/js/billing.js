@@ -49,11 +49,41 @@
     if (!choice || !output) return;
     if (form.billingRequest) form.billingRequest.abort();
     output.hidden = true;
-    if (!choice.value) return;
+    if (!choice.value) {
+      var payment = form.elements.corporate_payment;
+      if (payment) { payment.checked = false; payment.disabled = true; payment.closest('[data-corporate-payment]').hidden = true; }
+      $(form).find('[data-booking-corporate-preview]').prop('hidden', true);
+      return;
+    }
     var key = choice.name === 'booking_id' ? 'booking' : 'payment';
     form.billingRequest = $.getJSON(form.dataset.balanceUrl + '&' + key + '=' + encodeURIComponent(choice.value))
       .done(function (data) {
         if (!data) return;
+        var identity = data.corporate_identity;
+        var details = data.corporate_details || {};
+        var corporatePayment = form.elements.corporate_payment;
+        if (corporatePayment) {
+          corporatePayment.disabled = !identity;
+          corporatePayment.closest('[data-corporate-payment]').hidden = !identity;
+          if (!identity) corporatePayment.checked = false;
+        }
+        var preview = form.querySelector('[data-booking-corporate-preview]');
+        if (preview) {
+          preview.hidden = !identity;
+          $(preview).find('[data-corporate-preview]').each(function () {
+            var key = this.dataset.corporatePreview;
+            this.value = identity ? (key === 'corp_company_name' ? (identity.company_legal_name || identity.name) : (details[key] || '')) : '';
+            this.closest('.adm-field').hidden = !this.value;
+          });
+          ['billing_address','gstin'].forEach(function (key) {
+            var input = form.elements[key];
+            if (!input) return;
+            input.readOnly = Boolean(identity);
+            if (identity) input.value = identity[key] || (key === 'billing_address' ? identity.registered_address || '' : '');
+            else if (input.dataset.corporateFilled === '1') input.value = '';
+            input.dataset.corporateFilled = identity ? '1' : '0';
+          });
+        }
         output.textContent = data.label + ' ' + data.currency + ' ' + data.amount;
         output.hidden = false;
       });
@@ -196,7 +226,7 @@ jQuery(function ($) {
         var corpFields = group.querySelector('[data-corporate-billing-fields]');
         if (!corpFields) return;
         var update = function () {
-            var selected = group.querySelector('input[name="billing_type"]:checked');
+            var selected = group.querySelector('input[name="billing_type"]:checked, input[type="hidden"][name="billing_type"]');
             var isCompany = Boolean(selected && selected.value === 'company');
             corpFields.hidden = !isCompany;
             $(corpFields).find(':input').each(function () {
@@ -244,5 +274,23 @@ jQuery(function ($) {
         });
         $items.on('change', syncAll);
         syncAll();
+    });
+});
+
+jQuery(function ($) {
+    $('[data-payment-cash]').each(function () {
+        var section = $(this);
+        var form = section.closest('form');
+        function updateCollector() {
+            var enabled = !section.prop('hidden');
+            var type = form.find('[name=collector_type]').val();
+            section.find('[data-collector-choice]').each(function () {
+                var visible = enabled && this.dataset.collectorChoice === type;
+                $(this).prop('hidden', !visible).find(':input').prop('disabled', !visible).prop('required', visible);
+            });
+        }
+        form.on('change', '[name=method], [name=collector_type]', updateCollector);
+        form.on('reset', function () { window.setTimeout(updateCollector, 0); });
+        updateCollector();
     });
 });

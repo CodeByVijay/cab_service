@@ -1,8 +1,10 @@
 <?php
 require_once __DIR__.'/includes/admin-config.php';
 require_once __DIR__.'/../app/auth.php';
-require_once __DIR__.'/../app/data/b2-masters.php';
+require_once __DIR__.'/../app/data/masters.php';
 require_once __DIR__.'/../app/bookings.php';
+require_once __DIR__.'/../app/data/corporate.php';
+require_once __DIR__.'/includes/billing-fields.php';
 
 $active_menu='bookings';
 $active_submenu='create-booking';
@@ -59,7 +61,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '')==='POST') {
     try {
         foreach (['service','pickup_id','drop_id','location_id','area_id','airport_id','terminal_id','direction','category_id','package_id','fare_rule_id',
             'pickup_at','return_at','distance_km','duration_minutes','waiting_minutes','coupon','customer_id','name','mobile','email',
-            'pickup_address','drop_address','passengers','luggage','flight','requirements','terms'] as $field) {
+            'pickup_address','drop_address','passengers','luggage','flight','requirements','terms','corporate_contact_id','payment_arrangement','corporate_advance',
+            'corp_employee_name','corp_employee_id','corp_department','corp_cost_centre','corp_po_number','corp_project_reference','corp_booking_reference','corp_billing_email'] as $field) {
             $input[$field]=pricing_text($_POST[$field] ?? null);
         }
         if (!cab_csrf_valid($_POST['csrf'] ?? null)) {http_response_code(403);throw new DomainException('Your form expired. Reload it and try again.');}
@@ -89,7 +92,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '')==='POST') {
 $page_heading='Create Booking';
 $breadcrumbs=['Bookings',$page_heading];
 $extra_css=['assets/css/modules.css'];
-$extra_js=['assets/js/crm-booking.js'];
+$extra_js=['assets/js/crm-booking.js','assets/js/corporate-billing.js'];
 require __DIR__.'/includes/app-header.php';
 ?>
 <div class="mod-stack">
@@ -117,7 +120,7 @@ require __DIR__.'/includes/app-header.php';
           <option value="">Select</option>
           <?php foreach ($options[$source] as $option): ?>
             <option value="<?php echo (int)$option['id']; ?>" <?php echo (string)($input[$field]??'')===(string)$option['id']?'selected':''; ?>
-              data-service="<?php echo e($option['service']??''); ?>" data-airport="<?php echo (int)($option['airport_id']??0); ?>" data-transfer="<?php echo e($option['transfers']??''); ?>"
+              data-customer-type="<?php echo e($option['customer_type'] ?? ''); ?>" data-service="<?php echo e($option['service']??''); ?>" data-airport="<?php echo (int)($option['airport_id']??0); ?>" data-transfer="<?php echo e($option['transfers']??''); ?>"
               data-category="<?php echo (int)($option['category_id']??0); ?>" data-city="<?php echo (int)($option['location_id']??0); ?>"
               data-area="<?php echo (int)($option['area_id']??0); ?>" data-local="<?php echo (int)($option['local_cab']??0); ?>"
               data-hourly="<?php echo (int)($option['hourly_rental']??0); ?>" data-included="<?php echo isset($option['included_minutes'])?e($option['included_minutes'].' min / '.$option['included_km'].' km'):''; ?>"
@@ -138,6 +141,7 @@ require __DIR__.'/includes/app-header.php';
         <label class="adm-field" data-booking-modes="<?php echo e($modes); ?>"><span class="adm-label"><?php echo e($label); ?></span><input class="adm-input" type="<?php echo e($type); ?>" name="<?php echo e($field); ?>" value="<?php echo e($input[$field]??''); ?>" <?php echo $field==='distance_km'?'step="0.01"':''; ?>></label>
       <?php endforeach; ?>
     </div>
+    <?php $corporateInput=$input;$corporateContacts=$options['corporate_contacts'];$corporateFixed=false;require __DIR__.'/includes/corporate-booking-fields.php'; ?>
     <label><input type="checkbox" name="terms" value="1" <?php echo ($input['terms']??'')==='1'?'checked':''; ?>> Customer accepted the booking terms</label>
     <?php if ($quote): $estimate=$quote['estimate']; ?>
       <input type="hidden" name="quote" value="<?php echo e($quote['token']); ?>"><input type="hidden" name="accepted" value="<?php echo e(booking_fare_fingerprint($estimate)); ?>">

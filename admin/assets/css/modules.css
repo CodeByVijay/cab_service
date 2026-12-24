@@ -527,7 +527,7 @@ th[data-sort-col][data-sort-dir="desc"]::after {
   font-weight: 700;
 }
 
-/* ---- Server-side B2 Sortable Header Links ---- */
+/* ---- Server-side Sortable Header Links ---- */
 th.b2-sort-th {
   position: relative;
   padding-right: 1.5rem;
@@ -1281,7 +1281,7 @@ a.mod-page-btn {
   gap: 0.3rem;
 }
 
-/* ---- Batch 2: Invoice Preview, Toggle, Reorder & Mini Charts ---- */
+/* ---- Invoice Preview, Toggle, Reorder & Mini Charts ---- */
 .b2-invoice-sheet {
   background: #FFFFFF;
   border: 1px solid var(--adm-border);

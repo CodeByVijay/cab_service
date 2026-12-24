@@ -115,7 +115,7 @@
 
   /* ---- Layout Breakpoint Reference ----
      sm: 640px | md: 768px | lg: 1024px | xl: 1280px | 2xl: 1440px
-     Future shell metrics (reserved for Dashboard phase):
+     Shell metrics:
      --adm-sidebar-w: 260px; --adm-header-h: 64px;
   */
 }

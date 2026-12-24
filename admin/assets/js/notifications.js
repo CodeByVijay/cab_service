@@ -155,13 +155,18 @@
         }
 
         $form.find('[data-wa-provider]').each(function () {
-          var show = this.dataset.waProvider === 'meta_cloud' ? isMeta : true;
+          var target = this.dataset.waProvider;
+          var show = target === 'meta_cloud' ? isMeta : (target === 'compatible_api' ? !isMeta : true);
           this.hidden = !show;
           $(this).find(':input').each(function () {
             if (this.dataset.permissionLocked === '1') return;
             this.disabled = !show;
             if (this.name === 'phone_number_id') {
               this.required = show && enabled && isMeta;
+              syncMark(this);
+            }
+            if (this.name === 'payload_template_json') {
+              this.required = show && enabled && !isMeta;
               syncMark(this);
             }
           });

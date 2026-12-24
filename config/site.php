@@ -1,7 +1,7 @@
 <?php
 /**
  * Centralized White-Label Site Configuration
- * Phase 1 Frontend Demonstration Build
+ * VeloCab V1.0
  *
  * Replace these values per client deployment.
  * Changing brand colors here updates CSS custom properties across all pages.
@@ -30,32 +30,32 @@ $site = [
         'muted'        => '#526365',
     ],
 
-    // Contact Details (Neutral demonstration placeholders)
+    // Contact Details (overridden by database company settings)
     'phone_display'   => '+91 98000 00000',
     'phone_raw'       => '+919800000000',
     'whatsapp_number' => '919800000000',
     'whatsapp_text'   => 'Hello, I would like to inquire about booking a cab.',
     'email'           => 'support@example.com',
-    'address'         => 'Business Address Line, City, State, PIN (Configurable Demo Placeholder)',
-    'support_hours'   => 'Support hours configurable per client',
+    'address'         => '',
+    'support_hours'   => '',
 
     // Social Media Links (empty values hide icons gracefully)
     'social' => [
-        'facebook'  => '#',
-        'instagram' => '#',
-        'twitter'   => '#',
-        'linkedin'  => '#',
+        'facebook'  => '',
+        'instagram' => '',
+        'twitter'   => '',
+        'linkedin'  => '',
     ],
 
     // Regional & Operational Defaults
     'currency_code'   => 'INR',
     'currency_symbol' => '₹',
     'default_city'    => 'Mumbai',
-    'demo_mode'       => true,
+    'demo_mode'       => false,
     'copyright_owner' => 'VeloCab Mobility',
 
     // SEO Defaults
-    'meta_description' => 'Book comfortable local, airport transfer, hourly rental, and outstation cabs with transparent illustrative fares and simple step-by-step booking.',
+    'meta_description' => 'Book comfortable local, airport transfer, hourly rental, and outstation cabs with transparent fares and simple step-by-step booking.',
     'meta_keywords'    => 'cab booking, outstation cab, airport transfer, local hourly rental, taxi service, intercity cab',
     'canonical_base'   => '', // Set to full domain URL in production e.g. https://yourdomain.com
 

@@ -1882,11 +1882,16 @@ CREATE TABLE notification_queue (
     template_id BIGINT UNSIGNED NULL DEFAULT NULL,
     subject VARCHAR(200) NOT NULL DEFAULT '',
     rendered_body TEXT NOT NULL,
-    status ENUM('pending', 'sent', 'failed', 'skipped', 'cancelled') NOT NULL DEFAULT 'pending',
+    status ENUM('pending', 'processing', 'accepted', 'sent', 'failed', 'skipped', 'cancelled') NOT NULL DEFAULT 'pending',
     scheduled_at DATETIME(6) NULL DEFAULT NULL,
     sent_at DATETIME(6) NULL DEFAULT NULL,
+    locked_at DATETIME(6) NULL DEFAULT NULL,
+    worker_id VARCHAR(64) NULL DEFAULT NULL,
+    next_attempt_at DATETIME(6) NULL DEFAULT NULL,
     retry_count SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    max_retries SMALLINT UNSIGNED NOT NULL DEFAULT 3,
     failure_reason VARCHAR(500) NOT NULL DEFAULT '',
+    payload_json TEXT NULL,
     reference_type VARCHAR(40) NOT NULL DEFAULT '',
     reference_id BIGINT UNSIGNED NULL DEFAULT NULL,
     created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
@@ -1894,6 +1899,7 @@ CREATE TABLE notification_queue (
     PRIMARY KEY (id),
     UNIQUE KEY uq_notification_queue_dedupe (dedupe_key),
     KEY ix_notification_queue_status (status, scheduled_at),
+    KEY ix_notification_queue_claim (status, next_attempt_at, scheduled_at, locked_at),
     KEY ix_notification_queue_event (event_key, channel, created_at),
     CONSTRAINT fk_notification_queue_template FOREIGN KEY (template_id) REFERENCES message_templates (id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
@@ -1902,7 +1908,8 @@ CREATE TABLE notification_attempts (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     notification_id BIGINT UNSIGNED NOT NULL,
     attempt_number SMALLINT UNSIGNED NOT NULL,
-    status ENUM('sent', 'failed', 'skipped') NOT NULL,
+    status ENUM('accepted', 'sent', 'failed', 'skipped') NOT NULL,
+    provider_message_id VARCHAR(120) NOT NULL DEFAULT '',
     response_summary VARCHAR(500) NOT NULL DEFAULT '',
     failure_reason VARCHAR(500) NOT NULL DEFAULT '',
     attempted_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
@@ -2092,3 +2099,376 @@ WHERE CAST(e.template_ids_json AS CHAR) = '{}' OR e.template_ids_json IS NULL;
 INSERT IGNORE INTO company_settings (code, details) VALUES
     ('booking-settings', '{"services":{"one-way":true,"round-trip":true,"in-city":true,"hourly":true,"airport":true},"time_rules":{"min_advance_minutes":120,"max_future_days":90,"same_day_enabled":true,"same_day_notice_minutes":120},"customer_fields":{"name":"required","mobile":"required","email":"optional","pickup_address":"required","drop_address":"required","passengers":"required","luggage":"optional","special_instructions":"optional"},"modification":{"modification_enabled":true,"reschedule_enabled":true,"min_notice_minutes":240},"tracking":{"mobile_reference_enabled":true,"direct_link_enabled":true,"mobile_otp_enabled":false}}'),
     ('integrations', '{"google_maps":{"enabled":false,"browser_api_key":"","autocomplete_enabled":false,"distance_enabled":false,"duration_enabled":false,"country_restriction":"IN"},"distance":{"google_maps_enabled":false,"configured_routes_enabled":true,"manual_entry_enabled":true}}');
+-- Collector custody and deposits. Apply once after the existing migrations.
+ALTER TABLE payments ADD collector_driver_id BIGINT UNSIGNED DEFAULT NULL,
+    ADD KEY ix_cash_driver (collector_driver_id,method,status),
+    ADD KEY ix_cash_staff (collected_by,method,status),
+    ADD CONSTRAINT fk_payment_collector_driver FOREIGN KEY (collector_driver_id) REFERENCES drivers(id);
+
+CREATE TABLE cash_deposits (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    request_key BINARY(32) NOT NULL,
+    collector_staff_id BIGINT UNSIGNED DEFAULT NULL,
+    collector_driver_id BIGINT UNSIGNED DEFAULT NULL,
+    amount DECIMAL(12,2) NOT NULL,
+    currency CHAR(3) NOT NULL,
+    method VARCHAR(12) COLLATE utf8mb4_bin NOT NULL,
+    reference VARCHAR(120) DEFAULT NULL,
+    deposited_at DATETIME NOT NULL,
+    received_by BIGINT UNSIGNED NOT NULL,
+    recorded_by BIGINT UNSIGNED NOT NULL,
+    verified_by BIGINT UNSIGNED DEFAULT NULL,
+    verified_at DATETIME DEFAULT NULL,
+    rejected_by BIGINT UNSIGNED DEFAULT NULL,
+    rejected_at DATETIME DEFAULT NULL,
+    reversed_by BIGINT UNSIGNED DEFAULT NULL,
+    reversed_at DATETIME DEFAULT NULL,
+    decision_reason VARCHAR(400) DEFAULT NULL,
+    reversal_reason VARCHAR(400) DEFAULT NULL,
+    remarks VARCHAR(400) DEFAULT NULL,
+    proof_mime VARCHAR(24) DEFAULT NULL,
+    proof_path VARCHAR(80) COLLATE utf8mb4_bin DEFAULT NULL,
+    status VARCHAR(12) NOT NULL DEFAULT 'pending',
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    active_reference VARCHAR(120) GENERATED ALWAYS AS
+        (CASE WHEN status IN ('pending','verified') THEN NULLIF(TRIM(reference),'') END) STORED,
+    PRIMARY KEY(id),
+    UNIQUE KEY uq_cash_deposit_request (request_key),
+    UNIQUE KEY uq_cash_deposit_reference (method,active_reference),
+    KEY ix_cash_deposit_staff (collector_staff_id,currency,status),
+    KEY ix_cash_deposit_driver (collector_driver_id,currency,status),
+    KEY ix_cash_deposit_date (deposited_at,id),
+    CHECK (amount>0),
+    CHECK ((collector_staff_id IS NULL) <> (collector_driver_id IS NULL)),
+    FOREIGN KEY (collector_staff_id) REFERENCES admin_users(id),
+    FOREIGN KEY (collector_driver_id) REFERENCES drivers(id),
+    FOREIGN KEY (received_by) REFERENCES admin_users(id),
+    FOREIGN KEY (recorded_by) REFERENCES admin_users(id),
+    FOREIGN KEY (verified_by) REFERENCES admin_users(id),
+    FOREIGN KEY (rejected_by) REFERENCES admin_users(id),
+    FOREIGN KEY (reversed_by) REFERENCES admin_users(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO permissions(code,description) VALUES
+ ('payments.cash-collections.view','View cash collections and deposits'),
+ ('payments.cash-collections.deposit','Record cash deposits'),
+ ('payments.cash-collections.deposit-verify','Verify or reject cash deposits'),
+ ('payments.cash-collections.reverse','Reverse cash deposits');
+INSERT INTO role_permissions(role_id,permission_id)
+SELECT r.id,p.id FROM roles r CROSS JOIN permissions p WHERE r.code='owner'
+AND p.code IN ('payments.cash-collections.view',
+ 'payments.cash-collections.deposit','payments.cash-collections.deposit-verify','payments.cash-collections.reverse');
+-- Driver advances and settlement payments. Apply once after e3_cash_collections.sql.
+ALTER TABLE trip_expenses
+    ADD driver_id BIGINT UNSIGNED DEFAULT NULL,
+    ADD funding VARCHAR(16) DEFAULT NULL,
+    ADD expense_at DATETIME DEFAULT NULL,
+    ADD approved_amount DECIMAL(12,2) DEFAULT NULL,
+    ADD review_reason VARCHAR(400) DEFAULT NULL,
+    ADD reversed_by BIGINT UNSIGNED DEFAULT NULL,
+    ADD reversed_at DATETIME DEFAULT NULL,
+    ADD reversal_reason VARCHAR(400) DEFAULT NULL,
+    ADD KEY ix_expense_driver (driver_id,status),
+    ADD FOREIGN KEY (driver_id) REFERENCES drivers(id),
+    ADD FOREIGN KEY (reversed_by) REFERENCES admin_users(id);
+
+CREATE TABLE driver_advances (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    request_key BINARY(32) NOT NULL,
+    driver_id BIGINT UNSIGNED NOT NULL,
+    booking_id BIGINT UNSIGNED DEFAULT NULL,
+    amount DECIMAL(12,2) NOT NULL,
+    currency CHAR(3) NOT NULL,
+    method VARCHAR(32) COLLATE utf8mb4_bin NOT NULL,
+    reference VARCHAR(120) DEFAULT NULL,
+    advance_at DATETIME NOT NULL,
+    purpose VARCHAR(200) NOT NULL,
+    remarks VARCHAR(400) DEFAULT NULL,
+    proof_mime VARCHAR(24) DEFAULT NULL,
+    proof_path VARCHAR(80) COLLATE utf8mb4_bin DEFAULT NULL,
+    status VARCHAR(12) NOT NULL DEFAULT 'pending',
+    recorded_by BIGINT UNSIGNED NOT NULL,
+    reviewed_by BIGINT UNSIGNED DEFAULT NULL,
+    reviewed_at DATETIME DEFAULT NULL,
+    reason VARCHAR(400) DEFAULT NULL,
+    reversed_by BIGINT UNSIGNED DEFAULT NULL,
+    reversed_at DATETIME DEFAULT NULL,
+    reversal_reason VARCHAR(400) DEFAULT NULL,
+    PRIMARY KEY(id),
+    UNIQUE KEY uq_driver_advance_request(request_key),
+    KEY ix_driver_advance_balance(driver_id,currency,status),
+    FOREIGN KEY(driver_id) REFERENCES drivers(id),
+    FOREIGN KEY(booking_id) REFERENCES bookings(id),
+    FOREIGN KEY(recorded_by) REFERENCES admin_users(id),
+    FOREIGN KEY(reviewed_by) REFERENCES admin_users(id),
+    FOREIGN KEY(reversed_by) REFERENCES admin_users(id),
+    CHECK(amount>0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE driver_settlements (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    request_key BINARY(32) NOT NULL,
+    driver_id BIGINT UNSIGNED NOT NULL,
+    amount DECIMAL(12,2) NOT NULL,
+    currency CHAR(3) NOT NULL,
+    direction VARCHAR(12) NOT NULL,
+    method VARCHAR(32) COLLATE utf8mb4_bin NOT NULL,
+    reference VARCHAR(120) DEFAULT NULL,
+    settled_at DATETIME NOT NULL,
+    remarks VARCHAR(400) DEFAULT NULL,
+    proof_mime VARCHAR(24) DEFAULT NULL,
+    proof_path VARCHAR(80) COLLATE utf8mb4_bin DEFAULT NULL,
+    status VARCHAR(12) NOT NULL DEFAULT 'pending',
+    recorded_by BIGINT UNSIGNED NOT NULL,
+    reviewed_by BIGINT UNSIGNED DEFAULT NULL,
+    reviewed_at DATETIME DEFAULT NULL,
+    reason VARCHAR(400) DEFAULT NULL,
+    reversed_by BIGINT UNSIGNED DEFAULT NULL,
+    reversed_at DATETIME DEFAULT NULL,
+    reversal_reason VARCHAR(400) DEFAULT NULL,
+    PRIMARY KEY(id),
+    UNIQUE KEY uq_driver_settlement_request(request_key),
+    KEY ix_driver_settlement_balance(driver_id,currency,status),
+    FOREIGN KEY(driver_id) REFERENCES drivers(id),
+    FOREIGN KEY(recorded_by) REFERENCES admin_users(id),
+    FOREIGN KEY(reviewed_by) REFERENCES admin_users(id),
+    FOREIGN KEY(reversed_by) REFERENCES admin_users(id),
+    CHECK(amount>0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO permissions(code,description) VALUES
+ ('payments.driver-advances.view','View driver advances and expenses'),
+ ('payments.driver-advances.record','Record driver advances'),
+ ('payments.driver-advances.verify','Verify driver advances'),
+ ('payments.driver-settlements.view','View driver settlements'),
+ ('payments.driver-settlements.record','Record driver settlements'),
+ ('payments.driver-settlements.verify','Verify driver settlements'),
+ ('payments.driver-settlements.reverse','Reverse driver financial records');
+INSERT INTO role_permissions(role_id,permission_id)
+SELECT r.id,p.id FROM roles r CROSS JOIN permissions p WHERE r.code='owner' AND p.code IN
+ ('payments.driver-advances.view','payments.driver-advances.record','payments.driver-advances.verify',
+ 'payments.driver-settlements.view','payments.driver-settlements.record','payments.driver-settlements.verify',
+ 'payments.driver-settlements.reverse');
+-- Vendor and attached vehicle records. Apply once after e3_driver_settlements.sql.
+CREATE TABLE vendors (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    name VARCHAR(160) NOT NULL,
+    vendor_type VARCHAR(20) NOT NULL,
+    business_name VARCHAR(160) DEFAULT NULL,
+    contact_name VARCHAR(120) DEFAULT NULL,
+    mobile VARCHAR(24) NOT NULL,
+    alternate_mobile VARCHAR(24) DEFAULT NULL,
+    email VARCHAR(254) DEFAULT NULL,
+    address VARCHAR(400) DEFAULT NULL,
+    city VARCHAR(100) DEFAULT NULL,
+    state VARCHAR(100) DEFAULT NULL,
+    pan VARCHAR(10) DEFAULT NULL,
+    gstin VARCHAR(15) DEFAULT NULL,
+    bank_holder VARCHAR(120) DEFAULT NULL,
+    bank_name VARCHAR(120) DEFAULT NULL,
+    bank_account VARCHAR(34) DEFAULT NULL,
+    bank_ifsc VARCHAR(11) DEFAULT NULL,
+    upi_id VARCHAR(100) DEFAULT NULL,
+    payment_terms VARCHAR(400) DEFAULT NULL,
+    remarks VARCHAR(400) DEFAULT NULL,
+    status VARCHAR(12) NOT NULL DEFAULT 'active',
+    terms JSON DEFAULT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY(id),
+    KEY ix_vendor_status(status,name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+ALTER TABLE vehicles
+    ADD vendor_id BIGINT UNSIGNED DEFAULT NULL,
+    ADD vendor_terms JSON DEFAULT NULL,
+    ADD KEY ix_vehicle_vendor(vendor_id,status),
+    ADD FOREIGN KEY (vendor_id) REFERENCES vendors(id);
+
+CREATE TABLE vendor_trip_agreements (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    vendor_id BIGINT UNSIGNED NOT NULL,
+    booking_id BIGINT UNSIGNED NOT NULL,
+    assignment_id BIGINT UNSIGNED NOT NULL,
+    currency CHAR(3) NOT NULL,
+    terms JSON NOT NULL,
+    agreed_amount DECIMAL(12,2) NOT NULL,
+    status VARCHAR(16) NOT NULL DEFAULT 'estimated',
+    approved_amount DECIMAL(12,2) DEFAULT NULL,
+    recorded_by BIGINT UNSIGNED NOT NULL,
+    approved_by BIGINT UNSIGNED DEFAULT NULL,
+    approved_at DATETIME DEFAULT NULL,
+    PRIMARY KEY(id),
+    UNIQUE KEY uq_vendor_agreement_assignment(assignment_id),
+    KEY ix_vendor_trip_vendor(vendor_id,status),
+    FOREIGN KEY(vendor_id) REFERENCES vendors(id),
+    FOREIGN KEY(booking_id) REFERENCES bookings(id),
+    FOREIGN KEY(assignment_id) REFERENCES trip_assignments(id),
+    FOREIGN KEY(recorded_by) REFERENCES admin_users(id),
+    FOREIGN KEY(approved_by) REFERENCES admin_users(id),
+    CHECK(agreed_amount>=0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE vendor_transactions (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    request_key BINARY(32) NOT NULL,
+    vendor_id BIGINT UNSIGNED NOT NULL,
+    booking_id BIGINT UNSIGNED DEFAULT NULL,
+    transaction_type VARCHAR(16) NOT NULL,
+    currency CHAR(3) NOT NULL,
+    amount DECIMAL(12,2) NOT NULL,
+    method VARCHAR(32) COLLATE utf8mb4_bin NOT NULL,
+    reference VARCHAR(120) DEFAULT NULL,
+    transacted_at DATETIME NOT NULL,
+    status VARCHAR(12) NOT NULL DEFAULT 'pending',
+    remarks VARCHAR(400) DEFAULT NULL,
+    proof_mime VARCHAR(24) DEFAULT NULL,
+    proof_path VARCHAR(80) COLLATE utf8mb4_bin DEFAULT NULL,
+    recorded_by BIGINT UNSIGNED NOT NULL,
+    reviewed_by BIGINT UNSIGNED DEFAULT NULL,
+    reviewed_at DATETIME DEFAULT NULL,
+    reason VARCHAR(400) DEFAULT NULL,
+    reversed_by BIGINT UNSIGNED DEFAULT NULL,
+    reversed_at DATETIME DEFAULT NULL,
+    reversal_reason VARCHAR(400) DEFAULT NULL,
+    PRIMARY KEY(id),
+    UNIQUE KEY uq_vendor_transaction_request(request_key),
+    KEY ix_vendor_transaction_balance(vendor_id,currency,status),
+    FOREIGN KEY(vendor_id) REFERENCES vendors(id),
+    FOREIGN KEY(booking_id) REFERENCES bookings(id),
+    FOREIGN KEY(recorded_by) REFERENCES admin_users(id),
+    FOREIGN KEY(reviewed_by) REFERENCES admin_users(id),
+    FOREIGN KEY(reversed_by) REFERENCES admin_users(id),
+    CHECK(amount>0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO permissions(code,description) VALUES
+ ('vendors.master.view','View vendors'),
+ ('vendors.master.edit','Manage vendor details'),
+ ('vendors.master.bank','Manage and view vendor banking details'),
+ ('vendors.terms.manage','Manage vendor commercial terms'),
+ ('vendors.trips.view','View vendor trip agreements'),
+ ('vendors.trips.approve','Approve vendor payouts'),
+ ('vendors.settlements.view','View vendor settlements'),
+ ('vendors.settlements.record','Record vendor transactions'),
+ ('vendors.settlements.verify','Verify vendor transactions'),
+ ('vendors.settlements.reverse','Reverse vendor transactions');
+INSERT INTO role_permissions(role_id,permission_id)
+SELECT r.id,p.id FROM roles r CROSS JOIN permissions p WHERE r.code='owner' AND p.code LIKE 'vendors.%';
+
+ALTER TABLE vendor_trip_agreements
+    ADD approval_reason VARCHAR(400) DEFAULT NULL,
+    ADD reversed_at DATETIME DEFAULT NULL,
+    ADD reversed_by BIGINT UNSIGNED DEFAULT NULL,
+    ADD reversal_reason VARCHAR(400) DEFAULT NULL,
+    ADD FOREIGN KEY(reversed_by) REFERENCES admin_users(id);
+ALTER TABLE trip_expenses
+    ADD vendor_agreement_id BIGINT UNSIGNED DEFAULT NULL,
+    ADD KEY ix_expense_vendor_agreement(vendor_agreement_id,status),
+    ADD FOREIGN KEY(vendor_agreement_id) REFERENCES vendor_trip_agreements(id);
+
+-- Corporate accounts and billing (incremental source: e3_corporate_billing.sql)
+-- E3.4 Part A. Apply manually once after E3.3. Existing financial snapshots and amounts remain unchanged.
+ALTER TABLE customers
+ ADD company_legal_name VARCHAR(180) DEFAULT NULL,
+ ADD gstin VARCHAR(15) DEFAULT NULL,
+ ADD pan VARCHAR(10) DEFAULT NULL,
+ ADD registered_address VARCHAR(400) DEFAULT NULL,
+ ADD billing_address VARCHAR(400) DEFAULT NULL,
+ ADD contact_person VARCHAR(120) DEFAULT NULL,
+ ADD accounts_email VARCHAR(254) DEFAULT NULL,
+ ADD corporate_code VARCHAR(40) DEFAULT NULL,
+ ADD payment_terms_days SMALLINT UNSIGNED NOT NULL DEFAULT 30,
+ ADD billing_period VARCHAR(12) NOT NULL DEFAULT 'monthly',
+ ADD credit_limit DECIMAL(12,2) NOT NULL DEFAULT 0,
+ ADD credit_status VARCHAR(12) NOT NULL DEFAULT 'disabled',
+ ADD UNIQUE KEY uq_customer_corporate_code(corporate_code),
+ ADD CHECK(credit_limit>=0),
+ ADD CHECK(credit_status IN ('disabled','enabled','suspended'));
+ALTER TABLE bookings
+ ADD corporate_snapshot JSON DEFAULT NULL,
+ ADD corporate_details JSON DEFAULT NULL,
+ ADD payment_arrangement VARCHAR(12) NOT NULL DEFAULT 'immediate',
+ ADD corporate_advance DECIMAL(12,2) NOT NULL DEFAULT 0,
+ ADD credit_exception JSON DEFAULT NULL;
+ALTER TABLE invoices
+ ADD corporate_customer_id BIGINT UNSIGNED DEFAULT NULL,
+ ADD due_date DATE DEFAULT NULL,
+ ADD period_start DATE DEFAULT NULL,
+ ADD period_end DATE DEFAULT NULL,
+ ADD KEY ix_invoice_corporate_due(corporate_customer_id,due_date),
+ ADD FOREIGN KEY(corporate_customer_id) REFERENCES customers(id);
+ALTER TABLE payments
+ ADD corporate_customer_id BIGINT UNSIGNED DEFAULT NULL,
+ ADD KEY ix_payment_corporate(corporate_customer_id,status),
+ ADD FOREIGN KEY(corporate_customer_id) REFERENCES customers(id);
+CREATE TABLE corporate_contacts (
+ id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+ customer_id BIGINT UNSIGNED NOT NULL,
+ name VARCHAR(120) NOT NULL,
+ employee_id VARCHAR(80) DEFAULT NULL,
+ department VARCHAR(120) DEFAULT NULL,
+ mobile VARCHAR(16) DEFAULT NULL,
+ email VARCHAR(254) DEFAULT NULL,
+ status VARCHAR(12) NOT NULL DEFAULT 'active',
+ PRIMARY KEY(id), KEY ix_corporate_contact(customer_id,status),
+ FOREIGN KEY(customer_id) REFERENCES customers(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE corporate_invoice_trips (
+ invoice_id BIGINT UNSIGNED NOT NULL,
+ booking_id BIGINT UNSIGNED NOT NULL,
+ active_slot TINYINT UNSIGNED DEFAULT 1,
+ PRIMARY KEY(invoice_id,booking_id),
+ UNIQUE KEY uq_corporate_billed_trip(booking_id,active_slot),
+ FOREIGN KEY(invoice_id) REFERENCES invoices(id),
+ FOREIGN KEY(booking_id) REFERENCES bookings(id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+CREATE TABLE corporate_payment_allocations (
+ id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+ payment_id BIGINT UNSIGNED NOT NULL,
+ invoice_id BIGINT UNSIGNED NOT NULL,
+ booking_id BIGINT UNSIGNED NOT NULL,
+ amount DECIMAL(12,2) NOT NULL,
+ allocated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ allocated_by BIGINT UNSIGNED NOT NULL,
+ reversed_at DATETIME DEFAULT NULL,
+ reversed_by BIGINT UNSIGNED DEFAULT NULL,
+ reversal_reason VARCHAR(400) DEFAULT NULL,
+ PRIMARY KEY(id), KEY ix_corporate_allocation_payment(payment_id,reversed_at),
+ KEY ix_corporate_allocation_invoice(invoice_id,booking_id),
+ FOREIGN KEY(payment_id) REFERENCES payments(id),
+ FOREIGN KEY(invoice_id) REFERENCES invoices(id),
+ FOREIGN KEY(booking_id) REFERENCES bookings(id),
+ FOREIGN KEY(allocated_by) REFERENCES admin_users(id),
+ FOREIGN KEY(reversed_by) REFERENCES admin_users(id),
+ CHECK(amount>0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+-- Preserve historical corporate invoices, including their existing immutable snapshots.
+UPDATE invoices i JOIN bookings b ON b.id=i.booking_id JOIN customers c ON c.id=b.customer_id
+ SET i.corporate_customer_id=c.id,i.due_date=DATE(i.issued_at)
+ WHERE c.customer_type='corporate';
+INSERT INTO corporate_invoice_trips(invoice_id,booking_id,active_slot)
+ SELECT id,booking_id,active_slot FROM invoices WHERE corporate_customer_id IS NOT NULL;
+INSERT INTO permissions(code,description) VALUES
+ ('crm.corporate-accounts.view','View corporate accounts'),
+ ('crm.corporate-accounts.edit','Manage corporate accounts and contacts'),
+ ('payments.corporate-billing.view','View corporate billing'),
+ ('payments.corporate-billing.issue','Issue corporate invoices'),
+ ('payments.corporate-billing.credit','Configure corporate credit'),
+ ('payments.corporate-billing.exception','Approve corporate credit exceptions'),
+ ('payments.corporate-billing.allocate','Allocate verified corporate payments'),
+ ('payments.corporate-billing.reverse','Reverse corporate payment allocations'),
+ ('payments.corporate-statements.view','View and download corporate statements');
+INSERT INTO role_permissions(role_id,permission_id)
+ SELECT r.id,p.id FROM roles r CROSS JOIN permissions p
+ WHERE r.code='owner' AND (p.code LIKE 'crm.corporate-accounts.%' OR p.code LIKE 'payments.corporate-billing.%' OR p.code='payments.corporate-statements.view');
+
+-- E4.2: Secure direct tracking links and automatic final invoice tracking
+ALTER TABLE bookings
+    ADD COLUMN direct_tracking_hash BINARY(32) DEFAULT NULL AFTER tracking_hash,
+    ADD COLUMN direct_tracking_expires_at DATETIME DEFAULT NULL AFTER direct_tracking_hash,
+    ADD COLUMN direct_tracking_revoked_at DATETIME DEFAULT NULL AFTER direct_tracking_expires_at,
+    ADD COLUMN auto_invoice_status VARCHAR(16) DEFAULT NULL AFTER credit_exception,
+    ADD COLUMN auto_invoice_error VARCHAR(255) DEFAULT NULL AFTER auto_invoice_status,
+    ADD COLUMN auto_invoice_attempted_at DATETIME DEFAULT NULL AFTER auto_invoice_error,
+    ADD UNIQUE KEY uq_booking_direct_tracking (direct_tracking_hash);

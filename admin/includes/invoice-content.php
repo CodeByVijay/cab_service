@@ -20,6 +20,7 @@ $isTax = !empty($invoiceDetails['tax_document']);
       <div style="font-size:16px;font-weight:bold;color:#182423;text-transform:uppercase;"><?php echo $isTax ? 'Tax Invoice' : 'Invoice'; ?></div>
       <div style="font-size:11px;font-weight:bold;color:<?php echo e($brandColor); ?>;"><?php echo e($row['number']); ?></div>
       <div style="font-size:9px;color:#4f5f5e;">Issued: <?php echo e($invoiceDetails['issue_date']); ?></div>
+      <?php if (!empty($invoiceDetails['due_date'])): ?><div style="font-size:9px;">Payment due: <?php echo e($invoiceDetails['due_date']); ?></div><?php endif; ?>
       <?php if (!empty($row['cancelled_at'])): ?>
         <div style="font-size:9px;font-weight:bold;color:#8b1e1e;">STATUS: CANCELLED</div>
       <?php else: ?>
@@ -56,7 +57,7 @@ $isTax = !empty($invoiceDetails['tax_document']);
       <?php endif; endforeach; ?>
       <?php if (!empty($invoiceDetails['billing_state'])): ?><div style="font-size:9px;color:#334140;"><strong>Billing State:</strong> <?php echo e($invoiceDetails['billing_state']); ?></div><?php endif; ?>
       <?php if (!empty($customer['gstin'])): ?><div style="font-size:9px;color:#182423;"><strong>GSTIN:</strong> <?php echo e($customer['gstin']); ?></div><?php endif; ?>
-      <?php foreach (['employee_name'=>'Employee','employee_id'=>'Employee ID','department'=>'Department','cost_centre'=>'Cost Centre','po_number'=>'PO / Ref'] as $key=>$label):
+      <?php foreach (['employee_name'=>'Employee','employee_id'=>'Employee ID','department'=>'Department','cost_centre'=>'Cost Centre','po_number'=>'PO / Ref','project_reference'=>'Project / Ref','booking_reference'=>'Corporate booking ref','authorized_contact'=>'Authorized contact'] as $key=>$label):
         if (!empty($customer[$key])): ?>
           <div style="font-size:9px;color:#334140;"><strong><?php echo e($label); ?>:</strong> <?php echo e($customer[$key]); ?></div>
       <?php endif; endforeach; ?>
@@ -84,6 +85,15 @@ $isTax = !empty($invoiceDetails['tax_document']);
   </tr>
   <?php endif; ?>
 </table>
+
+<?php if (count($invoiceDetails['trips'] ?? [])>1): ?>
+<h3 style="font-size:11px;">Consolidated Trip Breakdown</h3>
+<p style="font-size:9px;">Billing period: <?php echo e(($invoiceDetails['period_start'] ?? '').' to '.($invoiceDetails['period_end'] ?? '')); ?></p>
+<table width="100%" cellpadding="5" cellspacing="0" border="1" style="font-size:8px;"><thead><tr><th>Trip / Date / Route</th><th>Corporate References</th><th>Total / Included Tax</th></tr></thead><tbody>
+<?php foreach ($invoiceDetails['trips'] as $item): ?><tr><td><?php echo e($item['reference'].' · '.$item['service']); ?><br><?php echo e($item['pickup_at'].' → '.$item['ended_at']); ?><br><?php echo e($item['pickup'].' → '.$item['drop']); ?></td><td>
+<?php foreach (corporate_booking_fields() as $key=>$label): if (!empty($item['details'][$key])): ?><?php echo e($label.': '.$item['details'][$key]); ?><br><?php endif; endforeach; ?>
+</td><td><?php echo e(billing_amount($item['fare']['total'],$currency)); ?><?php foreach ($item['fare']['tax'] as $label=>$amount): ?><br><?php echo e($label.': '.pricing_money($amount)); ?><?php endforeach; ?></td></tr><?php endforeach; ?>
+</tbody></table><?php endif; ?>
 
 <table class="billing-items" width="100%" cellpadding="6" cellspacing="0" style="border-collapse:collapse;border:1px solid #d9e2e1;margin-bottom:10px;">
   <thead>

@@ -1,6 +1,6 @@
 <?php
 
-require_once __DIR__ . '/b2-catalog.php';
+require_once __DIR__ . '/master-catalog.php';
 
 function b2_choices(PDO $db, array $reference): array
 {
@@ -133,7 +133,7 @@ function b2_insert_file(PDO $db, array $file): int
     return (int) $db->lastInsertId();
 }
 
-// The caller passes only fields validated by the B2 request handler.
+// The caller passes only fields validated by the master request handler.
 function b2_write(PDO $db, array $module, ?int $id, array $values, array $uploads, string $action, int $actor): int
 {
     $table = $module['table'];
@@ -146,6 +146,17 @@ function b2_write(PDO $db, array $module, ?int $id, array $values, array $upload
             $previous = $lock->fetch();
             if ($previous === false) {
                 throw new DomainException('This record no longer exists.');
+            }
+        }
+        if ($table==='vehicles' && array_key_exists('vendor_id',$values)) {
+            $changed=($id===null && !empty($values['vendor_id'])) || (string)($previous['vendor_id'] ?? '')!==(string)($values['vendor_id'] ?? '');
+            if ($changed && !cab_admin_can($db,$actor,'vendors.terms.manage')) {
+                throw new DomainException('Vendor commercial permission is required to change vehicle ownership.');
+            }
+            if ($changed && $values['vendor_id']) {
+                require_once __DIR__.'/vendors.php';
+                $vendor=vendor_row($db,(int)$values['vendor_id'],true);
+                if (!$vendor || $vendor['status']!=='active') {throw new DomainException('Select an active vendor.');}
             }
         }
         $oldFiles = [];

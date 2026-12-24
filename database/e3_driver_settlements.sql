@@ -1,0 +1,91 @@
+-- Driver advances and settlement payments. Apply once after e3_cash_collections.sql.
+ALTER TABLE trip_expenses
+    ADD driver_id BIGINT UNSIGNED DEFAULT NULL,
+    ADD funding VARCHAR(16) DEFAULT NULL,
+    ADD expense_at DATETIME DEFAULT NULL,
+    ADD approved_amount DECIMAL(12,2) DEFAULT NULL,
+    ADD review_reason VARCHAR(400) DEFAULT NULL,
+    ADD reversed_by BIGINT UNSIGNED DEFAULT NULL,
+    ADD reversed_at DATETIME DEFAULT NULL,
+    ADD reversal_reason VARCHAR(400) DEFAULT NULL,
+    ADD KEY ix_expense_driver (driver_id,status),
+    ADD FOREIGN KEY (driver_id) REFERENCES drivers(id),
+    ADD FOREIGN KEY (reversed_by) REFERENCES admin_users(id);
+
+CREATE TABLE driver_advances (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    request_key BINARY(32) NOT NULL,
+    driver_id BIGINT UNSIGNED NOT NULL,
+    booking_id BIGINT UNSIGNED DEFAULT NULL,
+    amount DECIMAL(12,2) NOT NULL,
+    currency CHAR(3) NOT NULL,
+    method VARCHAR(32) COLLATE utf8mb4_bin NOT NULL,
+    reference VARCHAR(120) DEFAULT NULL,
+    advance_at DATETIME NOT NULL,
+    purpose VARCHAR(200) NOT NULL,
+    remarks VARCHAR(400) DEFAULT NULL,
+    proof_mime VARCHAR(24) DEFAULT NULL,
+    proof_path VARCHAR(80) COLLATE utf8mb4_bin DEFAULT NULL,
+    status VARCHAR(12) NOT NULL DEFAULT 'pending',
+    recorded_by BIGINT UNSIGNED NOT NULL,
+    reviewed_by BIGINT UNSIGNED DEFAULT NULL,
+    reviewed_at DATETIME DEFAULT NULL,
+    reason VARCHAR(400) DEFAULT NULL,
+    reversed_by BIGINT UNSIGNED DEFAULT NULL,
+    reversed_at DATETIME DEFAULT NULL,
+    reversal_reason VARCHAR(400) DEFAULT NULL,
+    PRIMARY KEY(id),
+    UNIQUE KEY uq_driver_advance_request(request_key),
+    KEY ix_driver_advance_balance(driver_id,currency,status),
+    FOREIGN KEY(driver_id) REFERENCES drivers(id),
+    FOREIGN KEY(booking_id) REFERENCES bookings(id),
+    FOREIGN KEY(recorded_by) REFERENCES admin_users(id),
+    FOREIGN KEY(reviewed_by) REFERENCES admin_users(id),
+    FOREIGN KEY(reversed_by) REFERENCES admin_users(id),
+    CHECK(amount>0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE driver_settlements (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    request_key BINARY(32) NOT NULL,
+    driver_id BIGINT UNSIGNED NOT NULL,
+    amount DECIMAL(12,2) NOT NULL,
+    currency CHAR(3) NOT NULL,
+    direction VARCHAR(12) NOT NULL,
+    method VARCHAR(32) COLLATE utf8mb4_bin NOT NULL,
+    reference VARCHAR(120) DEFAULT NULL,
+    settled_at DATETIME NOT NULL,
+    remarks VARCHAR(400) DEFAULT NULL,
+    proof_mime VARCHAR(24) DEFAULT NULL,
+    proof_path VARCHAR(80) COLLATE utf8mb4_bin DEFAULT NULL,
+    status VARCHAR(12) NOT NULL DEFAULT 'pending',
+    recorded_by BIGINT UNSIGNED NOT NULL,
+    reviewed_by BIGINT UNSIGNED DEFAULT NULL,
+    reviewed_at DATETIME DEFAULT NULL,
+    reason VARCHAR(400) DEFAULT NULL,
+    reversed_by BIGINT UNSIGNED DEFAULT NULL,
+    reversed_at DATETIME DEFAULT NULL,
+    reversal_reason VARCHAR(400) DEFAULT NULL,
+    PRIMARY KEY(id),
+    UNIQUE KEY uq_driver_settlement_request(request_key),
+    KEY ix_driver_settlement_balance(driver_id,currency,status),
+    FOREIGN KEY(driver_id) REFERENCES drivers(id),
+    FOREIGN KEY(recorded_by) REFERENCES admin_users(id),
+    FOREIGN KEY(reviewed_by) REFERENCES admin_users(id),
+    FOREIGN KEY(reversed_by) REFERENCES admin_users(id),
+    CHECK(amount>0)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+INSERT INTO permissions(code,description) VALUES
+ ('payments.driver-advances.view','View driver advances and expenses'),
+ ('payments.driver-advances.record','Record driver advances'),
+ ('payments.driver-advances.verify','Verify driver advances'),
+ ('payments.driver-settlements.view','View driver settlements'),
+ ('payments.driver-settlements.record','Record driver settlements'),
+ ('payments.driver-settlements.verify','Verify driver settlements'),
+ ('payments.driver-settlements.reverse','Reverse driver financial records');
+INSERT INTO role_permissions(role_id,permission_id)
+SELECT r.id,p.id FROM roles r CROSS JOIN permissions p WHERE r.code='owner' AND p.code IN
+ ('payments.driver-advances.view','payments.driver-advances.record','payments.driver-advances.verify',
+ 'payments.driver-settlements.view','payments.driver-settlements.record','payments.driver-settlements.verify',
+ 'payments.driver-settlements.reverse');

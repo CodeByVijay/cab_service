@@ -14,10 +14,14 @@ function billing_balances_sql(): string
             -COALESCE(p.received,0)+COALESCE(r.refunded,0)) outstanding
       FROM bookings b JOIN booking_fare_snapshots s ON s.id=(SELECT MAX(f.id) FROM booking_fare_snapshots f WHERE f.booking_id=b.id)
       LEFT JOIN trip_actuals t ON t.booking_id=b.id
-      LEFT JOIN (SELECT booking_id,SUM(amount) received FROM payments WHERE status='successful' AND reversed_at IS NULL GROUP BY booking_id) p
+      LEFT JOIN (SELECT credits.booking_id,SUM(credits.amount) received FROM (
+        SELECT booking_id,amount FROM payments WHERE corporate_customer_id IS NULL AND status='successful' AND reversed_at IS NULL
+        UNION ALL SELECT a.booking_id,a.amount FROM corporate_payment_allocations a JOIN payments cp ON cp.id=a.payment_id
+        WHERE a.reversed_at IS NULL AND cp.status='successful' AND cp.reversed_at IS NULL
+        ) credits GROUP BY credits.booking_id) p
         ON p.booking_id=b.id
       LEFT JOIN (SELECT p.booking_id,SUM(r.amount) refunded FROM refunds r JOIN payments p ON p.id=r.payment_id
-        WHERE r.status='processed' GROUP BY p.booking_id) r ON r.booking_id=b.id";
+        WHERE r.status='processed' AND p.corporate_customer_id IS NULL GROUP BY p.booking_id) r ON r.booking_id=b.id";
 }
 
 function billing_list(PDO $db, string $kind, array $filters, int $page, int $size): array

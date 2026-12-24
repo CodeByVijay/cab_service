@@ -3,7 +3,7 @@
 require_once __DIR__ . '/../admin-config.php';
 require_once __DIR__ . '/../../../app/auth.php';
 require_once __DIR__ . '/../../../app/pricing-validation.php';
-require_once __DIR__ . '/../b2/view-helpers.php';
+require_once __DIR__ . '/../masters/view-helpers.php';
 
 $module = pricing_catalog($pricingKey);
 $isFare = isset(pricing_modes()[$pricingKey]);

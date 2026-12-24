@@ -11,6 +11,13 @@ if ($billingKind==='invoice') {
 } else {
     $title=($receiptNames[$row['purpose']] ?? 'Payment Receipt').' #'.$row['id'];
 }
+$receiptCorporate=null;$receiptReferences=[];
+if ($billingKind==='payment') {
+    $receiptBooking=booking_detail($db,(int)$row['booking_id']);
+    $receiptCorporate=json_decode($receiptBooking['corporate_snapshot'] ?? 'null',true);
+    $receiptReferences=json_decode($receiptBooking['corporate_details'] ?? 'null',true) ?: [];
+    if ($receiptCorporate) {$row['customer_name']=$receiptCorporate['company_legal_name'] ?: $receiptCorporate['name'];}
+}
 $identity = company_settings($db,'identity');
 $creator = $invoiceDetails['company']['brand'] ?? $identity['business_name'] ?? $site['business_name'];
 $brandColor = $invoiceDetails['company']['color'] ?? ($site['colors']['primary'] ?? '#0F3D3E');
@@ -34,6 +41,8 @@ if ($billingKind==='invoice' && $document!=='correction') {
     </table>
     <table width="100%" cellpadding="6" cellspacing="0" style="border-collapse:collapse;border:1px solid #d9e2e1;margin-bottom:12px;font-size:9.5px;">
       <tr style="background-color:#f6f9f9;"><td width="40%" style="border-bottom:1px solid #e6eceb;"><strong>Received From / Customer</strong></td><td width="60%" style="border-bottom:1px solid #e6eceb;"><?php echo e($billingKind==='invoice' ? $invoiceDetails['customer']['name'] : $row['customer_name']); ?></td></tr>
+      <?php if ($receiptCorporate): foreach (['gstin'=>'GSTIN','billing_address'=>'Billing address','corporate_code'=>'Corporate code'] as $key=>$label): if (!empty($receiptCorporate[$key])): ?><tr><td><?php echo e($label); ?></td><td><?php echo nl2br(e($receiptCorporate[$key])); ?></td></tr><?php endif; endforeach; ?>
+      <?php foreach (corporate_booking_fields() as $key=>$label): if (!empty($receiptReferences[$key])): ?><tr><td><?php echo e($label); ?></td><td><?php echo e($receiptReferences[$key]); ?></td></tr><?php endif; endforeach; endif; ?>
       <?php if ($billingKind==='invoice'): ?>
         <tr><td style="border-bottom:1px solid #e6eceb;"><strong>Original Invoice No.</strong></td><td style="border-bottom:1px solid #e6eceb;"><?php echo e($row['number']); ?></td></tr>
         <tr><td style="border-bottom:1px solid #e6eceb;"><strong>Original Invoice Total</strong></td><td style="border-bottom:1px solid #e6eceb;"><?php echo e($row['currency'].' '.$row['total']); ?></td></tr>
@@ -79,9 +88,14 @@ if (in_array($document,['pdf','correction'],true)) {
         $pdf->SetY(28);
     }
     $pdf->writeHTML($content,true,false,true,false,'');
+    $pdfFilename = preg_replace('/[^A-Za-z0-9._-]/','-',$title).'.pdf';
+    if (!empty($pdfReturnBytes)) {
+        $pdfBytes = $pdf->Output('', 'S');
+        return ['content' => $pdfBytes, 'filename' => $pdfFilename, 'mime' => 'application/pdf'];
+    }
     cab_private_headers();
     header('Content-Type: application/pdf');
-    header('Content-Disposition: attachment; filename="'.preg_replace('/[^A-Za-z0-9._-]/','-',$title).'.pdf"');
+    header('Content-Disposition: attachment; filename="'.$pdfFilename.'"');
     echo $pdf->Output('', 'S');
     return;
 }

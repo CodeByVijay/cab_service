@@ -52,7 +52,7 @@ require __DIR__ . '/includes/app-header.php';
   <div class="mod-head">
     <div>
       <h1 class="mod-head__title">Notification Settings</h1>
-      <p class="mod-head__sub">Configure global channels and event-wise delivery rules. External delivery stays disabled by default until E4 dispatch adapters are added.</p>
+      <p class="mod-head__sub">Configure global channels and event-wise delivery rules. External delivery stays disabled by default until SMTP or WhatsApp credentials are configured and enabled.</p>
     </div>
     <a href="<?php echo e(admin_page_url('message-templates.php')); ?>" class="adm-btn adm-btn--soft adm-btn--sm">Message Templates</a>
   </div>

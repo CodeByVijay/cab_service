@@ -1,7 +1,7 @@
 <?php
 
 require_once __DIR__ . '/pricing-catalog.php';
-require_once __DIR__ . '/b2-masters.php';
+require_once __DIR__ . '/masters.php';
 
 function pricing_find(PDO $db, string $key, int $id): ?array
 {

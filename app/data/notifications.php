@@ -2,8 +2,10 @@
 /**
  * Data/Model functions for Notification Overview, Notification Settings,
  * Message Templates, Email Configuration, and WhatsApp Configuration.
- * No external SMTP/API delivery is executed here.
+ * All SQL/database CRUD for notifications resides in this file.
  */
+
+require_once __DIR__ . '/../crypto.php';
 
 function notif_channels(): array
 {
@@ -27,11 +29,13 @@ function notif_recipients(): array
 function notif_statuses(): array
 {
     return [
-        'pending'   => 'Pending',
-        'sent'      => 'Sent',
-        'failed'    => 'Failed',
-        'skipped'   => 'Skipped',
-        'cancelled' => 'Cancelled',
+        'pending'    => 'Pending',
+        'processing' => 'Processing',
+        'accepted'   => 'Accepted by Provider',
+        'sent'       => 'Sent',
+        'failed'     => 'Failed',
+        'skipped'    => 'Skipped',
+        'cancelled'  => 'Cancelled',
     ];
 }
 
@@ -107,7 +111,7 @@ function notif_sample_values(array $site): array
         'quotation_url'           => $base . '/quotation.php',
         'invoice_url'             => $base . '/track-booking.php',
         'support_phone'           => $site['phone'] ?? '+91 90000 00000',
-        'support_email'           => $site['email'] ?? 'support@example.com',
+        'support_email'           => $site['email'] ?? '',
     ];
 }
 
@@ -218,15 +222,19 @@ function notif_whatsapp_defaults(array $site): array
         'phone_number_id'       => '',
         'business_account_id'   => '',
         'default_calling_code'  => '+91',
-        'default_template_name' => '',
-        'default_template_lang' => 'en',
-        'timeout'               => 15,
+        'default_template_name'  => '',
+        'default_template_lang'  => 'en',
+        'request_headers_json'   => '',
+        'payload_template_json'  => '',
+        'success_response_key'   => '',
+        'success_response_value' => '',
+        'timeout'                => 15,
     ];
 }
 
 function notif_queue_summary(PDO $db): array
 {
-    $summary = ['total' => 0, 'pending' => 0, 'sent' => 0, 'failed' => 0, 'skipped' => 0, 'cancelled' => 0];
+    $summary = ['total' => 0, 'pending' => 0, 'processing' => 0, 'accepted' => 0, 'sent' => 0, 'failed' => 0, 'skipped' => 0, 'cancelled' => 0];
     try {
         $rows = $db->query('SELECT status, COUNT(*) AS cnt FROM notification_queue GROUP BY status')->fetchAll();
         foreach ($rows as $row) {
@@ -546,12 +554,15 @@ function notif_email_save(PDO $db, array $input, array $existing, int $actorId):
         throw new DomainException('Sender email is required when email sending is enabled.');
     }
 
-    // Credential preservation / explicit replacement / explicit removal
+    // Credential preservation / explicit replacement (encrypted) / explicit removal
     $password = (string) ($existing['password'] ?? '');
     if (!empty($input['remove_password'])) {
         $password = '';
     } elseif (isset($input['password']) && is_string($input['password']) && $input['password'] !== '') {
-        $password = $input['password'];
+        if (!cab_secret_key_configured()) {
+            throw new DomainException('Configure app_secret_key (32+ random characters) in config/database.local.php before saving SMTP credentials.');
+        }
+        $password = cab_secret_encrypt($input['password']);
     }
     if (!$authEnabled) {
         $password = '';
@@ -589,6 +600,10 @@ function notif_whatsapp_save(PDO $db, array $input, array $existing, int $actorI
     $callingCode = notif_text($input['default_calling_code'] ?? '+91', 8);
     $tplName = notif_text($input['default_template_name'] ?? '', 120);
     $tplLang = notif_text($input['default_template_lang'] ?? 'en', 20);
+    $reqHeadersJson = $provider === 'compatible_api' && is_string($input['request_headers_json'] ?? null) ? trim($input['request_headers_json']) : '';
+    $payloadTplJson = $provider === 'compatible_api' && is_string($input['payload_template_json'] ?? null) ? trim($input['payload_template_json']) : '';
+    $successKey = $provider === 'compatible_api' ? notif_text($input['success_response_key'] ?? '', 80) : '';
+    $successVal = $provider === 'compatible_api' ? notif_text($input['success_response_value'] ?? '', 80) : '';
     $timeout = max(5, min(60, (int) ($input['timeout'] ?? 15)));
 
     if ($apiBaseUrl !== '' && !preg_match('/\Ahttps:\/\/[^\s]+\z/i', $apiBaseUrl)) {
@@ -600,12 +615,24 @@ function notif_whatsapp_save(PDO $db, array $input, array $existing, int $actorI
     if ($enabled && $provider === 'meta_cloud' && $phoneNumberId === '') {
         throw new DomainException('Phone Number ID is required for Meta WhatsApp Cloud API.');
     }
+    if ($reqHeadersJson !== '' && !is_array(json_decode($reqHeadersJson, true))) {
+        throw new DomainException('Custom request headers must be valid JSON (e.g. {"X-Custom":"value"}).');
+    }
+    if ($payloadTplJson !== '' && !is_array(json_decode($payloadTplJson, true))) {
+        throw new DomainException('Payload template must be valid JSON (e.g. {"to":"{{to}}","text":"{{message}}"}).');
+    }
+    if ($enabled && $provider === 'compatible_api' && $payloadTplJson === '') {
+        throw new DomainException('JSON payload template is required when enabling a generic compatible API.');
+    }
 
     $credential = (string) ($existing['credential'] ?? '');
     if (!empty($input['remove_credential'])) {
         $credential = '';
     } elseif (isset($input['credential']) && is_string($input['credential']) && $input['credential'] !== '') {
-        $credential = $input['credential'];
+        if (!cab_secret_key_configured()) {
+            throw new DomainException('Configure app_secret_key (32+ random characters) in config/database.local.php before saving WhatsApp credentials.');
+        }
+        $credential = cab_secret_encrypt($input['credential']);
     }
     if ($authType === 'none') {
         $credential = '';
@@ -615,25 +642,318 @@ function notif_whatsapp_save(PDO $db, array $input, array $existing, int $actorI
     if (!empty($input['remove_verify_token'])) {
         $verifyToken = '';
     } elseif (isset($input['verify_token']) && is_string($input['verify_token']) && $input['verify_token'] !== '') {
-        $verifyToken = $input['verify_token'];
+        if (!cab_secret_key_configured()) {
+            throw new DomainException('Configure app_secret_key (32+ random characters) in config/database.local.php before saving verify tokens.');
+        }
+        $verifyToken = cab_secret_encrypt($input['verify_token']);
     }
 
     $data = [
-        'enabled'               => $enabled,
-        'provider'              => $provider,
-        'provider_name'         => $providerName,
-        'api_base_url'          => $apiBaseUrl,
-        'endpoint_path'         => $endpointPath,
-        'auth_type'             => $authType,
-        'credential'            => $credential,
-        'verify_token'          => $verifyToken,
-        'sender_number'         => $senderNumber,
-        'phone_number_id'       => $phoneNumberId,
-        'business_account_id'   => $businessAccountId,
-        'default_calling_code'  => $callingCode,
-        'default_template_name' => $tplName,
-        'default_template_lang' => $tplLang,
-        'timeout'               => $timeout,
+        'enabled'                => $enabled,
+        'provider'               => $provider,
+        'provider_name'          => $providerName,
+        'api_base_url'           => $apiBaseUrl,
+        'endpoint_path'          => $endpointPath,
+        'auth_type'              => $authType,
+        'credential'             => $credential,
+        'verify_token'           => $verifyToken,
+        'sender_number'          => $senderNumber,
+        'phone_number_id'        => $phoneNumberId,
+        'business_account_id'    => $businessAccountId,
+        'default_calling_code'   => $callingCode,
+        'default_template_name'  => $tplName,
+        'default_template_lang'  => $tplLang,
+        'request_headers_json'   => $reqHeadersJson,
+        'payload_template_json'  => $payloadTplJson,
+        'success_response_key'   => $successKey,
+        'success_response_value' => $successVal,
+        'timeout'                => $timeout,
     ];
     notif_save_company_config($db, 'whatsapp', $data, $actorId, 'settings.whatsapp-configuration.edit');
+}
+
+function notif_queue_has_e43_columns(PDO $db): bool
+{
+    static $checked = null;
+    if ($checked !== null) {
+        return $checked;
+    }
+    try {
+        $stmt = $db->query("SHOW COLUMNS FROM notification_queue LIKE 'locked_at'");
+        $checked = (bool) $stmt->fetch();
+    } catch (Throwable $e) {
+        $checked = false;
+    }
+    return $checked;
+}
+
+function notif_queue_insert(PDO $db, array $row): bool
+{
+    try {
+        $hasE43 = notif_queue_has_e43_columns($db);
+        if ($hasE43) {
+            $stmt = $db->prepare('INSERT IGNORE INTO notification_queue
+                (dedupe_key, event_key, channel, recipient_type, recipient_id, recipient_name, recipient_contact,
+                 template_id, subject, rendered_body, status, failure_reason, payload_json, reference_type, reference_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+            $stmt->execute([
+                $row['dedupe_key'],
+                $row['event_key'],
+                $row['channel'],
+                $row['recipient_type'],
+                $row['recipient_id'],
+                $row['recipient_name'],
+                $row['recipient_contact'],
+                $row['template_id'],
+                $row['subject'],
+                $row['rendered_body'],
+                $row['status'],
+                $row['failure_reason'] ?? '',
+                $row['payload_json'] ?? null,
+                $row['reference_type'] ?? '',
+                $row['reference_id'] ?? null,
+            ]);
+        } else {
+            $status = in_array($row['status'], ['pending', 'sent', 'failed', 'skipped', 'cancelled'], true) ? $row['status'] : 'pending';
+            $stmt = $db->prepare('INSERT IGNORE INTO notification_queue
+                (dedupe_key, event_key, channel, recipient_type, recipient_id, recipient_name, recipient_contact,
+                 template_id, subject, rendered_body, status, failure_reason, reference_type, reference_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+            $stmt->execute([
+                $row['dedupe_key'],
+                $row['event_key'],
+                $row['channel'],
+                $row['recipient_type'],
+                $row['recipient_id'],
+                $row['recipient_name'],
+                $row['recipient_contact'],
+                $row['template_id'],
+                $row['subject'],
+                $row['rendered_body'],
+                $status,
+                $row['failure_reason'] ?? '',
+                $row['reference_type'] ?? '',
+                $row['reference_id'] ?? null,
+            ]);
+        }
+        return $stmt->rowCount() > 0;
+    } catch (PDOException $e) {
+        return false;
+    }
+}
+
+function notif_queue_insert_return_id(PDO $db, array $row): int
+{
+    $hasE43 = notif_queue_has_e43_columns($db);
+    if ($hasE43) {
+        $stmt = $db->prepare('INSERT INTO notification_queue
+            (dedupe_key, event_key, channel, recipient_type, recipient_id, recipient_name, recipient_contact,
+             template_id, subject, rendered_body, status, failure_reason, payload_json, reference_type, reference_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        $stmt->execute([
+            $row['dedupe_key'],
+            $row['event_key'],
+            $row['channel'],
+            $row['recipient_type'],
+            $row['recipient_id'],
+            $row['recipient_name'],
+            $row['recipient_contact'],
+            $row['template_id'],
+            $row['subject'],
+            $row['rendered_body'],
+            $row['status'],
+            $row['failure_reason'] ?? '',
+            $row['payload_json'] ?? null,
+            $row['reference_type'] ?? '',
+            $row['reference_id'] ?? null,
+        ]);
+    } else {
+        $status = in_array($row['status'], ['pending', 'sent', 'failed', 'skipped', 'cancelled'], true) ? $row['status'] : 'pending';
+        $stmt = $db->prepare('INSERT INTO notification_queue
+            (dedupe_key, event_key, channel, recipient_type, recipient_id, recipient_name, recipient_contact,
+             template_id, subject, rendered_body, status, failure_reason, reference_type, reference_id)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        $stmt->execute([
+            $row['dedupe_key'],
+            $row['event_key'],
+            $row['channel'],
+            $row['recipient_type'],
+            $row['recipient_id'],
+            $row['recipient_name'],
+            $row['recipient_contact'],
+            $row['template_id'],
+            $row['subject'],
+            $row['rendered_body'],
+            $status,
+            $row['failure_reason'] ?? '',
+            $row['reference_type'] ?? '',
+            $row['reference_id'] ?? null,
+        ]);
+    }
+    return (int) $db->lastInsertId();
+}
+
+function notif_queue_recover_stale(PDO $db, int $staleSeconds = 300): int
+{
+    if (!notif_queue_has_e43_columns($db)) {
+        return 0;
+    }
+    $cutoff = gmdate('Y-m-d H:i:s', time() - max(60, $staleSeconds));
+    $stmt = $db->prepare("UPDATE notification_queue
+        SET status = 'pending', locked_at = NULL, worker_id = NULL
+        WHERE status = 'processing' AND locked_at IS NOT NULL AND locked_at < ?");
+    $stmt->execute([$cutoff]);
+    return $stmt->rowCount();
+}
+
+function notif_queue_claim(PDO $db, int $batchSize, string $workerId): array
+{
+    if (!notif_queue_has_e43_columns($db)) {
+        return [];
+    }
+    $now = gmdate('Y-m-d H:i:s');
+    $limit = max(1, min(100, $batchSize));
+    $claim = $db->prepare("UPDATE notification_queue
+        SET status = 'processing', locked_at = UTC_TIMESTAMP(6), worker_id = ?
+        WHERE status = 'pending'
+          AND (scheduled_at IS NULL OR scheduled_at <= ?)
+          AND (next_attempt_at IS NULL OR next_attempt_at <= ?)
+        ORDER BY id ASC
+        LIMIT " . (int) $limit);
+    $claim->execute([$workerId, $now, $now]);
+    if ($claim->rowCount() === 0) {
+        return [];
+    }
+
+    $select = $db->prepare("SELECT * FROM notification_queue
+        WHERE status = 'processing' AND worker_id = ?
+        ORDER BY id ASC");
+    $select->execute([$workerId]);
+    return $select->fetchAll();
+}
+
+function notif_queue_finish(
+    PDO $db,
+    int $id,
+    string $status,
+    string $summary,
+    string $error,
+    int $attemptNo,
+    ?string $messageId = null,
+    array $payload = []
+): void {
+    // Always remove encrypted raw tracking tokens once processing ends.
+    unset($payload['enc_tracking_token']);
+    $cleanPayload = $payload ? json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) : null;
+    $sentAtSql = in_array($status, ['accepted', 'sent'], true) ? 'UTC_TIMESTAMP(6)' : 'sent_at';
+
+    $upd = $db->prepare("UPDATE notification_queue
+        SET status = ?, sent_at = {$sentAtSql}, locked_at = NULL, worker_id = NULL,
+            next_attempt_at = NULL, retry_count = ?, failure_reason = ?, payload_json = ?
+        WHERE id = ?");
+    $upd->execute([$status, $attemptNo, mb_substr($error, 0, 500, 'UTF-8'), $cleanPayload, $id]);
+
+    $att = $db->prepare('INSERT INTO notification_attempts
+        (notification_id, attempt_number, status, provider_message_id, response_summary, failure_reason)
+        VALUES (?, ?, ?, ?, ?, ?)');
+    $att->execute([
+        $id,
+        $attemptNo,
+        in_array($status, ['accepted', 'sent', 'failed', 'skipped'], true) ? $status : 'failed',
+        mb_substr((string) ($messageId ?? ''), 0, 120, 'UTF-8'),
+        mb_substr($summary, 0, 500, 'UTF-8'),
+        mb_substr($error, 0, 500, 'UTF-8'),
+    ]);
+}
+
+function notif_queue_requeue(PDO $db, int $id, int $attemptNo, int $delaySeconds, string $error): void
+{
+    $nextAt = gmdate('Y-m-d H:i:s', time() + max(10, $delaySeconds));
+    $upd = $db->prepare("UPDATE notification_queue
+        SET status = 'pending', locked_at = NULL, worker_id = NULL,
+            next_attempt_at = ?, retry_count = ?, failure_reason = ?
+        WHERE id = ?");
+    $upd->execute([$nextAt, $attemptNo, mb_substr($error, 0, 500, 'UTF-8'), $id]);
+
+    $att = $db->prepare('INSERT INTO notification_attempts
+        (notification_id, attempt_number, status, provider_message_id, response_summary, failure_reason)
+        VALUES (?, ?, ?, ?, ?, ?)');
+    $att->execute([$id, $attemptNo, 'failed', '', 'Will retry after delay.', mb_substr($error, 0, 500, 'UTF-8')]);
+}
+
+function notif_queue_retry_row(PDO $db, int $id, int $actorId): void
+{
+    $row = notif_queue_find($db, $id);
+    if (!$row) {
+        throw new DomainException('Notification not found.');
+    }
+    if ($row['status'] !== 'failed') {
+        throw new DomainException('Only failed notifications can be queued for retry.');
+    }
+    if (!in_array($row['channel'], ['email', 'whatsapp'], true)) {
+        throw new DomainException('This channel does not support automatic retry.');
+    }
+    if (notif_queue_has_e43_columns($db)) {
+        $stmt = $db->prepare("UPDATE notification_queue
+            SET status = 'pending', locked_at = NULL, worker_id = NULL, next_attempt_at = NULL,
+                failure_reason = '', max_retries = GREATEST(max_retries, retry_count + 1)
+            WHERE id = ? AND status = 'failed'");
+    } else {
+        $stmt = $db->prepare("UPDATE notification_queue SET status = 'pending', failure_reason = '' WHERE id = ? AND status = 'failed'");
+    }
+    $stmt->execute([$id]);
+    cab_record_activity($db, $actorId, 'notifications.notification-overview.retry.' . $id, 'success');
+}
+
+function notif_document_history(PDO $db, array $referenceTypes, int $referenceId, int $limit = 10): array
+{
+    if (!$referenceTypes || $referenceId <= 0) {
+        return [];
+    }
+    try {
+        $placeholders = implode(',', array_fill(0, count($referenceTypes), '?'));
+        $limit = max(1, min(50, $limit));
+        $stmt = $db->prepare("SELECT id, event_key, channel, recipient_contact, status, failure_reason, created_at
+            FROM notification_queue
+            WHERE reference_type IN ({$placeholders}) AND reference_id = ?
+            ORDER BY created_at DESC, id DESC
+            LIMIT {$limit}");
+        $params = array_values($referenceTypes);
+        $params[] = $referenceId;
+        $stmt->execute($params);
+        return $stmt->fetchAll();
+    } catch (PDOException $e) {
+        return [];
+    }
+}
+
+function notif_fetch_booking_recipient_data(PDO $db, int $bookingId): ?array
+{
+    try {
+        $stmt = $db->prepare('SELECT b.id, b.reference, b.starts_at, b.status,
+                b.pickup_address, b.drop_address, b.customer_id,
+                b.corporate_snapshot, b.corporate_details,
+                COALESCE(b.customer_name, c.name) AS customer_name,
+                COALESCE(NULLIF(b.customer_email, \'\'), c.email) AS customer_email,
+                COALESCE(NULLIF(b.customer_mobile, \'\'), c.mobile) AS customer_mobile,
+                c.customer_type, c.accounts_email,
+                s.currency, s.payable AS fare_total,
+                vc.name AS category_name,
+                d.name AS driver_name, d.phone AS driver_mobile, d.id AS driver_id
+            FROM bookings b
+            LEFT JOIN customers c ON c.id = b.customer_id
+            LEFT JOIN vehicle_categories vc ON vc.id = b.category_id
+            LEFT JOIN booking_fare_snapshots s ON s.id = (
+                SELECT MAX(z.id) FROM booking_fare_snapshots z WHERE z.booking_id = b.id
+            )
+            LEFT JOIN trip_assignments ta ON ta.booking_id = b.id AND ta.active_slot = 1
+            LEFT JOIN drivers d ON d.id = ta.driver_id
+            WHERE b.id = ?
+            LIMIT 1');
+        $stmt->execute([$bookingId]);
+        $row = $stmt->fetch();
+        return $row ?: null;
+    } catch (Throwable $e) {
+        return null;
+    }
 }
